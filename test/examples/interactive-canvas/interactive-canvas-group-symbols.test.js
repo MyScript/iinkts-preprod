@@ -58,6 +58,28 @@ test.describe("Interactive ink canvas group symbols", () => {
     moved.forEach((s) => expect(s.transform).not.toEqual(a.transform))
   })
 
+  test("the lasso shows the whole group selected while it is dragged over one member", async ({ page }) => {
+    const [a, b] = await writeTwoStrokes(page)
+    await page.evaluate((ids) => rootEl.iink.groupSymbols(ids), [a.id, b.id])
+    const memberB = page.locator(`.ms-layer-rendering #${b.id}`)
+    await page.locator("#ms-menu-tool-select").click()
+
+    const boxA = await page.locator(`.ms-layer-rendering #${a.id}`).boundingBox()
+    const start = { x: boxA.x - 10, y: boxA.y - 10 }
+    await page.mouse.move(start.x, start.y)
+    await page.mouse.down()
+    await page.mouse.move(boxA.x + boxA.width / 2, boxA.y + boxA.height / 2, { steps: 5 })
+
+    await expect(memberB).toHaveClass(/ms-selected/)
+
+    await page.mouse.move(start.x + 2, start.y + 2, { steps: 5 })
+    await expect(memberB).not.toHaveClass(/ms-selected/)
+
+    await page.mouse.move(boxA.x + boxA.width / 2, boxA.y + boxA.height / 2, { steps: 5 })
+    await page.mouse.up()
+    expect(await selectedIds(page)).toEqual([a.id, b.id].sort())
+  })
+
   test("Ctrl+Shift+G ungroups the selection", async ({ page }) => {
     const [a, b] = await writeTwoStrokes(page)
     await page.evaluate((ids) => rootEl.iink.groupSymbols(ids), [a.id, b.id])

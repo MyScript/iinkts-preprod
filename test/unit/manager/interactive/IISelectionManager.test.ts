@@ -361,6 +361,21 @@ describe("IISelectionManager.ts", () => {
       expect(canvas.renderer.updateSelectedState).toHaveBeenCalledWith(b, true)
     })
 
+    test("continue(): while dragging, touching one member shows the whole group selected, leaving it unselects all", () => {
+      const canvas = createCanvasMock()
+      const manager = new IISelectionManager(asCanvas(canvas))
+      const [a, b] = groupedStrokes({ height: 10, width: 10, x: 10, y: 10 })
+      ;[a, b].forEach((s) => canvas.model.addSymbol(s))
+
+      manager.start({ pointer: { x: 5, y: 5 } } as TPointerInfo)
+      manager.continue({ pointer: { x: 15, y: 15 } } as TPointerInfo)
+      expect([...canvas.model.selectedIds].sort()).toEqual([a.id, b.id].sort())
+      expect(canvas.renderer.updateSelectedState).toHaveBeenCalledWith(b, true)
+
+      manager.continue({ pointer: { x: 6, y: 6 } } as TPointerInfo)
+      expect(canvas.model.selectedIds.size).toBe(0)
+    })
+
     test("end(): finishing a drag-select over one member also selects the rest of its group", () => {
       const canvas = createCanvasMock()
       const manager = new IISelectionManager(asCanvas(canvas))

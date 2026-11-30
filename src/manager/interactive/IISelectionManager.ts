@@ -934,9 +934,8 @@ export class IISelectionManager extends IIAbstractManager {
     const selectionBox = this.selectionBox!
     const updatedSymbols: TSymbol[] = []
 
-    const textSets = this.getTextGroupSets(selectionBox)
-    const mathSets = this.getMathGroupSets(selectionBox)
-    const shapeSets = this.getShapeGroupSets(selectionBox)
+    // Widened to whole groups while dragging, not only on release: the user sees what will be selected
+    const toSelect = new Set(expandToGroups(this.model, this.idsHitByBox(selectionBox)))
 
     this.model.symbols.forEach((s) => {
       // Standalone decorators are never directly selectable — selecting one only ever
@@ -944,36 +943,7 @@ export class IISelectionManager extends IIAbstractManager {
       if (isDecorator(s)) {
         return
       }
-
-      let shouldBeSelected: boolean
-
-      if (s.type === SymbolType.Stroke) {
-        const stroke = s
-        if (stroke.jiixBlockType === "Text") {
-          if (textSets && textSets.covered.has(stroke.id)) {
-            shouldBeSelected = textSets.selected.has(stroke.id)
-          } else {
-            shouldBeSelected = symbolRegistry.getUtilFor(stroke).overlaps(stroke, selectionBox)
-          }
-        } else if (stroke.jiixBlockType === "Math") {
-          if (mathSets && mathSets.covered.has(stroke.id)) {
-            shouldBeSelected = mathSets.selected.has(stroke.id)
-          } else {
-            shouldBeSelected = symbolRegistry.getUtilFor(stroke).overlaps(stroke, selectionBox)
-          }
-        } else if (stroke.jiixBlockType === "Node" || stroke.jiixBlockType === "Edge") {
-          if (shapeSets && shapeSets.covered.has(stroke.id)) {
-            shouldBeSelected = shapeSets.selected.has(stroke.id)
-          } else {
-            shouldBeSelected = symbolRegistry.getUtilFor(stroke).overlaps(stroke, selectionBox)
-          }
-        } else {
-          shouldBeSelected = symbolRegistry.getUtilFor(stroke).overlaps(stroke, selectionBox)
-        }
-      } else {
-        shouldBeSelected = symbolRegistry.getUtil(s.type)?.overlaps(s, selectionBox) ?? false
-      }
-
+      const shouldBeSelected = toSelect.has(s.id)
       const wasSelected = this.model.selectedIds.has(s.id)
       if (wasSelected !== shouldBeSelected) {
         if (shouldBeSelected) {
@@ -988,6 +958,39 @@ export class IISelectionManager extends IIAbstractManager {
 
     this.drawSelectingRect(selectionBox)
     return updatedSymbols
+  }
+
+  /** The ids of the symbols a selection box catches, recognized blocks taken whole or not at all. */
+  protected idsHitByBox(selectionBox: TBox): string[] {
+    const textSets = this.getTextGroupSets(selectionBox)
+    const mathSets = this.getMathGroupSets(selectionBox)
+    const shapeSets = this.getShapeGroupSets(selectionBox)
+    const setsFor = (stroke: TStroke) => {
+      if (stroke.jiixBlockType === "Text") {
+        return textSets
+      }
+      if (stroke.jiixBlockType === "Math") {
+        return mathSets
+      }
+      if (stroke.jiixBlockType === "Node" || stroke.jiixBlockType === "Edge") {
+        return shapeSets
+      }
+      return undefined
+    }
+    return this.model.symbols
+      .filter((s) => {
+        if (isDecorator(s)) {
+          return false
+        }
+        if (s.type !== SymbolType.Stroke) {
+          return symbolRegistry.getUtil(s.type)?.overlaps(s, selectionBox) ?? false
+        }
+        const sets = setsFor(s)
+        return sets?.covered.has(s.id)
+          ? sets.selected.has(s.id)
+          : symbolRegistry.getUtilFor(s).overlaps(s, selectionBox)
+      })
+      .map((s) => s.id)
   }
 
   /**
