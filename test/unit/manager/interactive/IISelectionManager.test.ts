@@ -341,6 +341,39 @@ describe("IISelectionManager.ts", () => {
     })
   })
 
+  describe("expandSelectionForGroups", () => {
+    const groupedStrokes = (box?: TBox): TStroke[] => [
+      { ...buildIIStroke(box ? { box } : {}), groupId: "g1" },
+      { ...buildIIStroke({ box: { height: 10, width: 10, x: 300, y: 300 } }), groupId: "g1" },
+    ]
+
+    test("selecting one member of a group selects the whole group and draws it selected", () => {
+      const canvas = createCanvasMock()
+      const [a, b] = groupedStrokes()
+      const loose = buildIIStroke()
+      ;[a, b, loose].forEach((s) => canvas.model.addSymbol(s))
+      canvas.model.selectSymbol(a.id)
+
+      const selector = new IISelectionManager(asCanvas(canvas))
+      selector.expandSelectionForGroups()
+
+      expect([...canvas.model.selectedIds].sort()).toEqual([a.id, b.id].sort())
+      expect(canvas.renderer.updateSelectedState).toHaveBeenCalledWith(b, true)
+    })
+
+    test("end(): finishing a drag-select over one member also selects the rest of its group", () => {
+      const canvas = createCanvasMock()
+      const manager = new IISelectionManager(asCanvas(canvas))
+      const [a, b] = groupedStrokes({ height: 10, width: 10, x: 10, y: 10 })
+      ;[a, b].forEach((s) => canvas.model.addSymbol(s))
+
+      manager.start({ pointer: { x: 10, y: 10 } } as TPointerInfo)
+      manager.end({ pointer: { x: 15, y: 15 } } as TPointerInfo)
+
+      expect(canvas.model.selectedIds.has(b.id)).toBe(true)
+    })
+  })
+
   describe("selection rectangle includes ghost bounds", () => {
     function buildMathStroke(jiixBlockId: string): TStroke {
       const stroke = buildIIStroke()
@@ -1030,6 +1063,36 @@ describe("createInteractElementsGroup skips unregistered symbol types", () => {
 
     expect(() => manager.drawSelectedGroup([stroke, orphan])).not.toThrow()
     expect(manager.selectedGroup).toBeDefined()
+  })
+  describe("group frames", () => {
+    const framesOf = async (symbols: TSymbol[]) => {
+      const canvas = createCanvasMock()
+      const manager = new IISelectionManager(asCanvas(canvas))
+      await canvas.init()
+      symbols.forEach((s) => canvas.model.addSymbol(s))
+      manager.drawSelectedGroup(symbols)
+      return canvas.renderer.layer.querySelectorAll(".ms-selection-group-frame")
+    }
+    const inGroup = (groupId: string, x: number): TSymbol => ({
+      ...buildIIStroke({ box: { x, y: 0, width: 10, height: 10 } }),
+      groupId,
+    })
+
+    test("frames each group of a selection holding several groups or loose symbols", async () => {
+      const frames = await framesOf([
+        inGroup("g1", 0),
+        inGroup("g1", 20),
+        inGroup("g2", 100),
+        inGroup("g2", 120),
+        buildIIStroke(),
+      ])
+      expect(frames).toHaveLength(2)
+    })
+
+    test("adds no frame when the selection is exactly one group, or holds no group", async () => {
+      expect(await framesOf([inGroup("g1", 0), inGroup("g1", 20)])).toHaveLength(0)
+      expect(await framesOf([buildIIStroke(), buildIIStroke()])).toHaveLength(0)
+    })
   })
   describe("locked selection", () => {
     const setup = async (symbols: TSymbol[]) => {

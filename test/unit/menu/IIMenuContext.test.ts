@@ -288,4 +288,35 @@ describe("IIMenuContext zones", () => {
       expect(lockButton(menuContext)).toBeNull()
     })
   })
+
+  describe("group items", () => {
+    const render = (group: boolean) => {
+      const canvas = createCanvasMock()
+      ;[buildIIStroke(), buildIIStroke()].forEach((s) => {
+        canvas.model.addSymbol(s)
+        canvas.model.selectSymbol(s.id)
+      })
+      const menuContext = new IIMenuContext(asCanvas(canvas), "ms-menu-context", {
+        ...ONLY_MATH_MENU_CONFIG,
+        math: false,
+        group,
+      })
+      menuContext.render(canvas.layers.rendering)
+      menuContext.show()
+      return menuContext.wrapper!
+    }
+
+    test("shows Group for a selection of two loose symbols, and Ungroup only when there is a group", () => {
+      const wrapper = render(true)
+      const shown = (id: string) => (wrapper.querySelector(`#${id}`) as HTMLElement | null)?.style.display
+      expect(shown("ms-menu-context-group")).not.toEqual("none")
+      expect(shown("ms-menu-context-ungroup")).toEqual("none")
+    })
+
+    test("are left out with menu.context.group: false", () => {
+      const wrapper = render(false)
+      expect(wrapper.querySelector("#ms-menu-context-group")).toBeNull()
+      expect(wrapper.querySelector("#ms-menu-context-ungroup")).toBeNull()
+    })
+  })
 })

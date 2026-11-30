@@ -36,6 +36,18 @@ import {
 import { asCanvas, createCanvasMock } from "../../__mocks__/createCanvasMock"
 import { buildIIDecorator, buildIIStroke } from "../../helpers"
 
+const nodeOf = (id: string, strokeIds: string[]) =>
+  ({
+    type: JIIXElementType.Node,
+    id,
+    kind: JIIXNodeKind.Rectangle,
+    x: 0,
+    y: 0,
+    width: 20,
+    height: 20,
+    items: strokeIds.map((sid, i) => ({ type: "stroke", id: `i${i}`, "full-id": sid })),
+  }) as unknown as TJIIXNodeElement
+
 describe("IIConversionManager.ts", () => {
   test("should create", () => {
     const canvas = createCanvasMock()
@@ -398,18 +410,6 @@ describe("IIConversionManager.ts", () => {
     })
   })
   describe("apply - locked strokes", () => {
-    const nodeOf = (id: string, strokeIds: string[]) =>
-      ({
-        type: JIIXElementType.Node,
-        id,
-        kind: JIIXNodeKind.Rectangle,
-        x: 0,
-        y: 0,
-        width: 20,
-        height: 20,
-        items: strokeIds.map((sid, i) => ({ type: "stroke", id: `i${i}`, "full-id": sid })),
-      }) as unknown as TJIIXNodeElement
-
     test("a block holding a locked stroke is not converted at all, the others are", async () => {
       const canvas = createCanvasMock()
       const locked: TSymbol = { ...buildIIStroke(), locked: true }
@@ -430,6 +430,29 @@ describe("IIConversionManager.ts", () => {
       expect(added).toHaveLength(1)
       const removedIds = (canvas.removeSymbols as jest.Mock).mock.calls.flatMap(([ids]) => ids)
       expect(removedIds).toEqual([free.id])
+    })
+  })
+  describe("apply - grouped strokes", () => {
+    test("a symbol converted from strokes of one group joins that group, from strokes of several joins none", async () => {
+      const canvas = createCanvasMock()
+      const [a, b] = [
+        { ...buildIIStroke(), groupId: "g1" },
+        { ...buildIIStroke(), groupId: "g1" },
+      ]
+      const [c, loose] = [{ ...buildIIStroke(), groupId: "g2" }, buildIIStroke()]
+      ;[a, b, c, loose].forEach((s) => canvas.model.addSymbol(s))
+      canvas.model.mergeExport({
+        "application/vnd.myscript.jiix": {
+          type: "Text",
+          id: "root",
+          version: "3",
+          elements: [nodeOf("node-g1", [a.id, b.id]), nodeOf("node-mixed", [c.id, loose.id])],
+        },
+      })
+
+      const added = await new IIConversionManager(asCanvas(canvas)).apply()
+
+      expect(added.map((s) => s.groupId)).toEqual(["g1", undefined])
     })
   })
   describe("buildText - locked decorations", () => {
@@ -464,18 +487,6 @@ describe("IIConversionManager.ts", () => {
   })
 
   describe("apply - decorators in history", () => {
-    const nodeOf = (id: string, strokeIds: string[]) =>
-      ({
-        type: JIIXElementType.Node,
-        id,
-        kind: JIIXNodeKind.Rectangle,
-        x: 0,
-        y: 0,
-        width: 20,
-        height: 20,
-        items: strokeIds.map((sid, i) => ({ type: "stroke", id: `i${i}`, "full-id": sid })),
-      }) as unknown as TJIIXNodeElement
-
     // Stands in for the canvas' removal cleanup: a decorator losing every target is erased, one
     // losing some keeps the rest
     const removeWithCleanup = (canvas: ReturnType<typeof createCanvasMock>) => async (ids: string[]) => {

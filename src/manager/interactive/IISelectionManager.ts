@@ -6,6 +6,7 @@ import { RafCoalescer } from "@/dom"
 import type { TPointerInfo } from "@/grabber"
 import { PointerEventGrabber } from "@/grabber"
 import { LoggerCategory } from "@/logger"
+import { expandToGroups, groupMembers } from "@/model"
 import { createLockIcon, SVGBuilder, SvgElementRole } from "@/renderer"
 import type { TEdge, TEdgeArc, TStroke, TSymbol } from "@/symbol"
 import {
@@ -454,6 +455,7 @@ export class IISelectionManager extends IIAbstractManager {
       role: SvgElementRole.InteractElementsGroup,
     }
     const surroundGroup = SVGBuilder.createGroup(attrs)
+    this.createGroupFrames(registeredSymbols).forEach((frame) => surroundGroup.appendChild(frame))
     if (symbols.every((s) => s.locked)) {
       surroundGroup.appendChild(this.createLockedFrame(box, symbols))
       return surroundGroup
@@ -462,6 +464,42 @@ export class IISelectionManager extends IIAbstractManager {
     surroundGroup.appendChild(this.createResizeGroup(box))
     surroundGroup.appendChild(this.createRotateGroup(box))
     return surroundGroup
+  }
+
+  /**
+   * A discreet dashed frame around each group of a selection that holds more than that group (other
+   * groups, loose symbols), so what ungrouping would split is visible. None for a selection that is
+   * exactly one group: the selection frame already is its frame.
+   */
+  protected createGroupFrames(symbols: TSymbol[]): SVGRectElement[] {
+    const byGroup = new Map<string, TSymbol[]>()
+    symbols.forEach((s) => {
+      if (s.groupId && groupMembers(this.model, s.id).length) {
+        byGroup.set(s.groupId, [...(byGroup.get(s.groupId) ?? []), s])
+      }
+    })
+    if (!byGroup.size || (byGroup.size === 1 && [...byGroup.values()][0].length === symbols.length)) {
+      return []
+    }
+    return [...byGroup.values()].map((members) => {
+      const box = BoxOps.createFromBoxes(members.map((s) => OBBOps.toBox(SymbolGeometry.boundsOf(s))))
+      const padding = SELECTION_PADDING / 2
+      const frame = {
+        x: box.x - padding,
+        y: box.y - padding,
+        width: box.width + 2 * padding,
+        height: box.height + 2 * padding,
+      }
+      return SVGBuilder.createRect(frame, {
+        class: "ms-selection-group-frame",
+        fill: "none",
+        stroke: "#3e68ff",
+        "stroke-width": "1",
+        "stroke-dasharray": "2 3",
+        "vector-effect": "non-scaling-stroke",
+        "pointer-events": "none",
+      })
+    })
   }
 
   /**
@@ -1063,10 +1101,22 @@ export class IISelectionManager extends IIAbstractManager {
     })
   }
 
+  /** Widens the selection to every member of the groups it touches: a group is selected whole or not at all. */
+  expandSelectionForGroups(): void {
+    expandToGroups(this.model, [...this.model.selectedIds]).forEach((id) => {
+      const symbol = this.model.getSymbol(id)
+      if (symbol && !this.model.selectedIds.has(id)) {
+        this.model.selectSymbol(id)
+        this.renderer.updateSelectedState(symbol, true)
+      }
+    })
+  }
+
   end(info: TPointerInfo): TSymbol[] {
     const updatedSymbols = this.continue(info)
     this.expandSelectionForMathBlocks()
     this.expandSelectionForBlocks()
+    this.expandSelectionForGroups()
     this.startSelectionPoint = undefined
     this.endSelectionPoint = undefined
     this.clearSelectingRect()

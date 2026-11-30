@@ -239,6 +239,8 @@ export const TranslationsFr = {
   "menu.context.decorator.strikethrough": "Barrer",
   "menu.context.lock": "Verrouiller",
   "menu.context.unlock": "Déverrouiller",
+  "menu.context.group": "Grouper",
+  "menu.context.ungroup": "Dégrouper",
   "menu.context.reorder": "Ordre",
   "menu.context.reorder.bringToFront": "Premier plan",
   "menu.context.reorder.bringForward": "Avancer",

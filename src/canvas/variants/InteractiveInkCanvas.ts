@@ -35,7 +35,7 @@ import {
 } from "@/manager"
 import type { TMenuItemRegistration, TMenuOverride } from "@/menu"
 import { IIMenuManager } from "@/menu"
-import { IIModel } from "@/model"
+import { expandToGroups, IIModel, regroupCopies } from "@/model"
 import type { TIIRendererConfiguration } from "@/renderer"
 import { SVGRenderer } from "@/renderer"
 import type { TStyle } from "@/style"
@@ -806,17 +806,84 @@ export class InteractiveInkCanvas extends AbstractCanvas implements TInteractive
 
   #setLocked(ids: string[], locked: boolean, addToHistory: boolean): TSymbol[] {
     this.logger.info(locked ? "lockSymbols" : "unlockSymbols", { ids })
+    return this.#writeClientField(
+      ids,
+      (symbol) => {
+        if (!!symbol.locked === locked) {
+          return false
+        }
+        symbol.locked = locked
+        return true
+      },
+      addToHistory
+    )
+  }
+
+  /**
+   * Group symbols by id, so they are selected and transformed as one. The groups an id is already in
+   * are merged, whole, into the new one: groups do not nest. Decorators follow their targets and are
+   * left out. Locked symbols can be grouped: a group changes no content. Client side only, nothing is
+   * sent to the server.
+   * @param addToHistory - Whether to add to history (default: true)
+   * @returns The members of the new group; empty, and nothing changed, when fewer than two symbols can be grouped
+   * @example
+   * ```ts
+   * const members = await canvas.groupSymbols([title.id, ...strokes.map((s) => s.id)])
+   * ```
+   */
+  async groupSymbols(ids: string[], addToHistory = true): Promise<TSymbol[]> {
+    this.logger.info("groupSymbols", { ids })
+    const members = expandToGroups(this.model, ids).filter((id) => {
+      const symbol = this.model.getSymbol(id)
+      return !!symbol && !isDecorator(symbol)
+    })
+    if (members.length < 2) {
+      return []
+    }
+    const groupId = createUUID()
+    return this.#writeClientField(
+      members,
+      (symbol) => {
+        symbol.groupId = groupId
+        return true
+      },
+      addToHistory
+    )
+  }
+
+  /**
+   * Dissolve every group one of the ids is in: all its members, not only the ids given, leave it.
+   * See {@link groupSymbols}.
+   * @param addToHistory - Whether to add to history (default: true)
+   * @returns The records that changed; ids in no group or with no symbol are skipped
+   */
+  async ungroupSymbols(ids: string[], addToHistory = true): Promise<TSymbol[]> {
+    this.logger.info("ungroupSymbols", { ids })
+    return this.#writeClientField(
+      expandToGroups(this.model, ids),
+      (symbol) => {
+        if (!symbol.groupId) {
+          return false
+        }
+        delete symbol.groupId
+        return true
+      },
+      addToHistory
+    )
+  }
+
+  /**
+   * Writes a field the server never sees (`locked`, `groupId`) on each symbol, redraws it and records
+   * the change as one undo step. `write` changes the draft and tells whether it changed anything.
+   */
+  #writeClientField(ids: string[], write: (draft: TDraft<TSymbol>) => boolean, addToHistory: boolean): TSymbol[] {
     const updated: NonNullable<TIIHistoryChanges["updated"]> = []
     ids.forEach((id) => {
       const before = this.model.getSymbol(id)
-      if (!before || !!before.locked === locked) {
-        return
-      }
       const draft = this.model.draftSymbol(id)
-      if (!draft) {
+      if (!before || !draft || !write(draft)) {
         return
       }
-      draft.locked = locked
       this.model.commitSymbol(draft)
       const after = this.model.getSymbol(id) ?? draft
       this.renderer.drawSymbol(after)
@@ -1197,6 +1264,7 @@ export class InteractiveInkCanvas extends AbstractCanvas implements TInteractive
     })
     this.selector.expandSelectionForMathBlocks()
     this.selector.expandSelectionForBlocks()
+    this.selector.expandSelectionForGroups()
     this.#afterSelectionChanged()
   }
 
@@ -1718,6 +1786,7 @@ export class InteractiveInkCanvas extends AbstractCanvas implements TInteractive
         this.transform.translate.applyToSymbol(clone, matrix)
         return clone
       })
+      regroupCopies(duplicatedSymbols)
       this.unselectAll()
       const syms = await this.addSymbols(duplicatedSymbols)
       this.select(syms.map((s) => s.id))
@@ -1855,6 +1924,7 @@ export class InteractiveInkCanvas extends AbstractCanvas implements TInteractive
     const clones = this.#clipboard.map((s) =>
       this.#cloneSymbolForPaste(s, InteractiveInkCanvas.PASTE_OFFSET, InteractiveInkCanvas.PASTE_OFFSET)
     )
+    regroupCopies(clones)
     this.unselectAll()
     await this.addSymbols(clones)
     this.select(clones.map((c) => c.id))

@@ -704,6 +704,21 @@ export class IIConversionManager extends IIAbstractManager {
     return conversions.filter((c) => !c.strokes.some((s) => this.model.getSymbol(s.id)?.locked))
   }
 
+  /**
+   * A conversion whose strokes all sit in one group puts its symbol in that group, so converting the
+   * handwriting of a group keeps the group. Strokes from several groups, or loose ones, give no group.
+   */
+  #inheritingGroups<T extends { symbol: TSymbol; strokes: TStroke[] }>(conversions: T[]): T[] {
+    conversions.forEach(({ symbol, strokes }) => {
+      const groupIds = new Set(strokes.map((s) => this.model.getSymbol(s.id)?.groupId))
+      const [groupId] = groupIds
+      if (groupIds.size === 1 && groupId) {
+        symbol.groupId = groupId
+      }
+    })
+    return conversions
+  }
+
   async apply(symbols: TSymbol[] = []): Promise<TSymbol[]> {
     return this.canvas.trackOperation("Converting", async () => this.#applyInternal(symbols))
   }
@@ -773,7 +788,7 @@ export class IIConversionManager extends IIAbstractManager {
     }
 
     // Apply all pre-fetched conversions with progressive rendering
-    for (const conversion of this.#withoutLockedStrokes(mathConversions)) {
+    for (const conversion of this.#inheritingGroups(this.#withoutLockedStrokes(mathConversions))) {
       await this.canvas.removeSymbols(
         conversion.strokes.map((s) => s.id),
         false
@@ -838,7 +853,7 @@ export class IIConversionManager extends IIAbstractManager {
           }
         }
 
-        conversionResults = this.#withoutLockedStrokes(conversionResults)
+        conversionResults = this.#inheritingGroups(this.#withoutLockedStrokes(conversionResults))
         // Progressive rendering: process this block's conversions
         if (conversionResults.length) {
           // First remove all strokes for this block

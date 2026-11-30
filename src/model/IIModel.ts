@@ -8,6 +8,7 @@ import { isDecorator } from "@/symbol"
 
 /** Held at module level so it is a stable cache key for {@link SymbolStore.listBy}. */
 const targetIdsOf = (symbol: TSymbol): string[] => (isDecorator(symbol) ? symbol.targetIds : [])
+const groupIdOf = (symbol: TSymbol): string[] => (symbol.groupId ? [symbol.groupId] : [])
 
 /**
  * @group Model
@@ -131,6 +132,11 @@ export class IIModel {
    */
   get decoratorsByTargetId(): ReadonlyMap<string, TSymbol[]> {
     return this.#store.listBy(targetIdsOf)
+  }
+
+  /** The symbols of each group, by `groupId`, memoized against `version`. A group of one is listed as is. */
+  get symbolsByGroupId(): ReadonlyMap<string, TSymbol[]> {
+    return this.#store.listBy(groupIdOf)
   }
 
   getSymbol(id: string): TSymbol | undefined {

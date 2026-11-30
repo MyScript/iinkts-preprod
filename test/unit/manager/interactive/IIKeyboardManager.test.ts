@@ -13,6 +13,9 @@ function buildMockCanvas() {
     undo: jest.fn(() => Promise.resolve()),
     redo: jest.fn(() => Promise.resolve()),
     removeSymbols: jest.fn(() => Promise.resolve()),
+    groupSymbols: jest.fn(() => Promise.resolve([])),
+    ungroupSymbols: jest.fn(() => Promise.resolve([])),
+    selector: { drawSelectedGroup: jest.fn() },
     zoomToFit: jest.fn(),
     renderer: {
       getZoom: jest.fn(() => 1),
@@ -225,6 +228,37 @@ describe("IIKeyboardManager", () => {
       const keyup = new KeyboardEvent("keyup", { ctrlKey: false })
       window.dispatchEvent(keyup)
       expect(mockCanvas.tool).toBe(CanvasTool.Select)
+    })
+  })
+
+  describe("group shortcuts", () => {
+    beforeEach(() => {
+      manager.attach()
+    })
+    const press = (init: KeyboardEventInit): KeyboardEvent => {
+      const event = new KeyboardEvent("keydown", { cancelable: true, ...init })
+      window.dispatchEvent(event)
+      return event
+    }
+
+    it("groups the selection on Ctrl+G and Cmd+G", () => {
+      mockCanvas.model.symbolsSelected.push({ id: "a" }, { id: "b" })
+      expect(press({ ctrlKey: true, key: "g" }).defaultPrevented).toBe(true)
+      press({ metaKey: true, key: "G" })
+      expect(mockCanvas.groupSymbols).toHaveBeenNthCalledWith(1, ["a", "b"])
+      expect(mockCanvas.groupSymbols).toHaveBeenCalledTimes(2)
+    })
+
+    it("ungroups the selection on Ctrl+Shift+G", () => {
+      mockCanvas.model.symbolsSelected.push({ id: "a" })
+      expect(press({ ctrlKey: true, shiftKey: true, key: "G" }).defaultPrevented).toBe(true)
+      expect(mockCanvas.ungroupSymbols).toHaveBeenCalledWith(["a"])
+      expect(mockCanvas.groupSymbols).not.toHaveBeenCalled()
+    })
+
+    it("leaves Ctrl+G to the browser when nothing is selected", () => {
+      expect(press({ ctrlKey: true, key: "g" }).defaultPrevented).toBe(false)
+      expect(mockCanvas.groupSymbols).not.toHaveBeenCalled()
     })
   })
 

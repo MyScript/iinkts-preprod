@@ -91,6 +91,18 @@ export class IIKeyboardManager extends IIAbstractManager {
     this.canvas.importImage(file).catch(() => undefined)
   }
 
+  /** Ctrl+G groups the selection, Ctrl+Shift+G ungroups it; with nothing selected the browser keeps the key */
+  #group(event: KeyboardEvent): boolean {
+    const ids = this.canvas.model.symbolsSelected.map((s) => s.id)
+    if (!ids.length) {
+      return false
+    }
+    event.preventDefault()
+    const done = event.shiftKey ? this.canvas.ungroupSymbols(ids) : this.canvas.groupSymbols(ids)
+    done.then(() => this.canvas.selector.drawSelectedGroup(this.canvas.model.symbolsSelected)).catch(() => undefined)
+    return true
+  }
+
   #zoomAtCenter(factor: number): void {
     const cx = this.canvas.renderer.parent.clientWidth / 2
     const cy = this.canvas.renderer.parent.clientHeight / 2
@@ -132,6 +144,8 @@ export class IIKeyboardManager extends IIAbstractManager {
         return true
       case "f":
         return this.#openSearch(event)
+      case "g":
+        return this.#group(event)
       case "0":
       case "à": // AZERTY: unshifted value of the 0 key
         event.preventDefault()

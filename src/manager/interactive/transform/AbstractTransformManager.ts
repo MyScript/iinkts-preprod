@@ -54,9 +54,14 @@ export abstract class IIAbstractTransformManager extends IIAbstractManager {
     return target.closest(`[role=${SvgElementRole.InteractElementsGroup}]`) as unknown as SVGGElement
   }
 
-  /** The selected symbols a transform may change: locked ones stay where they are */
+  /**
+   * The selected symbols a transform may change: locked ones stay where they are, and so does every
+   * member of a group holding a locked one, since a group moves whole or not at all.
+   */
   protected get transformables(): TSymbol[] {
-    return this.model.symbolsSelected.filter((s) => !s.locked)
+    const selected = this.model.symbolsSelected
+    const heldGroups = new Set(selected.filter((s) => s.locked && s.groupId).map((s) => s.groupId))
+    return selected.filter((s) => !s.locked && !(s.groupId && heldGroups.has(s.groupId)))
   }
 
   /** Reports the locked symbols of the selection, which the transform about to start leaves alone */

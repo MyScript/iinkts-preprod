@@ -22,6 +22,7 @@ Full record: [changelog/5.1.0.md](changelog/5.1.0.md)
 
 **Editing**
 - **Lock symbols**: a locked symbol stays selectable, copyable, exportable and recognized, but nothing changes it, neither the user nor the API. `canvas.lockSymbols(ids)` / `unlockSymbols(ids)`, `TBaseSymbol.locked`, context menu Lock / Unlock, `LOCKED_REFUSED` event; **behaviour**: `clear()` keeps locked symbols · [details](changelog/5.1.0.md#lock-symbols-interactive_ink)
+- **Group symbols**: grouped symbols are selected, moved, resized and rotated as one; groups merge rather than nest; client side only, recognition unchanged. `canvas.groupSymbols(ids)` / `ungroupSymbols(ids)`, `TBaseSymbol.groupId`, context menu Group / Ungroup, Ctrl+G / Ctrl+Shift+G · [details](changelog/5.1.0.md#group-symbols-interactive_ink)
 - **Search in recognized content**: Ctrl+F on handwriting, text and math, handwritten or converted; matches highlighted and brought into view. `canvas.search.find(query)`, search bar and magnifier button in the action bar · Try `interactive_canvas_search.html` · [details](changelog/5.1.0.md#search-in-recognized-content-interactive_ink)
 
 **Images**

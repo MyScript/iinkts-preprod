@@ -130,6 +130,8 @@ export type TInteractiveInkCanvas = {
   removeSymbols(ids: string[], addToHistory?: boolean): Promise<TSymbol[]>
   lockSymbols(ids: string[], addToHistory?: boolean): Promise<TSymbol[]>
   unlockSymbols(ids: string[], addToHistory?: boolean): Promise<TSymbol[]>
+  groupSymbols(ids: string[], addToHistory?: boolean): Promise<TSymbol[]>
+  ungroupSymbols(ids: string[], addToHistory?: boolean): Promise<TSymbol[]>
   extractStrokesFromSymbols(symbols: TSymbol[] | undefined): TStroke[]
   importImage(file: Blob, options?: TImageImportOptions): Promise<TImage>
   duplicate(symbols?: TSymbol[]): Promise<TSymbol[]>
