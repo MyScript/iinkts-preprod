@@ -5632,6 +5632,8 @@ __metadata:
       built: false
     ssh2:
       built: false
+  bin:
+    iink-ts-migrate: codemod/migrate.mjs
   languageName: unknown
   linkType: soft
 
