@@ -2,6 +2,26 @@
 
 iinkTS follows [semantic versioning](https://semver.org) for the API the guides on the Developer website describe: `Canvas.load`, the configuration, the canvas methods and events, and the classes `options.override` accepts. The [API Reference](https://myscript.github.io/iinkTS/docs/) lists everything the package exports; the rest of it (managers, renderers, internal helpers) may change in a minor release, and so may subclassing a class `options.override` does not accept. This guide covers the documented API only.
 
+## Migrate automatically: `iink-ts-migrate`
+
+From 5.1.0, iink-ts ships a codemod that does the mechanical part of upgrading from 3.x or 4.x. Commit your work, then run it on your sources:
+
+```sh
+npx -p typescript -p iink-ts iink-ts-migrate src/
+```
+
+(Or `npx iink-ts-migrate src/` when `typescript` is already in your project. `--dry-run` lists what would change without writing.)
+
+It reads `.ts`, `.tsx`, `.js`, `.jsx`, `.css`, `.scss`, `.less`, `.html`, `.vue` and `.svelte` files, skipping `node_modules`, build folders and minified files, and:
+
+- renames every class, type and constant renamed since 3.x, but only where it comes from iink-ts (an `import`, a `require`, the `iink` global, or the bundle imported by path or from a CDN): tldraw's own `Editor` is left alone
+- rewrites the `Canvas.load` type constants, `LoggerCategory` members and `configuration.logger` keys, `rootElement.editor`, and deep imports to the package root
+- moves each `*Ops` member to its family util under its new name (`StrokeOps.create` → `StrokeUtil.createEmpty`, `StrokeOps.formatToSend` → `toWireStroke`)
+- rewrites the export methods (`downloadAsSVG(true)` → `download("svg", { scope: "selection" })`, `toMarkdown()` → `exportAs("markdown")`), `changeLanguage` and `getRootSymbol`
+- renames the CSS classes and custom properties (`.ms-editor`, `.editor-state*`, `--iink-*`, the menu position classes), in stylesheets, markup and script strings
+
+What it cannot rewrite safely, it marks with a `// TODO(iink-ts-migrate):` comment above the line, with a link to the section of this guide: `updateSymbolsStyle` (still valid on `InkCanvas`), an export call whose selection flag is a variable, a name iink-ts no longer exports, `offlineQueueEnabled`, a function `hmacKey`… Each mark is listed at the end of the run, followed by the changes no tool can find (frozen symbols, computed geometry, `TPointer.dt`…). Review the result with `git diff`, then search for `TODO(iink-ts-migrate)`.
+
 ## v4.x → v5.0.0
 
 ### Exports: nine methods become two

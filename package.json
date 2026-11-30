@@ -14,6 +14,9 @@
   "module": "dist/iink.esm.js",
   "type": "module",
   "types": "dist/iink.d.ts",
+  "bin": {
+    "iink-ts-migrate": "codemod/migrate.mjs"
+  },
   "keywords": [
     "myscript",
     "javascript",
@@ -26,6 +29,7 @@
   ],
   "files": [
     "dist",
+    "codemod",
     "package.json"
   ],
   "homepage": "https://myscript.github.io/iinkTS/",
@@ -47,7 +51,8 @@
     "lint:perf": "eslint perf/",
     "lint:tu": "eslint test/unit/",
     "lint:te": "eslint --config=./test/examples/eslint.config.mjs ./test/examples",
-    "lint": "npm-run-all lint:src lint:perf lint:tu lint:te",
+    "lint:codemod": "eslint codemod/ test/codemod/",
+    "lint": "npm-run-all lint:src lint:perf lint:tu lint:te lint:codemod",
     "prettier": "prettier --write ./src/**/*.ts ./test/**/*.ts",
     "dev": "rollup -c config/rollup.config.dev.mjs -w --sourcemap",
     "dev:tldraw": "cd ./examples/custom-rendering/tldraw-websocket-client && yarn dev",
@@ -55,6 +60,7 @@
     "test:unit": "jest --config=test/unit/jest.config.js",
     "test:perf": "jest --config=perf/jest.config.js",
     "test:scripts": "node --test scripts/*.test.mjs",
+    "test:codemod": "node --test test/codemod/*.test.mjs",
     "test:unit:coverage": "jest --config=test/unit/jest.config.js --coverage",
     "test:examples": "playwright test --config=test/examples/playwright.config.js",
     "test:examples:docker": "E2E_STACK=docker playwright test --config=test/examples/playwright.config.js",

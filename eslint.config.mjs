@@ -188,6 +188,15 @@ export default [
     },
   },
 
+  // The migration codemod, published as the `iink-ts-migrate` bin, and its tests: plain node ESM.
+  {
+    files: ["codemod/**/*.mjs", "test/codemod/**/*.mjs"],
+    languageOptions: {
+      globals: { ...globals.node },
+      sourceType: "module",
+    },
+  },
+
   // A case file must never reach for the library itself. The bench is pointed at a bundle chosen at
   // run time, because an A/B measures two of them; a case importing `#iink` would always measure
   // `dist/`, so both sides would run the same code and the case would read x1.000 whatever happened
