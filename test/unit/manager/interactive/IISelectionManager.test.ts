@@ -66,28 +66,42 @@ describe("IISelectionManager.ts", () => {
     expect(manager).toBeDefined()
   })
 
-  test("should draw selecting rect", () => {
-    const canvas = createCanvasMock()
-    const manager = new IISelectionManager(asCanvas(canvas))
-    manager.renderer.clearElements = jest.fn()
-    manager.renderer.appendElement = jest.fn()
-    const box: TBox = {
-      height: 10,
-      width: 20,
-      x: 1,
-      y: 2,
-    }
-    manager.drawSelectingRect(box)
-    expect(manager.renderer.clearElements).toHaveBeenCalledTimes(1)
-    expect(manager.renderer.appendElement).toHaveBeenCalledTimes(1)
-  })
+  describe("selecting rect", () => {
+    const box: TBox = { height: 10, width: 20, x: 1, y: 2 }
+    const rects = (canvas: ReturnType<typeof createCanvasMock>) => canvas.renderer.layer.querySelectorAll("rect")
 
-  test("should clear selecting rect", () => {
-    const canvas = createCanvasMock()
-    const manager = new IISelectionManager(asCanvas(canvas))
-    manager.renderer.clearElements = jest.fn()
-    manager.clearSelectingRect()
-    expect(manager.renderer.clearElements).toHaveBeenCalledTimes(1)
+    test("should draw selecting rect", () => {
+      const canvas = createCanvasMock()
+      const manager = new IISelectionManager(asCanvas(canvas))
+      manager.drawSelectingRect(box)
+      expect(rects(canvas)).toHaveLength(1)
+      expect(rects(canvas)[0].getAttribute("width")).toBe("20")
+    })
+
+    // Redrawn on every pointermove of a lasso: one rect moved, rather than a selector-based sweep
+    // of the renderer, which tested every symbol of the document against it.
+    test("should move the same rect on the next draw, without sweeping the renderer", () => {
+      const canvas = createCanvasMock()
+      const manager = new IISelectionManager(asCanvas(canvas))
+      manager.drawSelectingRect(box)
+      const first = rects(canvas)[0]
+      manager.drawSelectingRect({ x: 5, y: 6, width: 30, height: 40 })
+      expect(rects(canvas)).toHaveLength(1)
+      expect(rects(canvas)[0]).toBe(first)
+      expect([first.getAttribute("x"), first.getAttribute("y")]).toEqual(["5", "6"])
+      expect([first.getAttribute("width"), first.getAttribute("height")]).toEqual(["30", "40"])
+      expect(canvas.renderer.clearElements).not.toHaveBeenCalled()
+    })
+
+    test("should clear selecting rect", () => {
+      const canvas = createCanvasMock()
+      const manager = new IISelectionManager(asCanvas(canvas))
+      manager.drawSelectingRect(box)
+      manager.clearSelectingRect()
+      expect(rects(canvas)).toHaveLength(0)
+      manager.drawSelectingRect(box)
+      expect(rects(canvas)).toHaveLength(1)
+    })
   })
 
   describe("selected group", () => {

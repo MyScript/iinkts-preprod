@@ -1,4 +1,5 @@
 import type { TInteractiveInkCanvas } from "@/canvas"
+import type { TBox } from "@/core"
 import { DOMFactory, RafCoalescer } from "@/dom"
 import { SvgElementRole } from "@/renderer"
 /**
@@ -38,6 +39,7 @@ export class Minimap {
   #syncCoalescer = new RafCoalescer()
   /** The copy of each element of the main layer, so that a change only copies what it touched */
   #copies = new Map<Element, Element>()
+  #symbolsBoundsCache?: { version: number; box: TBox }
 
   /**
    * What the renderer writes onto a symbol's element in place instead of replacing it: the matrix of
@@ -123,6 +125,18 @@ export class Minimap {
     this.#container.addEventListener("pointercancel", this.#handlePointerUp)
   }
 
+  /**
+   * The symbols' bounds, measured again only once the content changed. Every frame of a pan syncs
+   * the minimap for its viewport, and measuring all the symbols cost ~1 ms a frame on 4419 strokes.
+   */
+  #symbolsBounds(): TBox {
+    const version = this.#canvas.model.version
+    if (!this.#symbolsBoundsCache || this.#symbolsBoundsCache.version !== version) {
+      this.#symbolsBoundsCache = { version, box: this.#canvas.getSymbolsBounds(this.#canvas.model.symbols, 100) }
+    }
+    return this.#symbolsBoundsCache.box
+  }
+
   #computeDocBounds(): {
     x: number
     y: number
@@ -135,7 +149,7 @@ export class Minimap {
       return rb
     }
 
-    const sb = this.#canvas.getSymbolsBounds(symbols, 100)
+    const sb = this.#symbolsBounds()
     const x = Math.min(rb.x, sb.x)
     const y = Math.min(rb.y, sb.y)
     return {

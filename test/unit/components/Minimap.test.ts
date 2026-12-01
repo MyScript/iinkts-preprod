@@ -275,6 +275,32 @@ describe("Minimap", () => {
     })
   })
 
+  describe("document bounds", () => {
+    const flush = async () => {
+      await Promise.resolve()
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+    }
+
+    // Every frame of a pan changes the viewBox and syncs the minimap, hidden or not: measuring every
+    // symbol again for bounds that only the content can change cost ~1 ms a frame on 4419 strokes.
+    it("measures the symbols again only once the content changed", async () => {
+      const model = { symbols: [{ id: "a" }], version: 1 }
+      const canvas = buildMockCanvas({ model })
+      const minimap = new Minimap(canvas)
+      minimap.attach(document.createElement("div"))
+      const mainLayer = canvas.renderer.getRenderingContext()
+
+      mainLayer.setAttribute("viewBox", "10 10 800 600")
+      await flush()
+      expect(canvas.getSymbolsBounds).toHaveBeenCalledTimes(1)
+
+      model.version = 2
+      mainLayer.setAttribute("viewBox", "20 20 800 600")
+      await flush()
+      expect(canvas.getSymbolsBounds).toHaveBeenCalledTimes(2)
+    })
+  })
+
   describe("DEFAULT_WIDTH / DEFAULT_HEIGHT", () => {
     it("should have sensible defaults", () => {
       expect(Minimap.DEFAULT_WIDTH).toBeGreaterThan(0)

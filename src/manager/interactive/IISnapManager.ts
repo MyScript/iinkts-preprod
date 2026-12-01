@@ -2,7 +2,7 @@ import type { TInteractiveInkCanvas } from "@/canvas"
 import type { TPartialDeep, TPoint, TSegment } from "@/core"
 import { BoxOps } from "@/core"
 import { LoggerCategory } from "@/logger"
-import { SVGRendererConst } from "@/renderer"
+import { SVGBuilder, SVGRendererConst } from "@/renderer"
 import { SymbolGeometry, symbolRegistry } from "@/symbol-utils"
 
 import { IIAbstractManager } from "./IIAbstractManager"
@@ -59,6 +59,8 @@ export type TSnapLineInfos = {
  * @group Manager
  */
 export class IISnapManager extends IIAbstractManager {
+  #snapLines: SVGElement[] = []
+
   protected managerName = "IISnapManager"
 
   snapConfiguration: SnapConfiguration
@@ -172,14 +174,20 @@ export class IISnapManager extends IIAbstractManager {
       "marker-end": `url(#${SVGRendererConst.crossMarker})`,
     }
     lines.forEach((seg) => {
-      this.renderer.drawLine(seg.p1, seg.p2, attrs)
+      const line = SVGBuilder.createLine(seg.p1, seg.p2, attrs)
+      this.renderer.appendElement(line)
+      this.#snapLines.push(line)
     })
   }
 
+  /**
+   * Removes the lines by reference. This runs on every pointermove of a drag, and the renderer's
+   * selector-based `clearElements` tests every symbol of the document against its selector — ~2 ms a
+   * frame on 4419 strokes, to find at most a handful of lines.
+   */
   clearSnapToElementLines(): void {
-    this.renderer.clearElements({
-      attrs: { role: "snap-to-element" },
-    })
+    this.#snapLines.forEach((line) => line.remove())
+    this.#snapLines = []
   }
 
   protected buildXBuckets(points: TPoint[], bucketSize: number): Map<number, TPoint[]> {

@@ -88,45 +88,36 @@ describe("IISnapManager.ts", () => {
     })
   })
 
-  test("should call renderer.drawLine when drawSnapToElementLines", () => {
-    const canvas = createCanvasMock()
-    const manager = new IISnapManager(asCanvas(canvas))
-    manager.renderer.drawLine = jest.fn()
+  describe("snap-to-element lines", () => {
     const lines: TSegment[] = [
       { p1: { x: 0, y: 0 }, p2: { x: 0, y: 20 } },
       { p1: { x: 20, y: 0 }, p2: { x: 20, y: 20 } },
     ]
-    manager.drawSnapToElementLines(lines)
-    expect(manager.renderer.drawLine).toHaveBeenCalledTimes(2)
-    expect(manager.renderer.drawLine).toHaveBeenNthCalledWith(
-      1,
-      lines[0].p1,
-      lines[0].p2,
-      expect.objectContaining({
-        role: "snap-to-element",
-        "marker-start": `url(#${SVGRendererConst.crossMarker})`,
-        "marker-end": `url(#${SVGRendererConst.crossMarker})`,
-      })
-    )
-    expect(manager.renderer.drawLine).toHaveBeenNthCalledWith(
-      2,
-      lines[1].p1,
-      lines[1].p2,
-      expect.objectContaining({
-        role: "snap-to-element",
-        "marker-start": `url(#${SVGRendererConst.crossMarker})`,
-        "marker-end": `url(#${SVGRendererConst.crossMarker})`,
-      })
-    )
-  })
+    const drawnLines = (canvas: ReturnType<typeof createCanvasMock>) =>
+      canvas.renderer.layer.querySelectorAll('line[role="snap-to-element"]')
 
-  test("should call renderer.clearElements when clearSnapToElementLines", () => {
-    const canvas = createCanvasMock()
-    const manager = new IISnapManager(asCanvas(canvas))
-    manager.renderer.clearElements = jest.fn()
-    manager.clearSnapToElementLines()
-    expect(manager.renderer.clearElements).toHaveBeenCalledTimes(1)
-    expect(manager.renderer.clearElements).toHaveBeenCalledWith({ attrs: { role: "snap-to-element" } })
+    test("should draw one marked line per segment", () => {
+      const canvas = createCanvasMock()
+      const manager = new IISnapManager(asCanvas(canvas))
+      manager.drawSnapToElementLines(lines)
+      const drawn = drawnLines(canvas)
+      expect(drawn).toHaveLength(2)
+      drawn.forEach((line) => {
+        expect(line.getAttribute("marker-start")).toBe(`url(#${SVGRendererConst.crossMarker})`)
+        expect(line.getAttribute("marker-end")).toBe(`url(#${SVGRendererConst.crossMarker})`)
+      })
+    })
+
+    // Cleared on every pointermove of a drag: a selector-based sweep of the renderer tested every
+    // symbol of the document against it — ~2 ms a frame on 4419 strokes.
+    test("should remove the lines it drew without sweeping the renderer", () => {
+      const canvas = createCanvasMock()
+      const manager = new IISnapManager(asCanvas(canvas))
+      manager.drawSnapToElementLines(lines)
+      manager.clearSnapToElementLines()
+      expect(drawnLines(canvas)).toHaveLength(0)
+      expect(canvas.renderer.clearElements).not.toHaveBeenCalled()
+    })
   })
 
   describe("snapResize", () => {
@@ -134,8 +125,8 @@ describe("IISnapManager.ts", () => {
     canvas.client.init = jest.fn(() => Promise.resolve())
     canvas.configuration.rendering.guides.gap = 10
     const manager = new IISnapManager(asCanvas(canvas))
-    manager.renderer.drawLine = jest.fn()
-    manager.renderer.clearElements = jest.fn()
+    jest.spyOn(manager, "clearSnapToElementLines")
+    const snapLines = () => canvas.renderer.layer.querySelectorAll('line[role="snap-to-element"]')
 
     beforeAll(async () => {
       await canvas.init()
@@ -145,14 +136,14 @@ describe("IISnapManager.ts", () => {
       manager.snapConfiguration.guide = false
       manager.snapConfiguration.symbol = false
       expect(manager.snapResize({ x: 10, y: 10 })).toEqual({ x: 10, y: 10 })
-      expect(manager.renderer.clearElements).toHaveBeenCalledTimes(1)
+      expect(manager.clearSnapToElementLines).toHaveBeenCalledTimes(1)
     })
 
     test("should return guide point when configuration.guide is equal to true", () => {
       manager.snapConfiguration.guide = true
       manager.snapConfiguration.symbol = false
       expect(manager.snapResize({ x: 12, y: 32 })).toEqual({ x: 10, y: 30 })
-      expect(manager.renderer.clearElements).toHaveBeenCalledTimes(1)
+      expect(manager.clearSnapToElementLines).toHaveBeenCalledTimes(1)
     })
 
     describe("configuration.symbol", () => {
@@ -165,7 +156,7 @@ describe("IISnapManager.ts", () => {
       })
       test("should return origin point if no symbol into model", () => {
         expect(manager.snapResize({ x: 10, y: 10 })).toEqual({ x: 10, y: 10 })
-        expect(manager.renderer.clearElements).toHaveBeenCalledTimes(1)
+        expect(manager.clearSnapToElementLines).toHaveBeenCalledTimes(1)
       })
       test("should return the original point if point.x - symbol.x > snapThreshold & point.y - symbol.y > snapThreshold", () => {
         const point: TPoint = {
@@ -183,9 +174,9 @@ describe("IISnapManager.ts", () => {
         const line = buildIILine({ start, end })
         canvas.model.addSymbol(line)
         expect(manager.snapResize(point)).toEqual(point)
-        expect(manager.renderer.clearElements).toHaveBeenCalledTimes(1)
+        expect(manager.clearSnapToElementLines).toHaveBeenCalledTimes(1)
       })
-      test("should return the closest symbol in x, then call renderer.drawLine", () => {
+      test("should return the closest symbol in x, then draw its snap line", () => {
         const point: TPoint = {
           x: 42,
           y: 51,
@@ -201,9 +192,9 @@ describe("IISnapManager.ts", () => {
         const line = buildIILine({ start, end })
         canvas.model.addSymbol(line)
         expect(manager.snapResize(point)).toEqual({ x: end.x, y: point.y })
-        expect(manager.renderer.drawLine).toHaveBeenCalledTimes(1)
+        expect(snapLines()).toHaveLength(1)
       })
-      test("should return the closest symbol in y, then call renderer.drawLine", () => {
+      test("should return the closest symbol in y, then draw its snap line", () => {
         const point: TPoint = {
           x: 42,
           y: 51,
@@ -219,9 +210,9 @@ describe("IISnapManager.ts", () => {
         const line = buildIILine({ start, end })
         canvas.model.addSymbol(line)
         expect(manager.snapResize(point)).toEqual({ x: point.x, y: end.y })
-        expect(manager.renderer.drawLine).toHaveBeenCalledTimes(1)
+        expect(snapLines()).toHaveLength(1)
       })
-      test("should return the closest symbols in x and y, then call renderer.drawLine twice", () => {
+      test("should return the closest symbols in x and y, then draw its snap line twice", () => {
         const point: TPoint = {
           x: 42,
           y: 51,
@@ -237,7 +228,7 @@ describe("IISnapManager.ts", () => {
         const line = buildIILine({ start, end })
         canvas.model.addSymbol(line)
         expect(manager.snapResize(point)).toEqual({ x: start.x, y: end.y })
-        expect(manager.renderer.drawLine).toHaveBeenCalledTimes(2)
+        expect(snapLines()).toHaveLength(2)
       })
     })
   })
@@ -251,8 +242,8 @@ describe("IISnapManager.ts", () => {
     Object.defineProperty(manager, "selectionSnapPoints", {
       get: jest.fn(() => [selectionSnapPointMock]),
     })
-    manager.renderer.drawLine = jest.fn()
-    manager.renderer.clearElements = jest.fn()
+    jest.spyOn(manager, "clearSnapToElementLines")
+    const snapLines = () => canvas.renderer.layer.querySelectorAll('line[role="snap-to-element"]')
 
     beforeAll(async () => {
       await canvas.init()
@@ -262,14 +253,14 @@ describe("IISnapManager.ts", () => {
       manager.snapConfiguration.guide = false
       manager.snapConfiguration.symbol = false
       expect(manager.snapTranslate(10, 12)).toEqual({ x: 10, y: 12 })
-      expect(manager.renderer.clearElements).toHaveBeenCalledTimes(1)
+      expect(manager.clearSnapToElementLines).toHaveBeenCalledTimes(1)
     })
 
     test("should return a nudge to the nearest guide point when configuration.guide equals true", () => {
       manager.snapConfiguration.guide = true
       manager.snapConfiguration.symbol = false
       expect(manager.snapTranslate(30, 22)).toEqual({ x: 25, y: 20 })
-      expect(manager.renderer.clearElements).toHaveBeenCalledTimes(1)
+      expect(manager.clearSnapToElementLines).toHaveBeenCalledTimes(1)
     })
 
     describe("configuration.symbol", () => {
@@ -283,7 +274,7 @@ describe("IISnapManager.ts", () => {
 
       test("should return origin nudge if no symbol into model", () => {
         expect(manager.snapTranslate(10, 10)).toEqual({ x: 10, y: 10 })
-        expect(manager.renderer.clearElements).toHaveBeenCalledTimes(1)
+        expect(manager.clearSnapToElementLines).toHaveBeenCalledTimes(1)
       })
       test("should return the original snap if the closest symbol.x and symbol.y is further than snapThreshold", () => {
         const nudge: TSnapNudge = {
@@ -301,7 +292,7 @@ describe("IISnapManager.ts", () => {
         const line = buildIILine({ start, end })
         canvas.model.addSymbol(line)
         expect(manager.snapTranslate(nudge.x, nudge.y)).toEqual(nudge)
-        expect(manager.renderer.clearElements).toHaveBeenCalledTimes(1)
+        expect(manager.clearSnapToElementLines).toHaveBeenCalledTimes(1)
       })
       test("should return closest symbol x and drawLine", () => {
         const nudge: TSnapNudge = {
@@ -319,7 +310,7 @@ describe("IISnapManager.ts", () => {
         const line = buildIILine({ start, end })
         canvas.model.addSymbol(line)
         expect(manager.snapTranslate(nudge.x, nudge.y)).toEqual({ x: end.x - selectionSnapPointMock.x, y: nudge.y })
-        expect(manager.renderer.drawLine).toHaveBeenCalledTimes(1)
+        expect(snapLines()).toHaveLength(1)
       })
       test("should return closest symbol y and drawLine", () => {
         const nudge: TSnapNudge = {
@@ -337,7 +328,7 @@ describe("IISnapManager.ts", () => {
         const line = buildIILine({ start, end })
         canvas.model.addSymbol(line)
         expect(manager.snapTranslate(nudge.x, nudge.y)).toEqual({ x: nudge.x, y: end.y - selectionSnapPointMock.y })
-        expect(manager.renderer.drawLine).toHaveBeenCalledTimes(1)
+        expect(snapLines()).toHaveLength(1)
       })
       test("should return closest symbol x & y and 2 drawLine", () => {
         const nudge: TSnapNudge = {
@@ -358,7 +349,7 @@ describe("IISnapManager.ts", () => {
           x: start.x - selectionSnapPointMock.x,
           y: end.y - selectionSnapPointMock.y,
         })
-        expect(manager.renderer.drawLine).toHaveBeenCalledTimes(2)
+        expect(snapLines()).toHaveLength(2)
       })
     })
   })
