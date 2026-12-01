@@ -27,6 +27,9 @@ Full record: [changelog/5.1.0.md](changelog/5.1.0.md)
 **Images**
 - **Import a picture and write over it**: PNG or JPEG, from `canvas.importImage(file)`, the Import menu, drag and drop or Ctrl+V; moved, resized and rotated like any symbol, never recognized, spared by the eraser; **type**: `TSymbol` gains `TImage` · [details](changelog/5.1.0.md#images-interactive_ink)
 
+**Upgrading**
+- **Migration codemod**: `npx -p typescript -p iink-ts iink-ts-migrate src/` upgrades code written for 3.x or 4.x: renames, `*Ops` moved to their util, export methods, CSS classes; marks with `// TODO(iink-ts-migrate):` what needs a person · [details](changelog/5.1.0.md#migration-codemod-iink-ts-migrate) · [migration](MIGRATION.md#migrate-automatically-iink-ts-migrate)
+
 **Interface**
 - **UI translations**: every label follows the recognition language, English and French built in, any other supplied by the integrator. `canvas.i18n`, `configuration.translations` · [details](changelog/5.1.0.md#ui-translations-interactive_ink-ink_v2)
 
