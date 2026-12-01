@@ -11,9 +11,19 @@
   "description": "iinkTS is the fastest way to integrate handwriting panel and recognition in your webapp",
   "license": "Apache-2.0",
   "main": "dist/iink.min.js",
-  "module": "dist/iink.esm.js",
+  "module": "dist/esm/iink.js",
   "type": "module",
   "types": "dist/iink.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/iink.d.ts",
+      "import": "./dist/esm/iink.js",
+      "default": "./dist/iink.min.js"
+    },
+    "./dist/*": "./dist/*",
+    "./package.json": "./package.json"
+  },
+  "sideEffects": false,
   "bin": {
     "iink-ts-migrate": "codemod/migrate.mjs"
   },
