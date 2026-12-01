@@ -1,11 +1,13 @@
 import type { TInkCanvas, TInteractiveInkCanvas } from "@/canvas"
 import type { TPointer } from "@/core"
+import { RafCoalescer } from "@/dom"
 import type { TPointerInfo } from "@/grabber"
 import { PointerEventGrabber } from "@/grabber"
 import { LoggerCategory, LoggerManager } from "@/logger"
 import type { SVGRenderer } from "@/renderer"
 import type { TStyle } from "@/style"
 import type { TSymbol } from "@/symbol"
+import { isStroke } from "@/symbol"
 /**
  * @group Manager
  */
@@ -14,6 +16,9 @@ export abstract class AbstractWriterManager {
   grabber: PointerEventGrabber
   canvas: TInteractiveInkCanvas | TInkCanvas
   currentSymbol?: TSymbol
+  /** Where the browser expects the pen next, drawn ahead of the stroke until the next move. */
+  protected predictedPointers?: TPointer[]
+  #renderCoalescer = new RafCoalescer()
 
   detectGesture: boolean = true
 
@@ -35,7 +40,37 @@ export abstract class AbstractWriterManager {
   }
 
   detach(): void {
+    this.cancelScheduledRender()
+    this.renderer.clearCurrentSymbolLayer()
     this.grabber.detach()
+  }
+
+  /**
+   * Coalesces the redraw of the current symbol to at most once per animation frame: a pen reports
+   * several samples per frame (more once coalesced samples are replayed), and the screen shows only
+   * one of them.
+   */
+  protected scheduleRender(): void {
+    this.#renderCoalescer.schedule(() => {
+      if (this.currentSymbol) {
+        this.renderer.drawCurrentSymbol(this.previewSymbol(this.currentSymbol))
+      }
+    })
+  }
+
+  protected cancelScheduledRender(): void {
+    this.#renderCoalescer.cancel()
+  }
+
+  /**
+   * What to draw for `symbol`: a stroke runs on through the predicted pointers. A copy, so nothing
+   * predicted ever reaches the stroke that is stored and sent.
+   */
+  protected previewSymbol(symbol: TSymbol): TSymbol {
+    if (!this.predictedPointers?.length || !isStroke(symbol)) {
+      return symbol
+    }
+    return { ...symbol, pointers: [...symbol.pointers, ...this.predictedPointers] }
   }
 
   protected abstract createCurrentSymbol(
@@ -55,14 +90,16 @@ export abstract class AbstractWriterManager {
       info.pointerType,
       info.gestureStartTime
     )
-    this.renderer.drawSymbol(this.currentSymbol!)
+    this.predictedPointers = undefined
+    this.renderer.drawCurrentSymbol(this.currentSymbol!)
   }
 
   continue(info: TPointerInfo): void {
     this.#logger.info("continueWriting", { info })
     const localPointer = info.pointer
     this.currentSymbol = this.updateCurrentSymbol(localPointer)
-    this.renderer.drawSymbol(this.currentSymbol!)
+    this.predictedPointers = info.predictedPointers
+    this.scheduleRender()
   }
 
   abstract end(info: TPointerInfo): Promise<void>

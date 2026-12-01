@@ -12,6 +12,18 @@ describe("IWriterManager.ts", () => {
 
   const pointerInfo = { pointer: { dt: 1, p: 0.5, x: 1, y: 1 } } as TPointerInfo
 
+  test("should hand the finished stroke from the overlay to the SVG layer on end()", async () => {
+    const canvas = buildCanvas()
+    canvas.export = jest.fn().mockResolvedValue(undefined)
+    const clear = jest.spyOn(canvas.renderer, "clearCurrentSymbolLayer")
+
+    canvas.writer.start(pointerInfo)
+    await canvas.writer.end(pointerInfo)
+
+    expect(canvas.renderer.drawSymbol).toHaveBeenCalledTimes(1)
+    expect(clear).toHaveBeenCalledTimes(1)
+  })
+
   describe("the debounced auto-export", () => {
     beforeEach(() => {
       jest.useFakeTimers()

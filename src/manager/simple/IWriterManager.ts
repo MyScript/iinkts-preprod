@@ -40,9 +40,11 @@ export class IWriterManager extends AbstractWriterManager {
 
   async end(info: TPointerInfo): Promise<void> {
     const localPointer = info.pointer
+    this.cancelScheduledRender()
     const localSymbol = this.updateCurrentSymbol(localPointer)
     this.model.currentStroke = undefined
     this.renderer.drawSymbol(localSymbol)
+    this.renderer.clearCurrentSymbolLayer()
     this.model.addStroke(localSymbol)
     this.canvas.history.push({
       added: [localSymbol],

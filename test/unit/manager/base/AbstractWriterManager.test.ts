@@ -1,4 +1,4 @@
-import type { TPointer, TPointerInfo, TStyle, TSymbol } from "@/iink"
+import type { TPointer, TPointerInfo, TStroke, TStyle, TSymbol } from "@/iink"
 import { AbstractWriterManager } from "@/iink"
 
 import { asCanvas, createCanvasMock } from "../../__mocks__/createCanvasMock"
@@ -49,21 +49,67 @@ describe("AbstractWriterManager.ts", () => {
     expect(detachSpy).toHaveBeenCalledTimes(1)
   })
 
-  test("should create and draw the current symbol on start()", () => {
+  const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+
+  test("should create the current symbol and draw it on the overlay on start()", () => {
     const info = { pointer: { dt: 1, p: 1, x: 1, y: 1 } } as TPointerInfo
 
     manager.start(info)
 
     expect(manager.currentSymbol).toBeDefined()
-    expect(canvas.renderer.drawSymbol).toHaveBeenCalledWith(manager.currentSymbol)
+    expect(canvas.renderer.drawCurrentSymbol).toHaveBeenCalledWith(manager.currentSymbol)
+    expect(canvas.renderer.drawSymbol).not.toHaveBeenCalled()
   })
 
-  test("should update and draw the current symbol on continue()", () => {
+  test("should redraw the current symbol once per animation frame, however many moves came in", async () => {
     const info = { pointer: { dt: 1, p: 1, x: 1, y: 1 } } as TPointerInfo
     manager.start(info)
+    ;(canvas.renderer.drawCurrentSymbol as jest.Mock).mockClear()
 
     manager.continue(info)
+    manager.continue(info)
+    manager.continue(info)
+    expect(canvas.renderer.drawCurrentSymbol).not.toHaveBeenCalled()
 
-    expect(canvas.renderer.drawSymbol).toHaveBeenCalledWith(manager.currentSymbol)
+    await nextFrame()
+    expect(canvas.renderer.drawCurrentSymbol).toHaveBeenCalledTimes(1)
+    expect(canvas.renderer.drawCurrentSymbol).toHaveBeenCalledWith(manager.currentSymbol)
+  })
+
+  test("should draw the predicted pointers ahead of the stroke without storing them", async () => {
+    manager.start({ pointer: { dt: 1, p: 1, x: 1, y: 1 } } as TPointerInfo)
+    const stroke = manager.currentSymbol as TStroke
+    const stored = stroke.pointers.length
+    const predictedPointers = [
+      { dt: 30, p: 1, x: 40, y: 40 },
+      { dt: 38, p: 1, x: 44, y: 44 },
+    ]
+    ;(canvas.renderer.drawCurrentSymbol as jest.Mock).mockClear()
+
+    manager.continue({ pointer: { dt: 2, p: 1, x: 2, y: 2 }, predictedPointers } as TPointerInfo)
+    await nextFrame()
+
+    const drawn = (canvas.renderer.drawCurrentSymbol as jest.Mock).mock.calls[0][0] as TStroke
+    expect(drawn.id).toBe(stroke.id)
+    expect(drawn.pointers).toEqual([...stroke.pointers, ...predictedPointers])
+    expect(stroke.pointers).toHaveLength(stored)
+
+    // The next move predicts nothing: the stroke is drawn as it is, the old prediction forgotten
+    manager.continue({ pointer: { dt: 3, p: 1, x: 3, y: 3 } } as TPointerInfo)
+    await nextFrame()
+    expect(canvas.renderer.drawCurrentSymbol).toHaveBeenLastCalledWith(manager.currentSymbol)
+  })
+
+  test("should drop a pending frame and empty the overlay on detach()", async () => {
+    const info = { pointer: { dt: 1, p: 1, x: 1, y: 1 } } as TPointerInfo
+    manager.start(info)
+    manager.continue(info)
+    ;(canvas.renderer.drawCurrentSymbol as jest.Mock).mockClear()
+
+    manager.detach()
+    await nextFrame()
+
+    expect(canvas.renderer.clearCurrentSymbolLayer).toHaveBeenCalledTimes(1)
+    expect(canvas.renderer.drawCurrentSymbol).not.toHaveBeenCalled()
   })
 })

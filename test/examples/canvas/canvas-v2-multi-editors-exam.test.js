@@ -2,8 +2,8 @@ import { test, expect } from "@playwright/test"
 import { passModalKey } from "../helper"
 
 async function writeInField(page, fieldId, offsetX = 30, offsetY = 40) {
-  const svg = await page.locator(`#${fieldId} svg[data-layer="CAPTURE"]`).elementHandle()
-  const box = await svg.boundingBox()
+  const overlay = await page.locator(`#${fieldId} [data-layer="CAPTURE"]`).elementHandle()
+  const box = await overlay.boundingBox()
   const startX = box.x + offsetX
   const startY = box.y + offsetY
   await page.mouse.move(startX, startY)
@@ -38,7 +38,7 @@ test.describe("Ink Canvas v2 Multiple Canvas (Exam)", () => {
   test("should mount one independent canvas per question", async ({ page }) => {
     await expect(page.locator(".ink-field")).toHaveCount(QUESTION_COUNT)
     for (let i = 0; i < QUESTION_COUNT; i++) {
-      await expect(page.locator(`#field-${i} svg[data-layer="CAPTURE"]`)).toBeVisible()
+      await expect(page.locator(`#field-${i} [data-layer="CAPTURE"]`)).toBeVisible()
     }
   })
 

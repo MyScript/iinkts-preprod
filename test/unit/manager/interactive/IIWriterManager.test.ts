@@ -279,6 +279,29 @@ describe("IIWriterManager.ts", () => {
       expect(manager.renderer.drawCurrentSymbol).toHaveBeenCalledWith(manager.currentSymbol)
     })
 
+    test("should run ink ahead through the predicted pointers, but never a snapped shape", async () => {
+      const predictedPointers = [{ dt: 9, p: 0.5, x: 90, y: 90 }]
+
+      manager.tool = CanvasWriteTool.Pencil
+      manager.start({ pointer: { dt: 0, p: 0.5, x: 0, y: 0 } } as TPointerInfo)
+      manager.continue({ pointer: { dt: 1, p: 0.5, x: 10, y: 10 }, predictedPointers } as TPointerInfo)
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+      const ink = (manager.renderer.drawCurrentSymbol as jest.Mock).mock.lastCall![0] as TStroke
+      expect(ink.pointers.at(-1)).toEqual(predictedPointers[0])
+      await manager.end({ pointer: { dt: 2, p: 0.5, x: 20, y: 20 } } as TPointerInfo)
+
+      manager.tool = CanvasWriteTool.Rectangle
+      manager.start({ pointer: { dt: 0, p: 0.5, x: 0, y: 0 } } as TPointerInfo)
+      manager.continue({ pointer: { dt: 1, p: 0.5, x: 10, y: 10 }, predictedPointers } as TPointerInfo)
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+      expect(manager.renderer.drawCurrentSymbol).toHaveBeenLastCalledWith(manager.currentSymbol)
+      await manager.end({ pointer: { dt: 2, p: 0.5, x: 20, y: 20 } } as TPointerInfo)
+
+      // The next test continues a stroke left open, as the coalescing test above leaves it
+      manager.tool = CanvasWriteTool.Pencil
+      manager.start({ pointer: { dt: 0, p: 0.5, x: 0, y: 0 } } as TPointerInfo)
+    })
+
     test("should still draw the final state immediately on end(), without a pending stale frame", async () => {
       manager.continue({ pointer: { dt: 4, p: 0.5, x: 4, y: 4 } } as TPointerInfo)
       ;(manager.renderer.drawSymbol as jest.Mock).mockClear()

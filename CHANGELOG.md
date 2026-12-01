@@ -10,6 +10,9 @@ Full record: [changelog/5.1.0.md](changelog/5.1.0.md)
 
 ## ✨ What's new
 
+**Writing**
+- **Low-latency ink**: the stroke being written is drawn on a `desynchronized` canvas, traced again only where it changed (600+ points: 4.6 ms → 1.2 ms per frame), and runs ahead through the positions the browser predicts (`getPredictedEvents`, Chrome); INK_V2 redraws it once per frame instead of once per pen sample · [details](changelog/5.1.0.md#low-latency-ink-interactive_ink-ink_v2)
+
 **Saving**
 - **Save and resume a session**: `canvas.session.save()` / `restore(file)`, or `download("session")` for a `.iinkts` file — also in the action menu, Session › Save / Open — the content and, from server 4.6.0, the server session, so the work resumes as it was even once the server session has expired; on an older server the strokes are sent again · Try `interactive_canvas_session.html` · [details](changelog/5.1.0.md#save-and-resume-a-session-iinkts)
 
@@ -41,6 +44,7 @@ Full record: [changelog/5.1.0.md](changelog/5.1.0.md)
 - **behaviour** Decorator context menu acts on every selected stroke, text and math in one undo step; **type** `DecoratorContextMenu.symbolsDecorable` returns `TDecorable[]`, `hasSingleMathSymbol` removed · [details](changelog/5.1.0.md#decorator-context-menu-on-strokes-texts-and-maths)
 - **behaviour** `MathDiagnosticMessages` maps a code to its severity only, read the text with `getMathDiagnosticMessage(code, i18n?)`; built-in list labels are translation keys · [details](changelog/5.1.0.md#ui-translations)
 - **behaviour** Language menu moves into the action dropdown (`LanguageMenuAction` extends `SubMenuItem`, select id `ms-menu-action-language-input`); action bar order: Convert, Undo/Redo, Clear · [details](changelog/5.1.0.md#narrower-action-bar)
+- **behaviour** the `CAPTURE` layer is a `<canvas>`, no longer an `<svg>`: `[data-layer="CAPTURE"]` still matches it, `svg[data-layer="CAPTURE"]` does not; **type** `SVGRenderer.drawCurrentSymbol` returns nothing; **subclass** `AbstractWriterManager.start()`/`continue()` draw on that layer, once per frame · [details](changelog/5.1.0.md#low-latency-ink-interactive_ink-ink_v2)
 - **type** symbol type guards (`isStroke`, `isText`, `ShapeUtil.isCircleShape`…) and `cloneSymbol` are generic: a read-only symbol stays read-only once narrowed; **subclass** `IIWriterManager.updateCurrentSymbolShape(shape, pointer)` / `updateCurrentSymbolEdge(edge, pointer)` · [details](changelog/5.1.0.md#generic-symbol-type-guards)
 
 ## ⚡ Performance
