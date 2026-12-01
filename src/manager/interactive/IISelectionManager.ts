@@ -73,6 +73,7 @@ export class IISelectionManager extends IIAbstractManager {
   grabber: PointerEventGrabber
 
   #selectingId = "selecting-rect"
+  #selectingRect?: SVGRectElement
   startSelectionPoint?: TPoint
   endSelectionPoint?: TPoint
   selectedGroup?: SVGGElement
@@ -116,21 +117,32 @@ export class IISelectionManager extends IIAbstractManager {
     this.grabber.detach()
   }
 
+  /**
+   * Redrawn on every pointermove of a lasso, so the same rect is moved rather than replaced: the
+   * renderer's selector-based `clearElements` tested every symbol of the document against its
+   * selector to find this one rect.
+   */
   drawSelectingRect(box: TBox): void {
-    this.clearSelectingRect()
+    if (this.#selectingRect?.parentNode) {
+      this.#selectingRect.setAttribute("x", String(box.x))
+      this.#selectingRect.setAttribute("y", String(box.y))
+      this.#selectingRect.setAttribute("width", String(box.width))
+      this.#selectingRect.setAttribute("height", String(box.height))
+      return
+    }
     const attrs = {
       id: this.#selectingId,
       fill: "transparent",
       stroke: "grey",
       opacity: "0.25",
     }
-    this.renderer.appendElement(SVGBuilder.createRect(box, attrs))
+    this.#selectingRect = SVGBuilder.createRect(box, attrs)
+    this.renderer.appendElement(this.#selectingRect)
   }
 
   clearSelectingRect(): void {
-    this.renderer.clearElements({
-      attrs: { id: this.#selectingId },
-    })
+    this.#selectingRect?.remove()
+    this.#selectingRect = undefined
   }
 
   protected getPoint(ev: PointerEvent): TPoint {
