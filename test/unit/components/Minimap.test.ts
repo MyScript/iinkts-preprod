@@ -177,6 +177,104 @@ describe("Minimap", () => {
     })
   })
 
+  describe("incremental copy", () => {
+    const SVG_NS = "http://www.w3.org/2000/svg"
+
+    const flush = async () => {
+      await Promise.resolve()
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+    }
+
+    const symbolElement = (id: string, transform?: string): SVGGElement => {
+      const g = document.createElementNS(SVG_NS, "g")
+      g.setAttribute("id", id)
+      g.setAttribute("data-symbol", id)
+      if (transform) {
+        g.setAttribute("transform", transform)
+      }
+      g.appendChild(document.createElementNS(SVG_NS, "path"))
+      return g
+    }
+
+    const setup = async (ids: string[]) => {
+      const canvas = buildMockCanvas()
+      const minimap = new Minimap(canvas)
+      const mainLayer = canvas.renderer.getRenderingContext()
+      ids.forEach((id) => mainLayer.appendChild(symbolElement(id)))
+      minimap.attach(document.createElement("div"))
+      await flush()
+      const copy = () => Array.from(minimap.getElement().querySelector("svg > g")!.children)
+      return { mainLayer, copy }
+    }
+
+    it("keeps the copies of untouched symbols when one is added", async () => {
+      const { mainLayer, copy } = await setup(["a", "b"])
+      const before = copy()
+
+      mainLayer.appendChild(symbolElement("c"))
+      await flush()
+
+      const after = copy()
+      expect(after.map((el) => el.getAttribute("data-symbol"))).toEqual(["a", "b", "c"])
+      expect(after[0]).toBe(before[0])
+      expect(after[1]).toBe(before[1])
+    })
+
+    it("drops the copy of a removed symbol", async () => {
+      const { mainLayer, copy } = await setup(["a", "b", "c"])
+
+      mainLayer.children[1].remove()
+      await flush()
+
+      expect(copy().map((el) => el.getAttribute("data-symbol"))).toEqual(["a", "c"])
+    })
+
+    it("copies a replaced element again and keeps its place", async () => {
+      const { mainLayer, copy } = await setup(["a", "b", "c"])
+      const before = copy()
+
+      mainLayer.children[1].replaceWith(symbolElement("b", "matrix(1, 0, 0, 1, 5, 5)"))
+      await flush()
+
+      const after = copy()
+      expect(after.map((el) => el.getAttribute("data-symbol"))).toEqual(["a", "b", "c"])
+      expect(after[1]).not.toBe(before[1])
+      expect(after[1].getAttribute("transform")).toBe("matrix(1, 0, 0, 1, 5, 5)")
+    })
+
+    it("carries a matrix and classes written onto a symbol in place with the next change", async () => {
+      const { mainLayer, copy } = await setup(["a"])
+      const before = copy()[0]
+
+      mainLayer.children[0].setAttribute("transform", "matrix(1, 0, 0, 1, 10, 0)")
+      mainLayer.children[0].setAttribute("class", "locked")
+      mainLayer.appendChild(symbolElement("b"))
+      await flush()
+
+      expect(copy()[0]).toBe(before)
+      expect(before.getAttribute("transform")).toBe("matrix(1, 0, 0, 1, 10, 0)")
+      expect(before.getAttribute("class")).toBe("locked")
+    })
+
+    it("does not sync for a matrix written in place alone, which a drag does on every frame", async () => {
+      const { mainLayer, copy } = await setup(["a"])
+
+      mainLayer.children[0].setAttribute("transform", "matrix(1, 0, 0, 1, 10, 0)")
+      await flush()
+
+      expect(copy()[0].hasAttribute("transform")).toBe(false)
+    })
+
+    it("never carries the ids of the canvas", async () => {
+      const { mainLayer, copy } = await setup(["a"])
+
+      mainLayer.appendChild(symbolElement("b"))
+      await flush()
+
+      expect(copy().some((el) => el.hasAttribute("id"))).toBe(false)
+    })
+  })
+
   describe("DEFAULT_WIDTH / DEFAULT_HEIGHT", () => {
     it("should have sensible defaults", () => {
       expect(Minimap.DEFAULT_WIDTH).toBeGreaterThan(0)
