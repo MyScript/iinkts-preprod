@@ -36,6 +36,17 @@ export class Minimap {
   #isDragging = false
   #observer: MutationObserver
   #syncCoalescer = new RafCoalescer()
+  /** The copy of each element of the main layer, so that a change only copies what it touched */
+  #copies = new Map<Element, Element>()
+
+  /**
+   * What the renderer writes onto a symbol's element in place instead of replacing it: the matrix of
+   * a move, and the locked / selected / deleting classes. Compared on each sync rather than observed:
+   * a drag writes the matrix of every moved symbol on every frame, and observing those writes made
+   * each one queue a mutation record — ~12ms a frame on a 4 419-stroke selection, minimap hidden or
+   * not. Unobserved, a move shows in the minimap with the next change, as it always has.
+   */
+  static readonly #MIRRORED_ATTRIBUTES = ["transform", "class"]
 
   constructor(canvas: TInteractiveInkCanvas, options?: TMinimapOptions) {
     this.#canvas = canvas
@@ -89,12 +100,16 @@ export class Minimap {
 
   #createObserver(): MutationObserver {
     const observer = new MutationObserver(() => this.#scheduleSync())
-    observer.observe(this.#canvas.renderer.getRenderingContext(), {
+    observer.observe(this.#layer(), {
       attributes: true,
       attributeFilter: ["viewBox"],
       childList: true,
     })
     return observer
+  }
+
+  #layer(): SVGElement {
+    return this.#canvas.renderer.getRenderingContext()
   }
 
   #scheduleSync(): void {
@@ -138,18 +153,68 @@ export class Minimap {
     }
   }
 
+  /**
+   * Brings the copy up to date instead of cloning the whole layer again: a stroke used to re-create
+   * every visible symbol's copy, ~700 elements on a large page — work for the page, and for every
+   * extension watching the DOM, which pays for each added node (1Password froze the next stroke for
+   * 1.5s scanning a large document). Untouched copies now stay where they are.
+   */
   #syncContent(): void {
-    const mainLayer = this.#canvas.renderer.getRenderingContext()
-    const clones = Array.from(mainLayer.children)
-      // A refused-change padlock is gone from the canvas within a second, while this copy would keep
-      // it until the next change
-      .filter((el) => el.tagName.toLowerCase() !== "defs" && el.getAttribute("role") !== SvgElementRole.Lock)
-      .map((el) => {
-        const clone = el.cloneNode(true)
-        this.#stripIds(clone)
-        return clone
-      })
-    this.#contentGroup.replaceChildren(...clones)
+    const sources = this.#copiedSources()
+    this.#dropCopiesNotIn(new Set(sources))
+    sources.forEach((source, index) => {
+      const copy = this.#copies.get(source)
+      if (copy) {
+        this.#mirror(source, copy)
+      }
+      this.#place(copy ?? this.#makeCopy(source), index)
+    })
+  }
+
+  #dropCopiesNotIn(sources: Set<Element>): void {
+    this.#copies.forEach((copy, source) => {
+      if (!sources.has(source)) {
+        copy.remove()
+        this.#copies.delete(source)
+      }
+    })
+  }
+
+  #place(copy: Element, index: number): void {
+    const current = this.#contentGroup.children[index] ?? null
+    if (current !== copy) {
+      this.#contentGroup.insertBefore(copy, current)
+    }
+  }
+
+  #copiedSources(): Element[] {
+    return (
+      Array.from(this.#layer().children)
+        // A refused-change padlock is gone from the canvas within a second, while this copy would keep
+        // it until the next change
+        .filter((el) => el.tagName.toLowerCase() !== "defs" && el.getAttribute("role") !== SvgElementRole.Lock)
+    )
+  }
+
+  #makeCopy(source: Element): Element {
+    const copy = source.cloneNode(true) as Element
+    this.#stripIds(copy)
+    this.#copies.set(source, copy)
+    return copy
+  }
+
+  #mirror(source: Element, copy: Element): void {
+    Minimap.#MIRRORED_ATTRIBUTES.forEach((name) => {
+      const value = source.getAttribute(name)
+      if (value === copy.getAttribute(name)) {
+        return
+      }
+      if (value === null) {
+        copy.removeAttribute(name)
+      } else {
+        copy.setAttribute(name, value)
+      }
+    })
   }
 
   #syncViewport(): void {
