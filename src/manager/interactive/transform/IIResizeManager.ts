@@ -4,7 +4,6 @@ import { BoxOps, MatrixTransform, type TOBB } from "@/core"
 import type { TIIHistoryChanges } from "@/history"
 import { appendUpdated } from "@/history"
 import type { TSymbol } from "@/symbol"
-import { cloneSymbol } from "@/symbol"
 import { SymbolGeometry, symbolRegistry } from "@/symbol-utils"
 
 import { IIAbstractTransformManager } from "./AbstractTransformManager"
@@ -158,10 +157,10 @@ export class IIResizeManager extends IIAbstractTransformManager {
     // followed strokes are excluded — their shift isn't a uniform scale, so they get their own
     // pre-mutation snapshot via `updated` below instead, like the anchored converted edges.
     const followedStrokeIds = this.canvas.connector.getRigidFollowedStrokeIds(this.transformables.map((s) => s.id))
-    const oldSymbols = [
+    const oldSymbols = this.snapshotForHistory([
       ...this.transformables,
       ...this.resolveFollowedSymbols(followedStrokeIds, this.transformables),
-    ].map((s) => cloneSymbol(s))
+    ])
     // Snapshotted before applyAndDraw mutates the selection below: gradient-follow needs the
     // moving target's PRE-transform center (same reference point the drag preview used), not
     // its already-resized bounds, or the committed shape would snap to a different form than

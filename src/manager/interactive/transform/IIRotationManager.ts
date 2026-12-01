@@ -12,7 +12,6 @@ import {
 import type { TIIHistoryChanges } from "@/history"
 import { appendUpdated } from "@/history"
 import type { TSymbol } from "@/symbol"
-import { cloneSymbol } from "@/symbol"
 import { SymbolGeometry, symbolRegistry } from "@/symbol-utils"
 
 import { IIAbstractTransformManager } from "./AbstractTransformManager"
@@ -105,10 +104,10 @@ export class IIRotationManager extends IIAbstractTransformManager {
     // followed strokes are excluded — their shift isn't a uniform rotation, so they get their own
     // pre-mutation snapshot via `updated` below instead, like the anchored converted edges.
     const followedStrokeIds = this.canvas.connector.getRigidFollowedStrokeIds(this.transformables.map((s) => s.id))
-    const oldSymbols = [
+    const oldSymbols = this.snapshotForHistory([
       ...this.transformables,
       ...this.resolveFollowedSymbols(followedStrokeIds, this.transformables),
-    ].map((s) => cloneSymbol(s))
+    ])
     const matrix = MatrixTransform.identity().rotate(angleRad, this.center)
     const preTransformBoundsById = new Map<string, TOBB>()
     this.transformables.forEach((s) => {

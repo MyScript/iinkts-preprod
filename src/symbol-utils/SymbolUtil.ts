@@ -76,6 +76,10 @@ export abstract class SymbolUtil<T extends TBaseSymbol> {
    *
    * Override only for a type whose transform is not affine — `DecoratorUtil` overrides it to a
    * no-op because a decorator follows its targets rather than moving on its own.
+   *
+   * An override — of this or of {@link translate}, {@link rotate}, {@link resize} — is handed a
+   * shallow draft (`IIModel.draftSymbolShallow`): reassign a field, never write into a nested one,
+   * which is still the committed, frozen value and throws.
    */
   applyTransform(symbol: T, matrix: TMatrixTransform): void {
     symbol.transform = new MatrixTransform(matrix.xx, matrix.yx, matrix.xy, matrix.yy, matrix.tx, matrix.ty).multiply(

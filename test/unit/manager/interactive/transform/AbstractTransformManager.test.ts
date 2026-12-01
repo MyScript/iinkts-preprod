@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, jest, test } from "@jest/globals"
 
-import type { Geometry2d, TBaseSymbol, TBox, TPartialDeep, TPoint, TSymbol, TTransformContext } from "@/iink"
+import type { Geometry2d, TBaseSymbol, TBox, TPartialDeep, TPoint, TStroke, TSymbol, TTransformContext } from "@/iink"
 import {
   applyMatrixToPoint,
   BoxOps,
@@ -10,8 +10,12 @@ import {
   IIRotationManager,
   IITranslateManager,
   MatrixTransform,
+  OBBOps,
   Polygon2d,
   registerBuiltinSymbolUtils,
+  ResizeDirection,
+  SvgElementRole,
+  SymbolGeometry,
   symbolRegistry,
   SymbolUtil,
 } from "@/iink"
@@ -173,6 +177,71 @@ describe("IIAbstractTransformManager", () => {
 
       const passed = (canvas.renderer.setSymbolTransform as jest.Mock).mock.calls[0][0] as TSymbol
       expect(passed).toBe(canvas.model.getSymbol(stroke.id))
+    })
+  })
+
+  /**
+   * IIC-2245: a transform composes a new matrix and changes nothing else, yet committing one used to
+   * copy each symbol twice, pointers included — a full draft, and a history snapshot of a record that
+   * was already frozen. ~200 ms on the drop of a 4419-stroke drag.
+   */
+  describe("a transform-only commit", () => {
+    type TCanvas = ReturnType<typeof createCanvasMock>
+
+    const gestureTarget = (): SVGElement => {
+      const group = document.createElementNS("http://www.w3.org/2000/svg", "g")
+      group.setAttribute("role", SvgElementRole.InteractElementsGroup)
+      const handle = document.createElementNS("http://www.w3.org/2000/svg", "line")
+      handle.setAttribute("resize-direction", ResizeDirection.East)
+      group.appendChild(handle)
+      return handle
+    }
+
+    const box = (canvas: TCanvas, id: string) => OBBOps.toBox(SymbolGeometry.boundsOf(canvas.model.getSymbol(id)!))
+
+    test.each([
+      [
+        "translate",
+        async (canvas: TCanvas, id: string) => {
+          await new IITranslateManager(asCanvas(canvas)).translate([canvas.model.getSymbol(id)!], 5, 5)
+        },
+      ],
+      [
+        "rotate",
+        async (canvas: TCanvas, id: string) => {
+          canvas.client.transformRotate = jest.fn(() => Promise.resolve())
+          const b = box(canvas, id)
+          const manager = new IIRotationManager(asCanvas(canvas))
+          manager.start(gestureTarget(), { x: b.x + b.width / 2, y: b.y + b.height })
+          await manager.end({ x: b.x + b.width + 10, y: b.y + b.height / 2 })
+        },
+      ],
+      [
+        "resize",
+        async (canvas: TCanvas, id: string) => {
+          canvas.client.transformScale = jest.fn(() => Promise.resolve())
+          const b = box(canvas, id)
+          const manager = new IIResizeManager(asCanvas(canvas))
+          manager.start(gestureTarget(), { x: b.x, y: b.y + b.height / 2 })
+          await manager.end({ x: b.x + b.width * 2, y: b.y + b.height / 2 })
+        },
+      ],
+    ])("%s shares the committed pointers and records the frozen record as-is", async (_name, commit) => {
+      const canvas = createCanvasMock()
+      canvas.model.addSymbol(buildIIStroke())
+      const stroke = canvas.model.symbols[0] as TStroke
+      canvas.model.selectSymbol(stroke.id)
+
+      await commit(canvas, stroke.id)
+
+      const committed = canvas.model.getSymbol(stroke.id) as TStroke
+      expect(committed).not.toBe(stroke)
+      expect(committed.transform).not.toEqual(stroke.transform)
+      expect(committed.pointers).toBe(stroke.pointers)
+      const changes = (canvas.history.push as jest.Mock).mock.calls[0][0] as {
+        updated?: { before: TSymbol; after: TSymbol }[]
+      }
+      expect(changes.updated?.find((pair) => pair.before.id === stroke.id)?.before).toBe(stroke)
     })
   })
 })

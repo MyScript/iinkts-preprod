@@ -154,6 +154,15 @@ export class IIModel {
     return this.#store.draft(id)
   }
 
+  /**
+   * A draft of a committed symbol with only its top level copied — see `SymbolStore.draftShallow`.
+   * For a change that reassigns top-level fields only, such as a transform composing a new matrix:
+   * the nested values stay the committed, frozen ones, so mutating one in place throws.
+   */
+  draftSymbolShallow(id: string): TDraft<TSymbol> | undefined {
+    return this.#store.draftShallow(id)
+  }
+
   /** Stores a draft back into the document, in the position the symbol already held. */
   commitSymbol(draft: TDraft<TSymbol>, markDirty: boolean = true): void {
     this.updateSymbol(draft, markDirty)

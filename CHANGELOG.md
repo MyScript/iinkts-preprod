@@ -43,6 +43,9 @@ Full record: [changelog/5.1.0.md](changelog/5.1.0.md)
 - **behaviour** Language menu moves into the action dropdown (`LanguageMenuAction` extends `SubMenuItem`, select id `ms-menu-action-language-input`); action bar order: Convert, Undo/Redo, Clear · [details](changelog/5.1.0.md#narrower-action-bar)
 - **type** symbol type guards (`isStroke`, `isText`, `ShapeUtil.isCircleShape`…) and `cloneSymbol` are generic: a read-only symbol stays read-only once narrowed; **subclass** `IIWriterManager.updateCurrentSymbolShape(shape, pointer)` / `updateCurrentSymbolEdge(edge, pointer)` · [details](changelog/5.1.0.md#generic-symbol-type-guards)
 
+## ⚡ Performance
+- Dropping a drag, rotation or resize of 4419 strokes: 470–530 ms → 145–180 ms, a transform no longer copies the strokes' points; new `IIModel.draftSymbolShallow` / `SymbolStore.draftShallow`; **subclass** a custom `SymbolUtil.translate`/`rotate`/`resize` must reassign fields, not write into nested ones · [details](changelog/5.1.0.md#performance)
+
 ## 🐛 Bug fixes
 
 **Export**
