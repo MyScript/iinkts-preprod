@@ -44,26 +44,84 @@ const whenIdle = (fn) =>
     ? requestIdleCallback(fn, { timeout: 1000 })
     : setTimeout(() => fn({ timeRemaining: () => 8 }), 0)
 
+const MAX_SYMBOLS = 200
+
 /**
- * Appends `items` to `container` a few at a time, handing the thread back between batches.
- *
- * renderjson builds ~96 DOM nodes per symbol, so rendering 200 of them in one go costs ~140ms
- * with layout. The panel refresh is debounced 300ms after the last change, which is right inside
- * the pause between two strokes - so that 140ms landed on the next `pointerdown` and swallowed
- * the start of the stroke. Chunking keeps every task short enough to never eat pointer input.
+ * The card of each symbol, by record. The store replaces a record when its symbol changes and keeps
+ * the same object otherwise, so a card found here is still up to date.
  */
-function appendChunked(container, items, renderItem, token) {
-  if (!items.length) return
+const symbolCards = new WeakMap()
+/** The symbol each card shows, to tell which cards a refresh no longer wants. */
+const cardSymbols = new WeakMap()
+let symbolsList = null
+let symbolsBanner = null
+
+function symbolCard(symbol) {
+  let card = symbolCards.get(symbol)
+  if (!card) {
+    card = renderSymbolCollapsed(symbol)
+    symbolCards.set(symbol, card)
+    cardSymbols.set(card, symbol)
+  }
+  return card
+}
+
+/**
+ * Brings `container` to one card per symbol, in order, touching only the cards that changed.
+ *
+ * Rebuilding every card on each change re-created ~17 000 nodes (renderjson builds ~84 per symbol)
+ * 300ms after every stroke. Cheap enough for the page itself once chunked, but every extension that
+ * watches the DOM pays for them too: 1Password walks each added subtree in one idle callback, and
+ * that callback froze the next stroke for 1.5s on a large document. A stroke now adds one card.
+ *
+ * Still a few cards at a time, handing the thread back between batches: the first fill builds 200
+ * of them, ~140ms with layout, which would otherwise land on the next `pointerdown`.
+ */
+function reconcileCards(container, symbols, token) {
+  const wanted = new Set(symbols)
+  Array.from(container.children)
+    .filter((card) => !wanted.has(cardSymbols.get(card)))
+    .forEach((card) => card.remove())
   let i = 0
   const step = (deadline) => {
     if (token !== renderToken) return
     do {
-      container.appendChild(renderItem(items[i]))
+      const card = symbolCard(symbols[i])
+      const current = container.children[i] ?? null
+      if (current !== card) container.insertBefore(card, current)
       i++
-    } while (i < items.length && deadline.timeRemaining() > 4)
-    if (i < items.length) whenIdle(step)
+    } while (i < symbols.length && deadline.timeRemaining() > 4)
+    if (i < symbols.length) whenIdle(step)
   }
-  whenIdle(step)
+  if (symbols.length) whenIdle(step)
+}
+
+/** Refreshes the symbols tab in place, without the loader the other tabs show while they rebuild. */
+function updateSymbolsTab(token) {
+  const symbols = canvas.model.symbols
+  if (!symbols.length) {
+    symbolsList = null
+    const mes = document.createElement("p")
+    mes.textContent = "No symbols"
+    contentTab.replaceChildren(mes)
+    currentDataProvider = () => "No symbols"
+    copyTabToClipboard.disabled = false
+    return
+  }
+  if (!symbolsList || symbolsList.parentElement !== contentTab) {
+    symbolsBanner = document.createElement("p")
+    symbolsBanner.style.cssText = "margin:4px 0;color:#888;font-size:0.85em"
+    symbolsList = document.createElement("div")
+    contentTab.replaceChildren(symbolsBanner, symbolsList)
+  }
+  const truncated = symbols.length > MAX_SYMBOLS
+  const bannerText = truncated ? `Showing ${MAX_SYMBOLS} of ${symbols.length} symbols` : ""
+  if (symbolsBanner.textContent !== bannerText) symbolsBanner.textContent = bannerText
+  if (symbolsBanner.hidden === truncated) symbolsBanner.hidden = !truncated
+  const sliced = symbols.slice(0, MAX_SYMBOLS)
+  currentDataProvider = () => JSON.stringify(sliced)
+  reconcileCards(symbolsList, sliced, token)
+  copyTabToClipboard.disabled = false
 }
 
 /**
@@ -90,8 +148,12 @@ async function updateTabContent() {
     return
   }
   const token = ++renderToken
+  if (currentTabId === "symbols-tab") {
+    updateSymbolsTab(token)
+    return
+  }
+  symbolsList = null
   let content
-  let fillContent
   contentTab.innerHTML = `<div class="loader"></div>`
   copyTabToClipboard.disabled = true
 
@@ -103,28 +165,6 @@ async function updateTabContent() {
       currentDataProvider = () => JSON.stringify(jiix)
       break
     }
-    case "symbols-tab":
-      if (canvas.model.symbols.length) {
-        const MAX_SYMBOLS = 200
-        const symbols = canvas.model.symbols
-        const sliced = symbols.slice(0, MAX_SYMBOLS)
-        const wrapper = document.createElement("div")
-        if (symbols.length > MAX_SYMBOLS) {
-          const banner = document.createElement("p")
-          banner.style.cssText = "margin:4px 0;color:#888;font-size:0.85em"
-          banner.textContent = `Showing ${MAX_SYMBOLS} of ${symbols.length} symbols`
-          wrapper.appendChild(banner)
-        }
-        content = wrapper
-        fillContent = () => appendChunked(wrapper, sliced, renderSymbolCollapsed, token)
-        currentDataProvider = () => JSON.stringify(sliced)
-      } else {
-        const mes = document.createElement("p")
-        mes.textContent = "No symbols"
-        currentDataProvider = () => "No symbols"
-        content = mes
-      }
-      break
     case "history-tab": {
       const history = { context: canvas.history.context, stack: canvas.history.stack }
       content = renderjson(history)
@@ -168,7 +208,6 @@ async function updateTabContent() {
     contentTab.firstChild.remove()
   }
   contentTab.appendChild(content)
-  fillContent?.()
   copyTabToClipboard.disabled = false
 }
 
