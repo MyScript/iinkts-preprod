@@ -200,6 +200,9 @@ export abstract class SymbolUtil<T extends TBaseSymbol> {
     if (transform && !isIdentityMatrix(transform)) {
       attributes.transform = MatrixTransform.toCssString(transform)
     }
+    if (symbol.groupId) {
+      attributes["group-id"] = symbol.groupId
+    }
     return attributes
   }
 }

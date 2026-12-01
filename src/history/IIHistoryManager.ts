@@ -1,3 +1,4 @@
+import { isDeepEqualIgnoring } from "@/core"
 import type { IIModel } from "@/model"
 import type { TStroke, TSymbol } from "@/symbol"
 import { extractStrokes } from "@/symbol"
@@ -96,6 +97,13 @@ export function appendUpdated(changes: TIIHistoryChanges, pairs: { before: TSymb
   ;(changes.updated ??= []).push(...pairs)
 }
 
+/** Fields the server never receives: a change to them alone is not replayed on the backend. */
+const CLIENT_ONLY_FIELDS = ["groupId", "locked", "modificationDate"]
+
+function changesWhatTheServerSees({ before, after }: { before: TSymbol; after: TSymbol }): boolean {
+  return !isDeepEqualIgnoring(before, after, CLIENT_ONLY_FIELDS)
+}
+
 /**
  * @group History
  * @remarks converts symbol-level history changes into the stroke-level format the backend
@@ -106,10 +114,11 @@ export function extractIIBackendChanges(changes: TIIHistoryChanges): TIIHistoryB
   backendChanges.added = extractStrokes(changes.added)
   backendChanges.erased = extractStrokes(changes.erased)
 
-  const oldStrokes = extractStrokes(changes.updated?.map((pair) => pair.before)).concat(
+  const seenByServer = changes.updated?.filter(changesWhatTheServerSees)
+  const oldStrokes = extractStrokes(seenByServer?.map((pair) => pair.before)).concat(
     extractStrokes(changes.replaced?.oldSymbols)
   )
-  const newStrokes = extractStrokes(changes.updated?.map((pair) => pair.after)).concat(
+  const newStrokes = extractStrokes(seenByServer?.map((pair) => pair.after)).concat(
     extractStrokes(changes.replaced?.newSymbols)
   )
   if (oldStrokes.length && newStrokes.length) {

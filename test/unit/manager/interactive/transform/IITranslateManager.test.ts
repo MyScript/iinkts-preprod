@@ -856,6 +856,36 @@ describe("IIC-1999, a selection of typeset symbols", () => {
       expect(newDeco.transform.ty).toBe(50)
     })
   })
+  describe("a group holding a locked symbol", () => {
+    test("end leaves the whole group in place and moves the rest of the selection", async () => {
+      const canvas = createCanvasMock()
+      canvas.snaps.snapConfiguration.guide = false
+      canvas.snaps.snapConfiguration.symbol = false
+      canvas.client.transformTranslate = jest.fn(() => Promise.resolve())
+      canvas.renderer.setAttribute = jest.fn()
+      canvas.renderer.setSymbolTransform = jest.fn()
+      const manager = new IITranslateManager(asCanvas(canvas))
+      const locked: TStroke = { ...buildIIStroke(), locked: true, groupId: "g1" }
+      const member: TStroke = { ...buildIIStroke(), groupId: "g1" }
+      const loose = buildIIStroke()
+      ;[locked, member, loose].forEach((s) => {
+        canvas.model.addSymbol(s)
+        canvas.model.selectSymbol(s.id)
+      })
+      const group = document.createElementNS("http://www.w3.org/2000/svg", "g")
+      group.setAttribute("role", SvgElementRole.InteractElementsGroup)
+      const handle = document.createElementNS("http://www.w3.org/2000/svg", "circle")
+      group.appendChild(handle)
+
+      manager.start(handle, { x: 0, y: 0 })
+      await manager.end({ x: 10, y: 0 })
+
+      expect(canvas.model.getSymbol(member.id)).toBe(member)
+      expect(canvas.model.getSymbol(loose.id)).not.toBe(loose)
+      expect((canvas.client.transformTranslate as jest.Mock).mock.calls[0][0]).toEqual([loose.id])
+    })
+  })
+
   describe("locked symbols in the selection", () => {
     const setup = () => {
       const canvas = createCanvasMock()

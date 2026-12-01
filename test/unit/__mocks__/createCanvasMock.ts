@@ -369,6 +369,8 @@ export function createCanvasMock(overrides: Partial<TCanvasMock> = {}): TCanvasM
     removeSymbols: jest.fn().mockResolvedValue([]),
     lockSymbols: jest.fn().mockResolvedValue([]),
     unlockSymbols: jest.fn().mockResolvedValue([]),
+    groupSymbols: jest.fn().mockResolvedValue([]),
+    ungroupSymbols: jest.fn().mockResolvedValue([]),
     extractStrokesFromSymbols: jest
       .fn()
       .mockImplementation((syms: TSymbol[] | undefined) =>

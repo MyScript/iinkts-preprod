@@ -6,6 +6,7 @@ import { RafCoalescer } from "@/dom"
 import type { TPointerInfo } from "@/grabber"
 import { PointerEventGrabber } from "@/grabber"
 import { LoggerCategory } from "@/logger"
+import { expandToGroups, groupMembers } from "@/model"
 import { createLockIcon, SVGBuilder, SvgElementRole } from "@/renderer"
 import type { TEdge, TEdgeArc, TStroke, TSymbol } from "@/symbol"
 import {
@@ -454,6 +455,7 @@ export class IISelectionManager extends IIAbstractManager {
       role: SvgElementRole.InteractElementsGroup,
     }
     const surroundGroup = SVGBuilder.createGroup(attrs)
+    this.createGroupFrames(registeredSymbols).forEach((frame) => surroundGroup.appendChild(frame))
     if (symbols.every((s) => s.locked)) {
       surroundGroup.appendChild(this.createLockedFrame(box, symbols))
       return surroundGroup
@@ -462,6 +464,42 @@ export class IISelectionManager extends IIAbstractManager {
     surroundGroup.appendChild(this.createResizeGroup(box))
     surroundGroup.appendChild(this.createRotateGroup(box))
     return surroundGroup
+  }
+
+  /**
+   * A discreet dashed frame around each group of a selection that holds more than that group (other
+   * groups, loose symbols), so what ungrouping would split is visible. None for a selection that is
+   * exactly one group: the selection frame already is its frame.
+   */
+  protected createGroupFrames(symbols: TSymbol[]): SVGRectElement[] {
+    const byGroup = new Map<string, TSymbol[]>()
+    symbols.forEach((s) => {
+      if (s.groupId && groupMembers(this.model, s.id).length) {
+        byGroup.set(s.groupId, [...(byGroup.get(s.groupId) ?? []), s])
+      }
+    })
+    if (!byGroup.size || (byGroup.size === 1 && [...byGroup.values()][0].length === symbols.length)) {
+      return []
+    }
+    return [...byGroup.values()].map((members) => {
+      const box = BoxOps.createFromBoxes(members.map((s) => OBBOps.toBox(SymbolGeometry.boundsOf(s))))
+      const padding = SELECTION_PADDING / 2
+      const frame = {
+        x: box.x - padding,
+        y: box.y - padding,
+        width: box.width + 2 * padding,
+        height: box.height + 2 * padding,
+      }
+      return SVGBuilder.createRect(frame, {
+        class: "ms-selection-group-frame",
+        fill: "none",
+        stroke: "#3e68ff",
+        "stroke-width": "1",
+        "stroke-dasharray": "2 3",
+        "vector-effect": "non-scaling-stroke",
+        "pointer-events": "none",
+      })
+    })
   }
 
   /**
@@ -896,9 +934,8 @@ export class IISelectionManager extends IIAbstractManager {
     const selectionBox = this.selectionBox!
     const updatedSymbols: TSymbol[] = []
 
-    const textSets = this.getTextGroupSets(selectionBox)
-    const mathSets = this.getMathGroupSets(selectionBox)
-    const shapeSets = this.getShapeGroupSets(selectionBox)
+    // Widened to whole groups while dragging, not only on release: the user sees what will be selected
+    const toSelect = new Set(expandToGroups(this.model, this.idsHitByBox(selectionBox)))
 
     this.model.symbols.forEach((s) => {
       // Standalone decorators are never directly selectable — selecting one only ever
@@ -906,36 +943,7 @@ export class IISelectionManager extends IIAbstractManager {
       if (isDecorator(s)) {
         return
       }
-
-      let shouldBeSelected: boolean
-
-      if (s.type === SymbolType.Stroke) {
-        const stroke = s
-        if (stroke.jiixBlockType === "Text") {
-          if (textSets && textSets.covered.has(stroke.id)) {
-            shouldBeSelected = textSets.selected.has(stroke.id)
-          } else {
-            shouldBeSelected = symbolRegistry.getUtilFor(stroke).overlaps(stroke, selectionBox)
-          }
-        } else if (stroke.jiixBlockType === "Math") {
-          if (mathSets && mathSets.covered.has(stroke.id)) {
-            shouldBeSelected = mathSets.selected.has(stroke.id)
-          } else {
-            shouldBeSelected = symbolRegistry.getUtilFor(stroke).overlaps(stroke, selectionBox)
-          }
-        } else if (stroke.jiixBlockType === "Node" || stroke.jiixBlockType === "Edge") {
-          if (shapeSets && shapeSets.covered.has(stroke.id)) {
-            shouldBeSelected = shapeSets.selected.has(stroke.id)
-          } else {
-            shouldBeSelected = symbolRegistry.getUtilFor(stroke).overlaps(stroke, selectionBox)
-          }
-        } else {
-          shouldBeSelected = symbolRegistry.getUtilFor(stroke).overlaps(stroke, selectionBox)
-        }
-      } else {
-        shouldBeSelected = symbolRegistry.getUtil(s.type)?.overlaps(s, selectionBox) ?? false
-      }
-
+      const shouldBeSelected = toSelect.has(s.id)
       const wasSelected = this.model.selectedIds.has(s.id)
       if (wasSelected !== shouldBeSelected) {
         if (shouldBeSelected) {
@@ -950,6 +958,39 @@ export class IISelectionManager extends IIAbstractManager {
 
     this.drawSelectingRect(selectionBox)
     return updatedSymbols
+  }
+
+  /** The ids of the symbols a selection box catches, recognized blocks taken whole or not at all. */
+  protected idsHitByBox(selectionBox: TBox): string[] {
+    const textSets = this.getTextGroupSets(selectionBox)
+    const mathSets = this.getMathGroupSets(selectionBox)
+    const shapeSets = this.getShapeGroupSets(selectionBox)
+    const setsFor = (stroke: TStroke) => {
+      if (stroke.jiixBlockType === "Text") {
+        return textSets
+      }
+      if (stroke.jiixBlockType === "Math") {
+        return mathSets
+      }
+      if (stroke.jiixBlockType === "Node" || stroke.jiixBlockType === "Edge") {
+        return shapeSets
+      }
+      return undefined
+    }
+    return this.model.symbols
+      .filter((s) => {
+        if (isDecorator(s)) {
+          return false
+        }
+        if (s.type !== SymbolType.Stroke) {
+          return symbolRegistry.getUtil(s.type)?.overlaps(s, selectionBox) ?? false
+        }
+        const sets = setsFor(s)
+        return sets?.covered.has(s.id)
+          ? sets.selected.has(s.id)
+          : symbolRegistry.getUtilFor(s).overlaps(s, selectionBox)
+      })
+      .map((s) => s.id)
   }
 
   /**
@@ -1063,10 +1104,22 @@ export class IISelectionManager extends IIAbstractManager {
     })
   }
 
+  /** Widens the selection to every member of the groups it touches: a group is selected whole or not at all. */
+  expandSelectionForGroups(): void {
+    expandToGroups(this.model, [...this.model.selectedIds]).forEach((id) => {
+      const symbol = this.model.getSymbol(id)
+      if (symbol && !this.model.selectedIds.has(id)) {
+        this.model.selectSymbol(id)
+        this.renderer.updateSelectedState(symbol, true)
+      }
+    })
+  }
+
   end(info: TPointerInfo): TSymbol[] {
     const updatedSymbols = this.continue(info)
     this.expandSelectionForMathBlocks()
     this.expandSelectionForBlocks()
+    this.expandSelectionForGroups()
     this.startSelectionPoint = undefined
     this.endSelectionPoint = undefined
     this.clearSelectingRect()

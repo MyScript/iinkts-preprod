@@ -16,11 +16,13 @@ import {
   DuplicateContextMenu,
   EditContextMenu,
   ExportContextMenu,
+  GroupContextMenu,
   LockContextMenu,
   MathContextMenu,
   RemoveContextMenu,
   ReorderContextMenu,
   SelectAllContextMenu,
+  UngroupContextMenu,
 } from "./context"
 import { IIAbstractMenu, type TMenuLayoutConfig, type TMenuZone } from "./IIAbstractMenu"
 
@@ -42,7 +44,7 @@ export type TMenuContextConfig = {
   convert?: boolean
   /** Enable/disable Math menu. Pass an object to configure individual math operations. */
   math?: TContextMathConfig
-  /** Enable/disable Group menu */
+  /** Enable/disable the Group and Ungroup menus. Turn it off to keep grouping to the API (`groupSymbols`) */
   group?: boolean
   /** Enable/disable Duplicate menu */
   duplicate?: boolean
@@ -232,6 +234,8 @@ export class IIMenuContext extends IIAbstractMenu<Required<TMenuContextConfig> &
     this.items.get("decorator")?.update()
     this.items.get("duplicate")?.update()
     this.items.get("lock")?.update()
+    this.items.get("group")?.update()
+    this.items.get("ungroup")?.update()
     this.updateMathMenu()
   }
 
@@ -281,6 +285,10 @@ export class IIMenuContext extends IIAbstractMenu<Required<TMenuContextConfig> &
     }
     if (config.duplicate) {
       this.addItem("duplicate", new DuplicateContextMenu(canvas, id))
+    }
+    if (config.group) {
+      this.addItem("group", new GroupContextMenu(canvas, id))
+      this.addItem("ungroup", new UngroupContextMenu(canvas, id))
     }
     if (config.lock) {
       this.addItem("lock", new LockContextMenu(canvas, id))

@@ -56,6 +56,12 @@ export type TBaseSymbol = {
    * Set it with `lockSymbols` / `unlockSymbols`. Absent means unlocked.
    */
   locked?: boolean
+  /**
+   * The group this symbol belongs to: every symbol with the same id is selected and transformed as one.
+   * Client side only, never sent to the server. A group of fewer than two symbols is no group.
+   * Set it with `groupSymbols` / `ungroupSymbols`. Absent means in no group.
+   */
+  groupId?: string
 }
 
 /**

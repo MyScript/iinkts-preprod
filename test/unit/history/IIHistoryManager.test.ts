@@ -1,5 +1,11 @@
 import type { THistoryConfiguration } from "@/iink"
-import { DefaultHistoryConfiguration, getInitialHistoryContext, IIHistoryManager, IIModel } from "@/iink"
+import {
+  DefaultHistoryConfiguration,
+  extractIIBackendChanges,
+  getInitialHistoryContext,
+  IIHistoryManager,
+  IIModel,
+} from "@/iink"
 
 import { CanvasEventMock } from "../__mocks__/CanvasEventMock"
 import { buildIIStroke } from "../helpers"
@@ -311,6 +317,20 @@ describe("IIHistoryManager.ts", () => {
       restored.importStack(manager.exportStack())
 
       expect(restored.exportStack()).toEqual({ stack: [{ added: [b] }], stackIndex: 0 })
+    })
+  })
+
+  describe("extractIIBackendChanges", () => {
+    test("sends the strokes again when what the server sees changed", () => {
+      const before = buildIIStroke()
+      const after = { ...before, style: { ...before.style, color: "red" } }
+      expect(extractIIBackendChanges({ updated: [{ before, after }] }).replaced?.newStrokes).toEqual([after])
+    })
+
+    test("sends nothing for a change to the fields the server never sees: group and lock", () => {
+      const before = buildIIStroke()
+      const after = { ...before, groupId: "g1", locked: true, modificationDate: before.modificationDate + 1 }
+      expect(extractIIBackendChanges({ updated: [{ before, after }] })).toEqual({ added: [], erased: [] })
     })
   })
 })

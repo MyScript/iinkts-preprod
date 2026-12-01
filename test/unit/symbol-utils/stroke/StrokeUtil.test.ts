@@ -101,6 +101,13 @@ describe("StrokeUtil", () => {
 
       expect(new StrokeUtil().getSVGElement(stroke).getAttribute("transform")).toBeNull()
     })
+
+    test("emits the group the symbol is in, and nothing when it is in none", () => {
+      const stroke = StrokeUtil.createFromPartial({ pointers: [{ x: 0, y: 0, dt: 0, p: 1 }] })
+      expect(new StrokeUtil().getSVGElement(stroke).getAttribute("group-id")).toBeNull()
+
+      expect(new StrokeUtil().getSVGElement({ ...stroke, groupId: "g1" }).getAttribute("group-id")).toBe("g1")
+    })
   })
 
   describe("overlaps", () => {
