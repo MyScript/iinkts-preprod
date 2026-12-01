@@ -7,6 +7,7 @@ import { SymbolType } from "@/symbol"
 import { arrowHeadEndMarkerId, arrowHeadStartMarkerId, SymbolGeometry, symbolRegistry } from "@/symbol-utils"
 
 import { BaseRenderer } from "../base"
+import { CurrentSymbolCanvas } from "../canvas"
 import type { TIIRendererConfiguration } from "../RendererConfiguration"
 import { SvgElementRole } from "./SvgElementRole"
 import { createLockIcon } from "./utils/LockIcon"
@@ -28,7 +29,7 @@ export class SVGRenderer extends BaseRenderer<SVGSVGElement, TIIRendererConfigur
    * other symbol - cost stays proportional to the current stroke, not the
    * total number of symbols on the canvas.
    */
-  #currentSymbolLayer!: SVGSVGElement
+  #currentSymbolCanvas?: CurrentSymbolCanvas
 
   verticalGuides: number[] = []
   horizontalGuides: number[] = []
@@ -104,27 +105,16 @@ export class SVGRenderer extends BaseRenderer<SVGSVGElement, TIIRendererConfigur
     this.layer.appendChild(this.createSVGTools())
     this.parent.appendChild(this.layer)
 
-    this.#currentSymbolLayer = SVGBuilder.createLayer(
-      { x: 0, y: 0, width, height },
-      { "data-layer": "CAPTURE", style: "pointer-events: none;" }
-    )
-    this.parent.appendChild(this.#currentSymbolLayer)
+    this.#currentSymbolCanvas = new CurrentSymbolCanvas()
+    this.parent.appendChild(this.#currentSymbolCanvas.element)
+    this.#syncCurrentSymbolLayerViewBox()
   }
 
-  /** Keeps the current-symbol overlay's viewBox/size aligned with `layer`'s. */
+  /** Keeps the current-symbol overlay's size and viewBox aligned with `layer`'s. */
   #syncCurrentSymbolLayerViewBox(): void {
-    const width = this.layer.getAttribute("width")
-    const height = this.layer.getAttribute("height")
-    if (width) {
-      this.#currentSymbolLayer.setAttribute("width", width)
-    }
-    if (height) {
-      this.#currentSymbolLayer.setAttribute("height", height)
-    }
-    this.#currentSymbolLayer.setAttribute(
-      "viewBox",
-      `${this.#viewBox.x}, ${this.#viewBox.y}, ${this.#viewBox.width}, ${this.#viewBox.height}`
-    )
+    const width = parseFloat(this.layer.getAttribute("width") ?? "")
+    const height = parseFloat(this.layer.getAttribute("height") ?? "")
+    this.#currentSymbolCanvas?.resize(width || 0, height || 0, this.#viewBox)
   }
 
   #isInViewBox(bounds: TOBB): boolean {
@@ -582,32 +572,19 @@ export class SVGRenderer extends BaseRenderer<SVGSVGElement, TIIRendererConfigur
   }
 
   /**
-   * Draws `symbol` into the dedicated current-symbol overlay instead of the
-   * main layer - used while a stroke/shape is still being drawn, so redrawing
-   * it every frame doesn't repaint the rest of the canvas. See `drawSymbol`.
+   * Draws `symbol` on the current-symbol overlay instead of the main layer — used while a stroke or
+   * shape is still being drawn, so redrawing it every frame repaints neither the rest of the
+   * document nor its whole outline. The overlay is a low-latency canvas, see
+   * {@link CurrentSymbolCanvas}; the finished symbol joins the SVG through `drawSymbol`.
    */
-  drawCurrentSymbol(symbol: TSymbol): SVGGraphicsElement | undefined {
+  drawCurrentSymbol(symbol: TSymbol): void {
     this.#logger.debug("drawCurrentSymbol", { symbol })
-    const oldNode = this.#currentSymbolLayer.querySelector(`#${symbol.id}`) as SVGGraphicsElement | null
-    const svgEl = this.buildElementFromSymbol(symbol)
-    if (svgEl) {
-      if (oldNode) {
-        oldNode.replaceWith(svgEl)
-      } else {
-        this.#currentSymbolLayer.appendChild(svgEl)
-      }
-    }
-    return svgEl
+    this.#currentSymbolCanvas?.draw(symbol)
   }
 
   /** Clears the current-symbol overlay once its content has been merged into `layer`. */
   clearCurrentSymbolLayer(): void {
-    if (!this.#currentSymbolLayer) {
-      return
-    }
-    while (this.#currentSymbolLayer.firstChild) {
-      this.#currentSymbolLayer.firstChild.remove()
-    }
+    this.#currentSymbolCanvas?.clear()
   }
 
   updateSelectedState(symbol: TSymbol, isSelected: boolean): void {
@@ -992,6 +969,6 @@ export class SVGRenderer extends BaseRenderer<SVGSVGElement, TIIRendererConfigur
     if (this.layer) {
       this.layer.remove()
     }
-    this.#currentSymbolLayer?.remove()
+    this.#currentSymbolCanvas?.remove()
   }
 }

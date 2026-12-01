@@ -5,6 +5,8 @@ type EventMockProps = {
   pointerType: string
   pointerId?: number
   coalescedEvents?: EventMock[]
+  /** What `getPredictedEvents()` returns; a browser that predicts nothing returns an empty list. */
+  predictedEvents?: EventMock[]
   /** Milliseconds since the page's time origin, as a real PointerEvent reports it. */
   timeStamp?: number
 }
@@ -29,6 +31,7 @@ export class EventMock extends Event {
   buttons: number
   pointerId: number
   coalescedEvents?: EventMock[]
+  predictedEvents?: EventMock[]
   constructor(type: string, props: CompleteEventMockProps) {
     super(type, props as EventInit)
     this.clientX = props.clientX
@@ -39,6 +42,7 @@ export class EventMock extends Event {
     this.buttons = props.buttons
     this.pointerId = props.pointerId || Math.floor(Math.random() * 100)
     this.coalescedEvents = props.coalescedEvents
+    this.predictedEvents = props.predictedEvents
     if (props.timeStamp !== undefined) {
       // `Event.timeStamp` is a prototype getter, so an own data property is what shadows it.
       Object.defineProperty(this, "timeStamp", { value: props.timeStamp, configurable: true })
@@ -47,6 +51,10 @@ export class EventMock extends Event {
 
   getCoalescedEvents(): EventMock[] {
     return this.coalescedEvents ?? [this]
+  }
+
+  getPredictedEvents(): EventMock[] {
+    return this.predictedEvents ?? []
   }
 }
 

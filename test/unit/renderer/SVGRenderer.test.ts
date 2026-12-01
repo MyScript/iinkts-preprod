@@ -14,6 +14,7 @@ import type {
 import {
   applyMatrixToPoint,
   BoxOps,
+  CurrentSymbolCanvas,
   DefaultIIRendererConfiguration,
   MatrixTransform,
   OBBOps,
@@ -46,7 +47,8 @@ describe("SVGRenderer.ts", () => {
     renderer.init(divElement)
     test("should create layer", () => {
       const elements = divElement.getElementsByTagName("svg")
-      expect(elements).toHaveLength(2) // main layer + current-symbol overlay
+      // the current-symbol overlay is a canvas now, so the main layer is the only svg
+      expect(elements).toHaveLength(1)
       const layer = elements.item(0) as SVGElement
       expect(renderer.layer).toBe(layer)
     })
@@ -569,6 +571,58 @@ describe("SVGRenderer.ts", () => {
     expect(divElement.childElementCount).toEqual(2) // main layer + current-symbol overlay
     renderer.destroy()
     expect(divElement.childElementCount).toEqual(0)
+  })
+
+  describe("current-symbol overlay", () => {
+    const setup = () => {
+      const divElement: HTMLDivElement = document.createElement("div")
+      const renderer = new SVGRenderer(DefaultIIRendererConfiguration)
+      renderer.init(divElement)
+      const overlay = divElement.querySelector('[data-layer="CAPTURE"]')
+      return { divElement, renderer, overlay }
+    }
+
+    test("is a canvas above the SVG layer", () => {
+      const { divElement, overlay } = setup()
+      expect(overlay?.tagName).toBe("CANVAS")
+      expect(divElement.lastElementChild).toBe(overlay)
+    })
+
+    test("draws the symbol being written on the canvas, not in the SVG", () => {
+      const draw = jest.spyOn(CurrentSymbolCanvas.prototype, "draw")
+      try {
+        const { renderer } = setup()
+        const stroke = buildIIStroke()
+        renderer.drawCurrentSymbol(stroke)
+        expect(draw).toHaveBeenCalledWith(stroke)
+        expect(renderer.layer.querySelector(`#${stroke.id}`)).toBeNull()
+      } finally {
+        draw.mockRestore()
+      }
+    })
+
+    test("is cleared once the symbol joined the SVG", () => {
+      const clear = jest.spyOn(CurrentSymbolCanvas.prototype, "clear")
+      try {
+        const { renderer } = setup()
+        renderer.clearCurrentSymbolLayer()
+        expect(clear).toHaveBeenCalledTimes(1)
+      } finally {
+        clear.mockRestore()
+      }
+    })
+
+    test("follows the viewBox of the SVG layer", () => {
+      const resize = jest.spyOn(CurrentSymbolCanvas.prototype, "resize")
+      try {
+        const { renderer } = setup()
+        const { width, height } = renderer.getViewBox()
+        renderer.setViewBox(40, 30, 200, 100)
+        expect(resize).toHaveBeenLastCalledWith(width, height, { x: 40, y: 30, width: 200, height: 100 })
+      } finally {
+        resize.mockRestore()
+      }
+    })
   })
 
   describe("virtualization (viewport culling)", () => {

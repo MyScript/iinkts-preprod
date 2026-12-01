@@ -231,6 +231,50 @@ describe("PointerEventGrabber.ts", () => {
       g.detach()
     })
 
+    test("should hand the browser's predicted samples to the last move of the batch only", () => {
+      const g = new PointerEventGrabber(DefaultGrabberConfiguration)
+      g.onPointerMove = jest.fn()
+      g.attach(wrapperHTML)
+      wrapperHTML.dispatchEvent(
+        new LeftClickEventMock("pointerdown", { pointerType: "pen", clientX: 0, clientY: 0, pressure: 1 })
+      )
+      const sample = (x: number) =>
+        new LeftClickEventMock("pointermove", { pointerType: "pen", clientX: x, clientY: x, pressure: 1 })
+
+      wrapperHTML.dispatchEvent(
+        new LeftClickEventMock("pointermove", {
+          pointerType: "pen",
+          clientX: 10,
+          clientY: 10,
+          pressure: 1,
+          coalescedEvents: [sample(5), sample(10)],
+          predictedEvents: [sample(15), sample(20)],
+        })
+      )
+
+      const calls = (g.onPointerMove as jest.Mock).mock.calls.map(([info]) => info)
+      expect(calls[0].predictedPointers).toBeUndefined()
+      expect(calls[1].predictedPointers).toEqual([
+        expect.objectContaining({ x: 15, y: 15 }),
+        expect.objectContaining({ x: 20, y: 20 }),
+      ])
+      g.detach()
+    })
+
+    test("should leave predictedPointers out where the browser predicts nothing", () => {
+      const g = new PointerEventGrabber(DefaultGrabberConfiguration)
+      g.onPointerMove = jest.fn()
+      g.attach(wrapperHTML)
+      wrapperHTML.dispatchEvent(
+        new LeftClickEventMock("pointerdown", { pointerType: "pen", clientX: 0, clientY: 0, pressure: 1 })
+      )
+      wrapperHTML.dispatchEvent(
+        new LeftClickEventMock("pointermove", { pointerType: "pen", clientX: 4, clientY: 4, pressure: 1 })
+      )
+      expect((g.onPointerMove as jest.Mock).mock.calls[0][0]).not.toHaveProperty("predictedPointers")
+      g.detach()
+    })
+
     test("should call detach if already attach", () => {
       const g = new PointerEventGrabber(DefaultGrabberConfiguration)
       g.onPointerDown = jest.fn()

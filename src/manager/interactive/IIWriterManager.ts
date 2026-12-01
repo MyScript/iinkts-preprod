@@ -3,7 +3,6 @@ import type { WebSocketClient } from "@/client"
 import { SELECTION_PADDING } from "@/constants"
 import type { TPoint, TPointer } from "@/core"
 import { OBBOps } from "@/core"
-import { RafCoalescer } from "@/dom"
 import type { TPointerInfo } from "@/grabber"
 import type { IIHistoryManager } from "@/history"
 import type { IIModel } from "@/model"
@@ -24,7 +23,6 @@ import type { IISnapManager } from "./IISnapManager"
  */
 export class IIWriterManager extends AbstractWriterManager {
   #tool: CanvasWriteTool = CanvasWriteTool.Pencil
-  #renderCoalescer = new RafCoalescer()
   detectGesture: boolean = true
   canvas: TInteractiveInkCanvas
   currentSymbolOrigin?: TPoint
@@ -77,34 +75,6 @@ export class IIWriterManager extends AbstractWriterManager {
     this.grabber.onPointerDown = this.start.bind(this)
     this.grabber.onPointerMove = this.continue.bind(this)
     this.grabber.onPointerUp = this.end.bind(this)
-  }
-
-  /**
-   * name: alice-strokes-write-latency
-   */
-
-  detach(): void {
-    this.cancelScheduledRender()
-    this.renderer.clearCurrentSymbolLayer()
-    this.grabber.detach()
-  }
-
-  /**
-   * Coalesces the DOM write for the current symbol to at most once per animation
-   * frame: a fast pen/mouse can fire many `continue()` calls per frame (further
-   * amplified by coalesced pointer samples), each of which would otherwise force
-   * a real DOM replace + repaint on a canvas that may already hold many symbols.
-   */
-  protected scheduleRender(): void {
-    this.#renderCoalescer.schedule(() => {
-      if (this.currentSymbol) {
-        this.renderer.drawCurrentSymbol(this.currentSymbol)
-      }
-    })
-  }
-
-  protected cancelScheduledRender(): void {
-    this.#renderCoalescer.cancel()
   }
 
   protected needContextLessGesture(stroke: TStroke): boolean {
@@ -232,6 +202,7 @@ export class IIWriterManager extends AbstractWriterManager {
       localPointer.y = y
     }
     this.currentSymbolOrigin = localPointer
+    this.predictedPointers = undefined
     this.createCurrentSymbol(localPointer, this.canvas.penStyle, info.pointerType, info.gestureStartTime)
     this.renderer.drawCurrentSymbol(this.currentSymbol!)
   }
@@ -245,6 +216,8 @@ export class IIWriterManager extends AbstractWriterManager {
     }
 
     this.updateCurrentSymbol(localPointer)
+    // Kept for ink only: `previewSymbol` leaves a snapped shape where the pen actually is
+    this.predictedPointers = info.predictedPointers
     this.scheduleRender()
   }
 

@@ -23,6 +23,13 @@ export type TPointerInfo = {
    * as its `creationTime`, which is what turns their relative times back into absolute ones.
    */
   gestureStartTime: number
+  /**
+   * Where the browser expects the pointer to be over the next few milliseconds
+   * (`PointerEvent.getPredictedEvents`), on the last sample of a `pointermove` only. Drawn ahead of
+   * the ink to hide part of the display latency, never stored: absent where the browser predicts
+   * nothing.
+   */
+  predictedPointers?: TPointer[]
 }
 
 /**
@@ -273,12 +280,23 @@ export class PointerEventGrabber {
     // event under main-thread pressure; replay each one so points aren't lost.
     const coalescedEvents = typeof evt.getCoalescedEvents === "function" ? evt.getCoalescedEvents() : []
     const events = coalescedEvents.length > 0 ? coalescedEvents : [evt]
-    for (const event of events) {
+    events.forEach((event, index) => {
       const pointerInfo = this.getPointerInfos(event)
+      if (index === events.length - 1) {
+        this.attachPredictedPointers(pointerInfo, evt)
+      }
       this.#logger.debug("pointerMoveHandler", pointerInfo)
       if (this.onPointerMove) {
         this.onPointerMove(pointerInfo)
       }
+    })
+  }
+
+  /** The browser's prediction belongs to the batch as a whole, so it rides on its last sample. */
+  protected attachPredictedPointers(pointerInfo: TPointerInfo, evt: PointerEvent): void {
+    const predicted = typeof evt.getPredictedEvents === "function" ? evt.getPredictedEvents() : []
+    if (predicted.length) {
+      pointerInfo.predictedPointers = predicted.map((event) => this.getPointerInfos(event).pointer)
     }
   }
 

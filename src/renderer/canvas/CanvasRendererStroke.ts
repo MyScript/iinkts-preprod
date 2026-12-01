@@ -1,14 +1,10 @@
 import type { TPointer } from "@/core"
-import {
-  computeFinalOutlinePoints,
-  computeLineOutlinePoints,
-  computeMiddlePointer,
-  computeQuadraticOutlinePoints,
-  TWO_PI,
-} from "@/core"
+import { computeMiddlePointer } from "@/core"
 import { LoggerCategory, LoggerManager } from "@/logger"
 import { computeOutlinePointers, isPenNib, readNibOverrides } from "@/style"
 import type { Stroke } from "@/symbol"
+
+import { traceArc, traceFinal, traceLine, traceQuadratic } from "./strokeOutline"
 /**
  * @group Renderer
  */
@@ -21,7 +17,7 @@ export class CanvasRendererStroke {
       center,
       radius,
     })
-    context2d.arc(center.x, center.y, radius, 0, TWO_PI, true)
+    traceArc(context2d, center, radius)
   }
 
   protected renderLine(context2d: CanvasRenderingContext2D, begin: TPointer, end: TPointer, width: number): void {
@@ -31,12 +27,7 @@ export class CanvasRendererStroke {
       end,
       width,
     })
-    const { linkPoints1, linkPoints2 } = computeLineOutlinePoints(begin, end, width)
-
-    context2d.moveTo(linkPoints1[0].x, linkPoints1[0].y)
-    context2d.lineTo(linkPoints2[0].x, linkPoints2[0].y)
-    context2d.lineTo(linkPoints2[1].x, linkPoints2[1].y)
-    context2d.lineTo(linkPoints1[1].x, linkPoints1[1].y)
+    traceLine(context2d, begin, end, width)
   }
 
   protected renderFinal(context2d: CanvasRenderingContext2D, begin: TPointer, end: TPointer, width: number): void {
@@ -46,11 +37,7 @@ export class CanvasRendererStroke {
       end,
       width,
     })
-    const points = computeFinalOutlinePoints(begin, end, width)
-    context2d.moveTo(points[0].x, points[0].y)
-    for (let i = 1; i < points.length; i++) {
-      context2d.lineTo(points[i].x, points[i].y)
-    }
+    traceFinal(context2d, begin, end, width)
   }
 
   protected renderQuadratic(
@@ -67,12 +54,7 @@ export class CanvasRendererStroke {
       ctrl,
       width,
     })
-    const { linkPoints1, linkPoints2, linkPoints3 } = computeQuadraticOutlinePoints(begin, end, ctrl, width)
-
-    context2d.moveTo(linkPoints1[0].x, linkPoints1[0].y)
-    context2d.quadraticCurveTo(linkPoints3[0].x, linkPoints3[0].y, linkPoints2[0].x, linkPoints2[0].y)
-    context2d.lineTo(linkPoints2[1].x, linkPoints2[1].y)
-    context2d.quadraticCurveTo(linkPoints3[1].x, linkPoints3[1].y, linkPoints1[1].x, linkPoints1[1].y)
+    traceQuadratic(context2d, begin, end, ctrl, width)
   }
 
   draw(context2d: CanvasRenderingContext2D, stroke: Stroke): void {

@@ -3,8 +3,8 @@ import { passModalKey } from "../helper"
 import numbers from "../__dataset__/numbers"
 
 async function writeStrokesInField(page, fieldId, strokes) {
-  const svg = await page.locator(`#${fieldId} svg[data-layer="CAPTURE"]`).elementHandle()
-  const box = await svg.boundingBox()
+  const overlay = await page.locator(`#${fieldId} [data-layer="CAPTURE"]`).elementHandle()
+  const box = await overlay.boundingBox()
   const yOffset = -20
   for (const stroke of strokes) {
     const first = stroke.pointers[0]
