@@ -300,4 +300,20 @@ describe("IIModel.ts", () => {
       expect(model.symbols).toHaveLength(0)
     })
   })
+
+  describe("draftSymbolShallow", () => {
+    test("should copy the top level and share the committed pointers", () => {
+      const model = new IIModel()
+      const stroke = buildIIStroke()
+      model.addSymbol(stroke)
+
+      const draft = model.draftSymbolShallow(stroke.id)!
+      expect(draft).not.toBe(stroke)
+      expect((draft as typeof stroke).pointers).toBe(stroke.pointers)
+    })
+
+    test("should return undefined for an unknown id", () => {
+      expect(new IIModel().draftSymbolShallow("ghost")).toBeUndefined()
+    })
+  })
 })

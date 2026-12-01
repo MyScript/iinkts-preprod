@@ -361,7 +361,7 @@ describe("IITranslateManager.ts", () => {
       // restore the pre-transform snapshot recorded in `changes.updated` instead. Replay the way
       // InteractiveInkCanvas.#applyHistoryChanges does: `updated`, which is now the whole of it.
       const undoChanges = history.undo()
-      undoChanges.updated?.forEach(({ after }) => canvas.model.updateSymbol(after))
+      undoChanges.updated?.forEach(({ after }) => canvas.model.updateSymbol(structuredClone(after)))
 
       const restoredEdgeStroke = canvas.model.getSymbol(edgeStroke.id) as typeof edgeStroke
       expect(restoredEdgeStroke.pointers[0]).toEqual(
@@ -453,7 +453,7 @@ describe("IITranslateManager.ts", () => {
       // Replay the undo diff the way InteractiveInkCanvas.#applyHistoryChanges does: `updated`
       // — one pass over `updated`, which carries the shape and the edge alike.
       const undoChanges = history.undo()
-      undoChanges.updated?.forEach(({ after }) => canvas.model.updateSymbol(after))
+      undoChanges.updated?.forEach(({ after }) => canvas.model.updateSymbol(structuredClone(after)))
 
       const restoredShape = canvas.model.getSymbol(shape.id) as typeof shape
       const restoredEdge = canvas.model.getSymbol(edge.id) as typeof edge

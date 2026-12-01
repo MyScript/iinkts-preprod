@@ -5,7 +5,7 @@ import { appendUpdated } from "@/history"
 import { LoggerCategory } from "@/logger"
 import { SvgElementRole } from "@/renderer"
 import type { TDecorator, TStroke, TSymbol } from "@/symbol"
-import { isDecorator, isStroke } from "@/symbol"
+import { cloneSymbol, isDecorator, isStroke } from "@/symbol"
 import { DecoratorUtil, SymbolGeometry } from "@/symbol-utils"
 
 import { IIAbstractManager } from "../IIAbstractManager"
@@ -104,6 +104,15 @@ export abstract class IIAbstractTransformManager extends IIAbstractManager {
   }
 
   /**
+   * The pre-transform values to hand {@link recordTransformed}. A committed record is frozen, so it
+   * is already a value the history can hold and is kept as-is; only an object a caller built itself
+   * still needs copying before the transform commits over its id.
+   */
+  protected snapshotForHistory(symbols: TSymbol[]): TSymbol[] {
+    return symbols.map((s) => (Object.isFrozen(s) ? s : cloneSymbol(s)))
+  }
+
+  /**
    * Returns the pre-transform records of the standalone decorators that followed `symbols`, for
    * the caller to hand to {@link recordTransformed}: they are moved here, outside the selection, so
    * no caller snapshot holds them and undo would otherwise leave them where the gesture put them.
@@ -114,7 +123,9 @@ export abstract class IIAbstractTransformManager extends IIAbstractManager {
       // references into the document, so a symbol the document no longer holds is one there is
       // nothing to transform. The old path mutated the detached object and drew it anyway, painting
       // something the model had already forgotten.
-      const target = this.model.draftSymbol(s.id)
+      // Shallow: every util composes a new `transform` and reassigns nothing else, so copying the
+      // pointers and re-freezing them on commit was pure cost — ~200 ms on a 4419-stroke drop.
+      const target = this.model.draftSymbolShallow(s.id)
       if (!target) {
         return
       }

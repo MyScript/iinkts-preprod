@@ -232,6 +232,58 @@ describe("SymbolStore drafts", () => {
   })
 })
 
+describe("SymbolStore.draftShallow", () => {
+  test("should hand out a new top level, not the stored record", () => {
+    const store = new SymbolStore<TRecord>()
+    const record = build("a", "committed")
+    store.add(record)
+
+    const draft = store.draftShallow("a")!
+    expect(draft).not.toBe(record)
+    draft.label = "drafted"
+    expect(store.get("a")?.label).toEqual("committed")
+  })
+
+  test("should share the committed nested values instead of copying them", () => {
+    const store = new SymbolStore<TRecord>()
+    const record = build("a")
+    store.add(record)
+
+    const draft = store.draftShallow("a")!
+    expect(draft.style).toBe(record.style)
+    expect(draft.transform).toBe(record.transform)
+  })
+
+  test("should leave the shared nested values frozen, so mutating one in place throws", () => {
+    const store = new SymbolStore<TRecord>()
+    store.add(build("a"))
+
+    const draft = store.draftShallow("a")!
+    expect(() => {
+      ;(draft.style as Record<string, unknown>).color = "red"
+    }).toThrow(TypeError)
+  })
+
+  test("should keep the previous record intact once a reassigned field is committed", () => {
+    const store = new SymbolStore<TRecord>()
+    const record = build("a")
+    store.add(record)
+
+    const draft = store.draftShallow("a")!
+    draft.transform = MatrixTransform.identity().translate(5, 5)
+    store.commit(draft)
+
+    expect(store.get("a")?.transform.tx).toEqual(5)
+    expect(record.transform.tx).toEqual(0)
+    expect(Object.isFrozen(store.get("a")?.transform)).toBe(true)
+  })
+
+  test("should return undefined for an unknown id", () => {
+    const store = new SymbolStore<TRecord>()
+    expect(store.draftShallow("ghost")).toBeUndefined()
+  })
+})
+
 describe("SymbolStore.listBy", () => {
   type TTargeted = TBaseSymbol & { targetIds?: string[] }
 

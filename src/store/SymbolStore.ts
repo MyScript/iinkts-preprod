@@ -110,6 +110,22 @@ export class SymbolStore<T extends TBaseSymbol> {
     return record ? (structuredClone(record) as TDraft<T>) : undefined
   }
 
+  /**
+   * A draft whose top level alone is copied: every nested value is the committed one, still frozen.
+   *
+   * For a change that only reassigns top-level fields — a transform composes a new `transform`
+   * matrix and touches nothing else. {@link draft} copies the whole record, pointers included, and
+   * {@link commit} then re-freezes all of it; on a 4419-stroke drag that was ~200 ms for a matrix.
+   * Here the copy is a spread and the commit freezes only what was reassigned.
+   *
+   * Reassign, never mutate in place: a nested value is shared with the committed record, so writing
+   * into it throws rather than silently changing what every reader holds.
+   */
+  draftShallow(id: string): TDraft<T> | undefined {
+    const record = this.#records.get(id)
+    return record ? ({ ...record } as TDraft<T>) : undefined
+  }
+
   /** Stores a draft back under its own id, in the position the record already held. */
   commit(draft: TDraft<T>, markDirty = true): void {
     this.update(draft as T, markDirty)

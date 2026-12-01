@@ -4,7 +4,6 @@ import { MatrixTransform, type TOBB } from "@/core"
 import type { TIIHistoryChanges } from "@/history"
 import { appendUpdated } from "@/history"
 import type { TSymbol } from "@/symbol"
-import { cloneSymbol } from "@/symbol"
 import { SymbolGeometry, symbolRegistry } from "@/symbol-utils"
 
 import { IIAbstractTransformManager } from "./AbstractTransformManager"
@@ -56,7 +55,7 @@ export class IITranslateManager extends IIAbstractTransformManager {
     // whenever a caller moved something that was not selected, and undo then consumed that entry
     // and applied nothing. Only taken when the move is undoable: the gesture handlers translate
     // with `addToHistory` false and would pay for clones nobody reads.
-    const preTransformSnapshots = addToHistory ? symbols.map((s) => cloneSymbol(s)) : []
+    const preTransformSnapshots = addToHistory ? this.snapshotForHistory(symbols) : []
     const matrix = MatrixTransform.identity().translate(tx, ty)
     const movedDecorators = this.applyAndDraw(symbols, matrix)
     this.applyTransformToGhostStrokesForSelectedMath(symbols, matrix)
