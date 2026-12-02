@@ -1982,6 +1982,9 @@ export class InteractiveInkCanvas extends AbstractCanvas implements TInteractive
     this.layers.root.removeEventListener("dragover", this.handleDragOver)
     this.layers.root.removeEventListener("drop", this.handleDrop)
     this.#wheelZoomCoalescer.cancel()
+    clearTimeout(this.#layerUITimer)
+    clearTimeout(this.#recognizeStrokeTimer)
+    clearTimeout(this.#exportRetryTimer)
 
     this.layers.root.classList.remove(...this.cursorClasses)
     this.#detachToolManagers()

@@ -1,5 +1,3 @@
-import PingWorker from "web-worker:../../worker/ping.worker.ts"
-
 import type { TMatrixTransform } from "@/core"
 import {
   base64ToBytes,
@@ -14,6 +12,7 @@ import {
 } from "@/core"
 import type { TIIHistoryBackendChanges } from "@/history"
 import { LoggerCategory, LoggerManager } from "@/logger"
+import { createPingWorker } from "@/worker"
 
 import { parseExportedJIIX, type TExport } from "../jiix/JIIX"
 import type { TJIIXMathElement } from "../jiix/JIIXMath"
@@ -605,7 +604,7 @@ export class WebSocketClient {
   protected initPing(): void {
     // init() can run again without the close callback having terminated the previous worker.
     this.pingWorker?.terminate()
-    this.pingWorker = new PingWorker()
+    this.pingWorker = createPingWorker()
     this.pingWorker.postMessage({ pingDelay: this.configuration.server.websocket.pingDelay })
     this.pingWorker.onmessage = () => {
       if (this.socket.readyState < this.socket.CLOSING) {

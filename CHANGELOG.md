@@ -58,6 +58,7 @@ Full record: [changelog/5.1.0.md](changelog/5.1.0.md)
 
 **Gestures**
 - The insert gesture on converted text did nothing: the text was not split and the gesture stroke vanished · [details](changelog/5.1.0.md#bug-fixes)
+- `InteractiveInkCanvas.destroy()` left up to three timers armed: the menu update and `ui-updated` event after a selection change, the stroke recognition and the export retry ran on the destroyed canvas · [details](changelog/5.1.0.md#bug-fixes)
 
 # [v5.0.0](https://github.com/MyScript/iinkTS/tree/v5.0.0)
 
