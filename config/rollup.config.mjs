@@ -2,11 +2,10 @@ import terser from "@rollup/plugin-terser"
 import resolve from "@rollup/plugin-node-resolve"
 import alias from "@rollup/plugin-alias"
 import swc from "@rollup/plugin-swc"
-import postcss from "rollup-plugin-postcss"
 import dts from "rollup-plugin-dts"
 import commonjs from "@rollup/plugin-commonjs"
 import svg from "rollup-plugin-svg-import"
-import webWorkerLoader from "rollup-plugin-web-worker-loader"
+import cssString from "./rollup-plugin-css-string.mjs"
 import injectVersion from "./rollup-plugin-version.mjs"
 import { fileURLToPath } from "url"
 import path from "path"
@@ -69,14 +68,10 @@ export default [
         keep_fnames: true,
         compress: true,
       }),
-      postcss({
-        minimize: true,
-        inject: false
-      }),
+      cssString({ minify: true }),
       svg({
         stringify: true
       }),
-      webWorkerLoader({ extensions: [".worker.ts"] })
     ],
   },
   {
@@ -90,9 +85,7 @@ export default [
       dts({
         respectExternal: false,
       }),
-      postcss({
-        inject: false
-      }),
+      cssString(),
     ],
     output: {
       file: `dist/iink.d.ts`,

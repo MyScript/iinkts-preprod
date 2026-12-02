@@ -31,8 +31,6 @@ export default {
   moduleFileExtensions: ["ts", "js"],
   moduleNameMapper: {
     "^@/(.*)$": "<rootDir>/src/$1",
-    // Only the worker's name: the relative path before it depends on where the importing file sits.
-    "web-worker:(?:.*/)?([^/]+)\\.worker.ts": "<rootDir>/src/worker/$1.worker.ts",
   },
   modulePathIgnorePatterns: ["<rootDir>/test/unit/__dataset__", "<rootDir>/test/unit/__mocks__"],
   setupFiles: [

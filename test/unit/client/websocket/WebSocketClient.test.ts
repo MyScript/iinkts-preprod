@@ -29,20 +29,19 @@ import {
 import { buildIIStroke, delay } from "../../helpers"
 expect.extend({ toResolve })
 
-// Under Jest the `web-worker:` import resolves to the worker script itself, which exports no class:
-// this stands in for the bundled worker, posting a tick every `pingDelay` like ping.worker.ts does.
-jest.mock("web-worker:../../worker/ping.worker.ts", () => ({
-  __esModule: true,
-  default: class FakePingWorker {
-    onmessage?: () => void
-    timer?: ReturnType<typeof setInterval>
-    postMessage({ pingDelay }: { pingDelay: number }) {
-      clearInterval(this.timer)
-      this.timer = setInterval(() => this.onmessage?.(), pingDelay)
-    }
-    terminate = jest.fn(() => clearInterval(this.timer))
-  },
-}))
+// jsdom has neither `Worker` nor `URL.createObjectURL`: this stands in for the ping worker,
+// posting a tick every `pingDelay` like ping.worker.ts does.
+class FakePingWorker {
+  onmessage?: () => void
+  timer?: ReturnType<typeof setInterval>
+  postMessage({ pingDelay }: { pingDelay: number }) {
+    clearInterval(this.timer)
+    this.timer = setInterval(() => this.onmessage?.(), pingDelay)
+  }
+  terminate = jest.fn(() => clearInterval(this.timer))
+}
+Object.assign(globalThis, { Worker: FakePingWorker })
+URL.createObjectURL = jest.fn(() => "blob:ping-worker")
 
 describe("WebSocketClient.ts", () => {
   const configuration: TWebSocketClientConfiguration = {
