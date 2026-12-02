@@ -49,6 +49,7 @@ Full record: [changelog/5.1.0.md](changelog/5.1.0.md)
 
 ## ⚡ Performance
 - Dropping a drag, rotation or resize of 4419 strokes: 470–530 ms → 145–180 ms, a transform no longer copies the strokes' points; new `IIModel.draftSymbolShallow` / `SymbolStore.draftShallow`; **subclass** a custom `SymbolUtil.translate`/`rotate`/`resize` must reassign fields, not write into nested ones · [details](changelog/5.1.0.md#performance)
+- Tree-shakable package: the ESM build is published one file per module (`dist/esm/`, `module` and `exports`) with `"sideEffects": false`; an INK_V2-only app bundled with esbuild or webpack drops from 686 KB to 209 KB. `dist/iink.esm.js` and `dist/iink.min.js` are still published · [details](changelog/5.1.0.md#performance)
 
 ## 🐛 Bug fixes
 

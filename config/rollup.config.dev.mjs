@@ -32,6 +32,8 @@ plugins.push(
 
 export default {
   ...bundle,
+  // The examples load the single-file bundles: the per-module ESM tree is for integrators
+  output: bundle.output.filter((output) => !output.preserveModules),
   plugins,
   watch: {
     include: "src/**"

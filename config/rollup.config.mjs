@@ -27,6 +27,17 @@ export default [
         file: "./dist/iink.esm.js",
         format: "esm",
       },
+      // One file per source module, so a consumer's bundler drops what it does not import: a
+      // pre-bundled file cannot be shaken. `package.json#module` and `exports` point here.
+      {
+        dir: "dist/esm",
+        format: "esm",
+        preserveModules: true,
+        preserveModulesRoot: "src",
+        // npm never publishes a nested `node_modules` folder, which is where rollup would put
+        // the bundled `json-css`
+        entryFileNames: ({ name }) => `${name.replace(/^node_modules\//, "vendor/")}.js`,
+      },
     ],
     plugins: [
       alias({
