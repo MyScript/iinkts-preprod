@@ -64,6 +64,24 @@ describe("InteractiveInkCanvas.ts", () => {
       canvas.penStyle = customStyle
       expect(canvas.penStyle).toEqual(expect.objectContaining(customStyle))
     })
+    test("should emit penStyleChanged with the merged style", () => {
+      const listener = jest.fn()
+      canvas.event.addPenStyleChangedListener(listener)
+      canvas.penStyle = { color: "blue" }
+      expect(listener).toHaveBeenNthCalledWith(1, canvas.penStyle)
+      expect(listener).toHaveBeenNthCalledWith(1, expect.objectContaining({ color: "blue", width: 51 }))
+    })
+  })
+
+  describe("Zoom", () => {
+    test("should emit zoomChanged whoever changes the renderer zoom", () => {
+      const canvas = new InteractiveInkCanvas(document.createElement("div"), CanvasOptions)
+      canvas.renderer.init(document.createElement("div"))
+      const listener = jest.fn()
+      canvas.event.addZoomChangedListener(listener)
+      canvas.renderer.setZoom(1.5)
+      expect(listener).toHaveBeenNthCalledWith(1, 1.5)
+    })
   })
 
   describe("Tool", () => {

@@ -36,6 +36,7 @@ Full record: [changelog/5.1.0.md](changelog/5.1.0.md)
 
 **Interface**
 - **UI translations**: every label follows the recognition language, English and French built in, any other supplied by the integrator. `canvas.i18n`, `configuration.translations` · [details](changelog/5.1.0.md#ui-translations-interactive_ink-ink_v2)
+- **Pen style and zoom events**: `PEN_STYLE_CHANGED` and `ZOOM_CHANGED`, the latter whatever changed the zoom (menu, keyboard, wheel, pinch, `zoomToFit`) · [details](changelog/5.1.0.md#pen-style-and-zoom-events-interactive_ink)
 
 ## ⚠️ Upgrading from v5.0
 

@@ -215,7 +215,7 @@ export class InteractiveInkCanvas extends AbstractCanvas implements TInteractive
       this.manageConnectionStatus(status, this.client.offlineQueueLength)
     )
 
-    this.renderer = new SVGRenderer(this.#configuration.rendering)
+    this.renderer = new SVGRenderer(this.#configuration.rendering, (zoom) => this.event.emitZoomChanged(zoom))
 
     this.#model = new IIModel()
 
@@ -347,6 +347,7 @@ export class InteractiveInkCanvas extends AbstractCanvas implements TInteractive
     this.logger.info("set penStyle", { penStyle })
     this.#penStyle = Object.assign({}, this.#penStyle, penStyle)
     this.menu.update()
+    this.event.emitPenStyleChanged(this.#penStyle)
   }
 
   /**

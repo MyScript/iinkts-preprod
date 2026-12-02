@@ -2,6 +2,7 @@ import type { TConnectionStatus, TExport, TExportV2 } from "@/client"
 import type { THistoryContext } from "@/history"
 import { LoggerCategory, LoggerManager } from "@/logger"
 import type { CanvasTool, TGestureType, TSavedSessionInfo, TSessionStorageUnavailableReason } from "@/manager"
+import type { TStyle } from "@/style"
 import type { TBaseSymbol, TStroke, TSymbol } from "@/symbol"
 /**
  * @group Canvas
@@ -61,6 +62,16 @@ export enum CanvasEventName {
    * @remarks event emitted after tool change
    */
   TOOL_CHANGED = "tool-changed",
+  /**
+   * @remarks event emitted after the pen style changed; the detail is the whole style now applied
+   * to new strokes
+   */
+  PEN_STYLE_CHANGED = "pen-style-changed",
+  /**
+   * @remarks event emitted after the zoom changed, whatever changed it (menu, keyboard, wheel,
+   * pinch, `zoomToFit`); the detail is the new zoom
+   */
+  ZOOM_CHANGED = "zoom-changed",
   /**
    * @remarks event emitted after mode change
    */
@@ -379,6 +390,36 @@ export class CanvasEvent extends EventTarget {
     this.addEventListener(
       CanvasEventName.TOOL_CHANGED,
       (evt: unknown) => callback((evt as CustomEvent).detail as CanvasTool),
+      { signal: this.abortController.signal }
+    )
+  }
+
+  emitPenStyleChanged(style: TStyle): void {
+    this.#logger.info("emitPenStyleChanged")
+    this.emit(CanvasEventName.PEN_STYLE_CHANGED, style)
+  }
+  addPenStyleChangedListener(callback: (style: TStyle) => void): void {
+    this.#logger.info("addPenStyleChangedListener", {
+      callback,
+    })
+    this.addEventListener(
+      CanvasEventName.PEN_STYLE_CHANGED,
+      (evt: unknown) => callback((evt as CustomEvent).detail as TStyle),
+      { signal: this.abortController.signal }
+    )
+  }
+
+  emitZoomChanged(zoom: number): void {
+    this.#logger.info("emitZoomChanged")
+    this.emit(CanvasEventName.ZOOM_CHANGED, zoom)
+  }
+  addZoomChangedListener(callback: (zoom: number) => void): void {
+    this.#logger.info("addZoomChangedListener", {
+      callback,
+    })
+    this.addEventListener(
+      CanvasEventName.ZOOM_CHANGED,
+      (evt: unknown) => callback((evt as CustomEvent).detail as number),
       { signal: this.abortController.signal }
     )
   }
