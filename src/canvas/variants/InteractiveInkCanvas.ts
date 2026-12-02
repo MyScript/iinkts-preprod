@@ -41,8 +41,9 @@ import { SVGRenderer } from "@/renderer"
 import type { TStyle } from "@/style"
 import type { TAnchor, TBaseSymbol, TDecorator, TImage, TMath, TStroke, TSymbol, TText } from "@/symbol"
 import { cloneSymbol, extractStrokes, isDecorator, isMath, isStroke, isStrokeSolverOutput, isText } from "@/symbol"
-import type { SymbolUtil, TImageImportOptions } from "@/symbol-utils"
+import type { SymbolUtil, TImageImportOptions, TWritingMetrics, TWritingMetricsOptions } from "@/symbol-utils"
 import {
+  computeWritingMetrics,
   createSymbolFromPartial,
   createSymbolsFromPartial,
   DecoratorUtil,
@@ -1239,6 +1240,21 @@ export class InteractiveInkCanvas extends AbstractCanvas {
     this.manageIdleState(false)
     this.selector.removeSelectedGroup()
     return symbolsRemoved
+  }
+
+  /**
+   * How the handwritten strokes were written — speed, pauses and stroke order — computed locally
+   * from their timing. Nothing is sent to the server. Other symbols, and the strokes the solver
+   * draws, are left out.
+   * @param symbolIds - The symbols to measure; all of them when omitted
+   */
+  metrics(symbolIds?: string[], options?: Partial<TWritingMetricsOptions>): TWritingMetrics {
+    const idSet = symbolIds && new Set(symbolIds)
+    const symbols = idSet ? this.model.symbols.filter((s) => idSet.has(s.id)) : this.model.symbols
+    return computeWritingMetrics(
+      extractStrokes(symbols).filter((s) => !isStrokeSolverOutput(s)),
+      options
+    )
   }
 
   /**

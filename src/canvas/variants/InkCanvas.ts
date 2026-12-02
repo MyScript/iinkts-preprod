@@ -15,7 +15,8 @@ import { IModel } from "@/model"
 import { SVGRenderer } from "@/renderer"
 import type { TStyle } from "@/style"
 import type { TStroke } from "@/symbol"
-import { registerBuiltinSymbolUtils, StrokeUtil } from "@/symbol-utils"
+import type { TWritingMetrics, TWritingMetricsOptions } from "@/symbol-utils"
+import { computeWritingMetrics, registerBuiltinSymbolUtils, StrokeUtil } from "@/symbol-utils"
 
 import type { TCanvasOptionsBase } from "../AbstractCanvas"
 import { AbstractCanvas } from "../AbstractCanvas"
@@ -187,6 +188,19 @@ export class InkCanvas extends AbstractCanvas {
         s.modificationDate = Date.now()
       }
     })
+  }
+
+  /**
+   * How the strokes were written — speed, pauses and stroke order — computed locally from their
+   * timing. Nothing is sent to the server.
+   * @param symbolIds - The strokes to measure; all of them when omitted
+   */
+  metrics(symbolIds?: string[], options?: Partial<TWritingMetricsOptions>): TWritingMetrics {
+    const idSet = symbolIds && new Set(symbolIds)
+    return computeWritingMetrics(
+      idSet ? this.model.strokes.filter((s) => idSet.has(s.id)) : this.model.strokes,
+      options
+    )
   }
 
   async export(requestedMimeTypes?: string[]): Promise<TExportV2> {
