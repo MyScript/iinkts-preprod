@@ -140,6 +140,7 @@
       :root {
         --hesitation-color: #e08a00;
         --reflection-color: #8e44ad;
+        --hovered-stroke-color: #e53935;
       }
 
       .metrics-summary {
@@ -193,6 +194,13 @@
 
       .metrics-table tbody tr:hover {
         background: var(--ex-hover);
+      }
+
+      #rootEl .metrics-hovered,
+      #rootEl .metrics-hovered * {
+        fill: var(--hovered-stroke-color);
+        stroke: var(--hovered-stroke-color);
+        filter: drop-shadow(0 0 4px var(--hovered-stroke-color));
       }
 
       .metrics-table tr.pause-row td {
@@ -453,6 +461,15 @@
         renderFluency(metrics);
       }
 
+      /**
+       * The renderer gives each stroke's SVG element the stroke id:
+       * a CSS class is enough to make it stand out on the canvas.
+       */
+      function highlightStroke(id) {
+        rootElement.querySelectorAll(".metrics-hovered").forEach((el) => el.classList.remove("metrics-hovered"));
+        if (id) rootElement.querySelector(`[id="${CSS.escape(id)}"]`)?.classList.add("metrics-hovered");
+      }
+
       function strokeRow(stroke, index, origin) {
         const row = document.createElement("tr");
         row.dataset.strokeId = stroke.id;
@@ -470,12 +487,15 @@
           row.appendChild(cell);
         });
         row.addEventListener("click", () => canvas?.select([stroke.id]));
+        row.addEventListener("mouseenter", () => highlightStroke(stroke.id));
+        row.addEventListener("mouseleave", () => highlightStroke());
         return row;
       }
 
       function renderStrokes(metrics) {
         const pauseBefore = new Map(metrics.pauses.map((p) => [p.beforeStrokeId, p]));
         const origin = metrics.strokes[0]?.startTime ?? 0;
+        highlightStroke();
         rowsElement.replaceChildren();
         metrics.strokes.forEach((stroke, index) => {
           const pause = pauseBefore.get(stroke.id);
