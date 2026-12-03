@@ -58,7 +58,7 @@ export type TInkCanvasOptions = TPartialDeep<
  *
  * The InkCanvas is designed for extensibility, allowing developers to override core components like the client or input grabber for custom behavior.
  */
-export class InkCanvas extends AbstractCanvas implements TInkCanvas {
+export class InkCanvas extends AbstractCanvas {
   #configuration: InkCanvasConfiguration
   #model: IModel
   #penStyle: TStyle

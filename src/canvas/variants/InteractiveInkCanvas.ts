@@ -107,7 +107,7 @@ export type TInteractiveInkCanvasOptions = TPartialDeep<
 /**
  * @group Canvas
  */
-export class InteractiveInkCanvas extends AbstractCanvas implements TInteractiveInkCanvas {
+export class InteractiveInkCanvas extends AbstractCanvas {
   static readonly PASTE_OFFSET = 20
   static readonly ZOOM_FIT_MARGIN = 40
 

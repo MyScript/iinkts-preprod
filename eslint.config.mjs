@@ -304,7 +304,8 @@ export default [
   // contracts — and it sits below the four concrete canvases in `variants/`. The `*Configuration`
   // types are excepted because `TInkCanvas` and `TInteractiveInkCanvas` name them as part of the
   // contract. `CanvasFactory.ts` is excepted because being the one place that knows all four
-  // variants is its whole job; IIC-1998 makes those imports lazy.
+  // variants is its whole job; IIC-1998 makes those imports lazy. Type imports are allowed: the two
+  // contracts are derived from their class (`Omit<InteractiveInkCanvas, …>`) so they never go stale.
   {
     files: ["src/canvas/*.ts"],
     ignores: ["src/canvas/CanvasFactory.ts"],
@@ -315,6 +316,7 @@ export default [
           patterns: [
             {
               group: ["./variants/*", "@/canvas/variants/*", "!*Configuration"],
+              allowTypeImports: true,
               message: "the canvas contract level must not depend on a concrete variant",
             },
           ],
