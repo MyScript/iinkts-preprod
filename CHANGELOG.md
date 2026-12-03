@@ -58,6 +58,9 @@ Full record: [changelog/5.1.0.md](changelog/5.1.0.md)
 **Export**
 - `exportAs("text")` / `download("text")` added the id of a shape's block (`raw-content 31`) to the recognized text · [details](changelog/5.1.0.md#bug-fixes)
 
+**Sessions**
+- A stroke read back from a `.iinkts` session, the browser storage or `createSymbols` lost its group and its lock (`groupId`, `locked`) · [details](changelog/5.1.0.md#bug-fixes)
+
 **Gestures**
 - The insert gesture on converted text did nothing: the text was not split and the gesture stroke vanished · [details](changelog/5.1.0.md#bug-fixes)
 - `InteractiveInkCanvas.destroy()` left up to three timers armed: the menu update and `ui-updated` event after a selection change, the stroke recognition and the export retry ran on the destroyed canvas · [details](changelog/5.1.0.md#bug-fixes)
