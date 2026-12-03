@@ -437,20 +437,17 @@ describe("IIKeyboardManager", () => {
     it("should call zoomToFit on Ctrl+0", () => {
       window.dispatchEvent(new KeyboardEvent("keydown", { ctrlKey: true, key: "0" }))
       expect(mockCanvas.zoomToFit).toHaveBeenCalledTimes(1)
-      expect(mockCanvas.menu.action.update).toHaveBeenCalledTimes(1)
     })
 
     it("should call zoomToFit on Ctrl+à (AZERTY unshifted 0)", () => {
       window.dispatchEvent(new KeyboardEvent("keydown", { ctrlKey: true, key: "à" }))
       expect(mockCanvas.zoomToFit).toHaveBeenCalledTimes(1)
-      expect(mockCanvas.menu.action.update).toHaveBeenCalledTimes(1)
     })
 
     it("should zoom in on Ctrl++", () => {
       mockCanvas.renderer.getZoom.mockReturnValue(1)
       window.dispatchEvent(new KeyboardEvent("keydown", { ctrlKey: true, key: "+" }))
       expect(mockCanvas.renderer.setZoom).toHaveBeenCalledWith(IIKeyboardManager.ZOOM_STEP, 400, 300)
-      expect(mockCanvas.menu.action.update).toHaveBeenCalledTimes(1)
     })
 
     it("should zoom in on Ctrl+= (same physical key as +)", () => {
@@ -463,7 +460,6 @@ describe("IIKeyboardManager", () => {
       mockCanvas.renderer.getZoom.mockReturnValue(1)
       window.dispatchEvent(new KeyboardEvent("keydown", { ctrlKey: true, key: "-" }))
       expect(mockCanvas.renderer.setZoom).toHaveBeenCalledWith(1 / IIKeyboardManager.ZOOM_STEP, 400, 300)
-      expect(mockCanvas.menu.action.update).toHaveBeenCalledTimes(1)
     })
 
     it("should compound zoom level correctly", () => {

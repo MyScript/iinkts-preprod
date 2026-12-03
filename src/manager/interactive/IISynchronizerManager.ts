@@ -16,7 +16,6 @@ import type { TStroke } from "@/symbol"
 import { isStroke, resolveConnectionAnchors } from "@/symbol"
 import { SymbolGeometry } from "@/symbol-utils"
 
-import { CanvasTool } from "../base/CanvasTool"
 import { GESTURE_OPERATION_LABELS } from "./GestureOperationLabels"
 import { IIAbstractManager } from "./IIAbstractManager"
 
@@ -62,9 +61,6 @@ export class IISynchronizerManager extends IIAbstractManager {
 
     try {
       await this.#synchronizePromise
-      if (this.canvas.tool === CanvasTool.Select) {
-        this.canvas.menu.context.update()
-      }
     } finally {
       this.#synchronizePromise = undefined
     }

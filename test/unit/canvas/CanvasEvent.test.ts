@@ -137,6 +137,20 @@ describe("CanvasEvent.ts", () => {
       expect(synchronizedCallback).toHaveBeenCalledTimes(1)
     })
 
+    test("should execute callback on emitPenStyleChanged", () => {
+      const penStyleCallback = jest.fn()
+      events.addPenStyleChangedListener(penStyleCallback)
+      events.emitPenStyleChanged({ color: "red", width: 3 })
+      expect(penStyleCallback).toHaveBeenNthCalledWith(1, { color: "red", width: 3 })
+    })
+
+    test("should execute callback on emitZoomChanged", () => {
+      const zoomCallback = jest.fn()
+      events.addZoomChangedListener(zoomCallback)
+      events.emitZoomChanged(1.5)
+      expect(zoomCallback).toHaveBeenNthCalledWith(1, 1.5)
+    })
+
     test("remove all listeners", () => {
       events.removeAllListeners()
 
@@ -274,6 +288,20 @@ describe("CanvasEvent.ts", () => {
       element.addEventListener(CanvasEventName.SYNCHRONIZED, testCallback)
       events.emitSynchronized()
       expect(testCallback).toHaveBeenCalledTimes(1)
+    })
+
+    test("should execute callback on emitPenStyleChanged", () => {
+      const testCallback = jest.fn()
+      element.addEventListener(CanvasEventName.PEN_STYLE_CHANGED, testCallback)
+      events.emitPenStyleChanged({ color: "red", width: 2 })
+      expect(testCallback).toHaveBeenNthCalledWith(1, expect.objectContaining({ detail: { color: "red", width: 2 } }))
+    })
+
+    test("should execute callback on emitZoomChanged", () => {
+      const testCallback = jest.fn()
+      element.addEventListener(CanvasEventName.ZOOM_CHANGED, testCallback)
+      events.emitZoomChanged(2)
+      expect(testCallback).toHaveBeenNthCalledWith(1, expect.objectContaining({ detail: 2 }))
     })
   })
 })

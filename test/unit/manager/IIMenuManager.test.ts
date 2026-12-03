@@ -1,5 +1,15 @@
 import type { BaseMenuItem, TInteractiveInkCanvas, TMenuItemRegistration } from "@/iink"
-import { CanvasLayer, IIMenuAction, IIMenuContext, IIMenuManager, IIMenuStyle, IIMenuTool, LayoutManager } from "@/iink"
+import {
+  CanvasEvent,
+  CanvasLayer,
+  CanvasTool,
+  IIMenuAction,
+  IIMenuContext,
+  IIMenuManager,
+  IIMenuStyle,
+  IIMenuTool,
+  LayoutManager,
+} from "@/iink"
 
 import { asCanvas, createCanvasMock } from "../__mocks__/createCanvasMock"
 import { StubMenuItem } from "../helpers"
@@ -462,5 +472,60 @@ describe("IIMenuManager in the layout", () => {
     const { layout, layers } = setup()
     layout.set({ "bottom-center": [] })
     expect(layers.ui.root.querySelector(".ms-menu-tool")).toBeNull()
+  })
+})
+
+describe("IIMenuManager refresh on canvas events", () => {
+  const nextFrame = (): Promise<unknown> => new Promise((resolve) => requestAnimationFrame(resolve))
+
+  const setup = () => {
+    const event = new CanvasEvent(document.createElement("div"))
+    const manager = new IIMenuManager(asCanvas(createCanvasMock({ event })))
+    const updates = [manager.action, manager.tool, manager.style, manager.context].map((menu) =>
+      jest.spyOn(menu, "update").mockImplementation(() => undefined)
+    )
+    return { event, manager, updates }
+  }
+
+  const emitters: [string, (event: CanvasEvent) => void][] = [
+    [
+      "changed",
+      (e) => e.emitChanged({ canUndo: true, canRedo: false, empty: false, stackIndex: 1, possibleUndoCount: 1 }),
+    ],
+    ["synchronized", (e) => e.emitSynchronized()],
+    ["cleared", (e) => e.emitCleared()],
+    ["imported", (e) => e.emitImported({})],
+    ["converted", (e) => e.emitConverted({})],
+    ["selected", (e) => e.emitSelected([])],
+    ["toolChanged", (e) => e.emitToolChanged(CanvasTool.Select)],
+    ["idle", (e) => e.emitIdle(true)],
+    ["penStyleChanged", (e) => e.emitPenStyleChanged({ color: "red", width: 2 })],
+    ["zoomChanged", (e) => e.emitZoomChanged(2)],
+  ]
+
+  test.each(emitters)("should refresh every menu on the next frame after %s", async (_name, emit) => {
+    const { event, updates } = setup()
+    emit(event)
+    updates.forEach((update) => expect(update).not.toHaveBeenCalled())
+    await nextFrame()
+    updates.forEach((update) => expect(update).toHaveBeenCalledTimes(1))
+  })
+
+  test("should refresh once for several events in the same frame", async () => {
+    const { event, updates } = setup()
+    event.emitSelected([])
+    event.emitToolChanged(CanvasTool.Write)
+    event.emitZoomChanged(3)
+    await nextFrame()
+    updates.forEach((update) => expect(update).toHaveBeenCalledTimes(1))
+  })
+
+  test("should stop listening once destroyed, pending frame included", async () => {
+    const { event, manager, updates } = setup()
+    event.emitSelected([])
+    manager.destroy()
+    event.emitToolChanged(CanvasTool.Write)
+    await nextFrame()
+    updates.forEach((update) => expect(update).not.toHaveBeenCalled())
   })
 })

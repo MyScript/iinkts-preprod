@@ -81,7 +81,14 @@ export class SVGRenderer extends BaseRenderer<SVGSVGElement, TIIRendererConfigur
     }
   >()
 
-  constructor(configuration: TIIRendererConfiguration) {
+  /**
+   * @param onZoomChanged - called with the new zoom each time {@link setZoom} applies one, so the
+   * owner hears of every zoom change whoever asked for it
+   */
+  constructor(
+    configuration: TIIRendererConfiguration,
+    protected readonly onZoomChanged?: (zoom: number) => void
+  ) {
     super(configuration)
     this.#logger.info("constructor", {
       configuration,
@@ -863,6 +870,7 @@ export class SVGRenderer extends BaseRenderer<SVGSVGElement, TIIRendererConfigur
       this.removeGuides()
       this.drawGuides()
     }
+    this.onZoomChanged?.(zoom)
   }
 
   /**

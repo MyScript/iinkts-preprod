@@ -490,6 +490,24 @@ describe("SVGRenderer.ts", () => {
     expect(el.getAttribute("stroke")).toEqual("blue")
   })
 
+  describe("setZoom", () => {
+    test("should report the new zoom to the callback given at construction", () => {
+      const onZoomChanged = jest.fn()
+      const renderer = new SVGRenderer(DefaultIIRendererConfiguration, onZoomChanged)
+      renderer.init(document.createElement("div"))
+      renderer.setZoom(2)
+      expect(onZoomChanged).toHaveBeenNthCalledWith(1, 2)
+    })
+
+    test("should not report a refused zoom", () => {
+      const onZoomChanged = jest.fn()
+      const renderer = new SVGRenderer(DefaultIIRendererConfiguration, onZoomChanged)
+      renderer.init(document.createElement("div"))
+      renderer.setZoom(0)
+      expect(onZoomChanged).not.toHaveBeenCalled()
+    })
+  })
+
   describe("resize", () => {
     const divElement: HTMLDivElement = document.createElement("div")
     const renderer = new SVGRenderer(DefaultIIRendererConfiguration)

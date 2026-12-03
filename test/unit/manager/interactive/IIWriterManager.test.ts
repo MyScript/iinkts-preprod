@@ -11,6 +11,14 @@ describe("IIWriterManager.ts", () => {
     expect(manager).toBeDefined()
   })
 
+  test("should emit toolChanged when the write tool changes, so the menus follow", () => {
+    const canvas = createCanvasMock()
+    const manager = new IIWriterManager(asCanvas(canvas))
+    manager.tool = CanvasWriteTool.Rectangle
+    expect(canvas.event.emitToolChanged).toHaveBeenNthCalledWith(1, canvas.tool)
+    expect(canvas.menu.update).not.toHaveBeenCalled()
+  })
+
   describe("writing process", () => {
     const canvas = createCanvasMock()
     canvas.client.init = jest.fn(() => Promise.resolve())

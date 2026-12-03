@@ -215,7 +215,7 @@ export class InteractiveInkCanvas extends AbstractCanvas implements TInteractive
       this.manageConnectionStatus(status, this.client.offlineQueueLength)
     )
 
-    this.renderer = new SVGRenderer(this.#configuration.rendering)
+    this.renderer = new SVGRenderer(this.#configuration.rendering, (zoom) => this.event.emitZoomChanged(zoom))
 
     this.#model = new IIModel()
 
@@ -278,7 +278,6 @@ export class InteractiveInkCanvas extends AbstractCanvas implements TInteractive
   }
   set tool(i: CanvasTool) {
     this.#tool = i
-    this.menu.update()
     this.setCursorStyle()
     this.unselectAll()
 
@@ -346,17 +345,17 @@ export class InteractiveInkCanvas extends AbstractCanvas implements TInteractive
   set penStyle(penStyle: TPartialDeep<TStyle>) {
     this.logger.info("set penStyle", { penStyle })
     this.#penStyle = Object.assign({}, this.#penStyle, penStyle)
-    this.menu.update()
+    this.event.emitPenStyleChanged(this.#penStyle)
   }
 
   /**
-   * Update layer UI with debouncing
+   * Refreshes the overlays with debouncing, then emits `ui-updated`. The menus refresh on their own
+   * from the canvas events, see {@link IIMenuManager}.
    * @param timeout - Debounce timeout in milliseconds (default: 500ms)
    */
   updateLayerUI(timeout: number = 500): void {
     clearTimeout(this.#layerUITimer)
     this.#layerUITimer = setTimeout(() => {
-      this.menu.update()
       this.overlays.apply()
       this.event.emitUIpdated()
     }, timeout)
@@ -1518,7 +1517,6 @@ export class InteractiveInkCanvas extends AbstractCanvas implements TInteractive
       const zoomIntensity = 0.001
       const zoom = this.renderer.getZoom() * Math.exp(-this.#pendingWheelDeltaY * zoomIntensity)
       this.renderer.setZoom(zoom, this.#pendingWheelOffset.x, this.#pendingWheelOffset.y)
-      this.menu.action.update()
       this.#pendingWheelDeltaY = 0
       this.#pendingWheelOffset = undefined
     })
