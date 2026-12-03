@@ -10,6 +10,7 @@ import type {
   TSymbol,
   TSymbolChar,
   TTransformContext,
+  TView,
 } from "@/iink"
 import {
   applyMatrixToPoint,
@@ -529,6 +530,47 @@ describe("SVGRenderer.ts", () => {
       renderer.resize(2000, 2000)
       const nbGuideAfter = renderer.horizontalGuides.length * renderer.verticalGuides.length
       expect(nbGuideBefore).not.toEqual(nbGuideAfter)
+    })
+  })
+
+  describe("onViewChanged", () => {
+    const build = (): { renderer: SVGRenderer; onViewChanged: jest.Mock<(view: TView) => void> } => {
+      const renderer = new SVGRenderer(DefaultIIRendererConfiguration)
+      renderer.init(document.createElement("div"))
+      const onViewChanged = jest.fn<(view: TView) => void>()
+      renderer.onViewChanged = onViewChanged
+      return { renderer, onViewChanged }
+    }
+
+    test("is called with the new view on setViewBox", () => {
+      const { renderer, onViewChanged } = build()
+      renderer.setViewBox(40, 30, 200, 100)
+      expect(onViewChanged).toHaveBeenNthCalledWith(1, { viewBox: { x: 40, y: 30, width: 200, height: 100 }, zoom: 1 })
+    })
+
+    test("is called with the new view on pan", () => {
+      const { renderer, onViewChanged } = build()
+      renderer.pan(10, 20)
+      expect(onViewChanged).toHaveBeenNthCalledWith(1, { viewBox: { x: 10, y: 20, width: 400, height: 400 }, zoom: 1 })
+    })
+
+    test("is called with the new view on setZoom", () => {
+      const { renderer, onViewChanged } = build()
+      renderer.setZoom(2)
+      expect(onViewChanged).toHaveBeenNthCalledWith(1, { viewBox: { x: 0, y: 0, width: 200, height: 200 }, zoom: 2 })
+    })
+
+    test("is called with the new view on resize", () => {
+      const { renderer, onViewChanged } = build()
+      renderer.resize(300, 500)
+      expect(onViewChanged).toHaveBeenNthCalledWith(1, { viewBox: { x: 0, y: 0, width: 500, height: 300 }, zoom: 1 })
+    })
+
+    test("hands out a copy, never the renderer's own view box", () => {
+      const { renderer, onViewChanged } = build()
+      renderer.pan(10, 20)
+      onViewChanged.mock.calls[0][0].viewBox.x = 999
+      expect(renderer.getViewBox().x).toBe(10)
     })
   })
 

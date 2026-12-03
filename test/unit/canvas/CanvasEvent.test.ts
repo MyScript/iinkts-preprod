@@ -120,6 +120,14 @@ describe("CanvasEvent.ts", () => {
       expect(changesCommittedCallback).toHaveBeenNthCalledWith(1, commit)
     })
 
+    test("should execute callback on emitViewChanged", () => {
+      const viewChangedCallback = jest.fn()
+      const view = { viewBox: { x: 1, y: 2, width: 3, height: 4 }, zoom: 2 }
+      events.addViewChangedListener(viewChangedCallback)
+      events.emitViewChanged(view)
+      expect(viewChangedCallback).toHaveBeenNthCalledWith(1, view)
+    })
+
     test("should execute callback on emitSelected", () => {
       const symbols = [buildIICircle(), buildIIStroke()]
       events.addSelectedListener(selectedCallback)

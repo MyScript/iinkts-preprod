@@ -36,6 +36,16 @@ type TTrackedSymbol = {
 
 /**
  * @group Renderer
+ * @remarks what the canvas shows: the part of the document in view, in document coordinates, and
+ * the zoom it is shown at
+ */
+export type TView = {
+  viewBox: TBox
+  zoom: number
+}
+
+/**
+ * @group Renderer
  */
 export class SVGRenderer extends BaseRenderer<SVGSVGElement, TIIRendererConfiguration> {
   #logger = LoggerManager.getLogger(LoggerCategory.RENDERER)
@@ -55,6 +65,12 @@ export class SVGRenderer extends BaseRenderer<SVGSVGElement, TIIRendererConfigur
   horizontalGuides: number[] = []
 
   #zoom: number = 1
+
+  /**
+   * Told every time the view moves — zoom, pan, view box set, resize — whoever moved it: the canvas,
+   * the minimap, a drag, a search. The canvas turns it into its `view-changed` event.
+   */
+  onViewChanged?: (view: TView) => void
   #viewBox: {
     x: number
     y: number
@@ -782,16 +798,12 @@ export class SVGRenderer extends BaseRenderer<SVGSVGElement, TIIRendererConfigur
     this.layer.setAttribute("height", `${height}px`)
     this.#viewBox.width = width
     this.#viewBox.height = height
-    this.layer.setAttribute(
-      "viewBox",
-      `${this.#viewBox.x}, ${this.#viewBox.y}, ${this.#viewBox.width}, ${this.#viewBox.height}`
-    )
-    bumpSvgTransformVersion(this.layer)
-    this.#syncCurrentSymbolLayerViewBox()
+    this.#commitViewBox()
     this.removeGuides()
     if (this.configuration.guides.enable) {
       this.drawGuides()
     }
+    this.#notifyViewChanged()
   }
 
   getElementById(id: string): SVGGraphicsElement | null {
@@ -868,6 +880,19 @@ export class SVGRenderer extends BaseRenderer<SVGSVGElement, TIIRendererConfigur
     return this.#zoom
   }
 
+  /** Writes the view box to the layers: the one place the view moves. */
+  #commitViewBox(): void {
+    const { x, y, width, height } = this.#viewBox
+    this.layer.setAttribute("viewBox", `${x}, ${y}, ${width}, ${height}`)
+    bumpSvgTransformVersion(this.layer)
+    this.#syncCurrentSymbolLayerViewBox()
+  }
+
+  /** Last thing a view change does, once virtualization and guides have caught up with it. */
+  #notifyViewChanged(): void {
+    this.onViewChanged?.({ viewBox: { ...this.#viewBox }, zoom: this.#zoom })
+  }
+
   setZoom(zoom: number, centerX?: number, centerY?: number): void {
     this.#logger.info("setZoom", {
       zoom,
@@ -900,12 +925,7 @@ export class SVGRenderer extends BaseRenderer<SVGSVGElement, TIIRendererConfigur
     this.#viewBox.width = newWidth
     this.#viewBox.height = newHeight
 
-    this.layer.setAttribute(
-      "viewBox",
-      `${this.#viewBox.x}, ${this.#viewBox.y}, ${this.#viewBox.width}, ${this.#viewBox.height}`
-    )
-    bumpSvgTransformVersion(this.layer)
-    this.#syncCurrentSymbolLayerViewBox()
+    this.#commitViewBox()
     this.#reconcileVirtualization()
 
     if (this.configuration.guides.enable) {
@@ -913,6 +933,7 @@ export class SVGRenderer extends BaseRenderer<SVGSVGElement, TIIRendererConfigur
       this.drawGuides()
     }
     this.onZoomChanged?.(zoom)
+    this.#notifyViewChanged()
   }
 
   /**
@@ -945,15 +966,14 @@ export class SVGRenderer extends BaseRenderer<SVGSVGElement, TIIRendererConfigur
       redrawGuides,
     })
     this.#viewBox = { x, y, width, height }
-    this.layer.setAttribute("viewBox", `${x}, ${y}, ${width}, ${height}`)
-    bumpSvgTransformVersion(this.layer)
-    this.#syncCurrentSymbolLayerViewBox()
+    this.#commitViewBox()
     this.#reconcileVirtualization()
 
     if (redrawGuides && this.configuration.guides.enable) {
       this.removeGuides()
       this.drawGuides()
     }
+    this.#notifyViewChanged()
   }
 
   /**
@@ -970,18 +990,14 @@ export class SVGRenderer extends BaseRenderer<SVGSVGElement, TIIRendererConfigur
     })
     this.#viewBox.x += dx
     this.#viewBox.y += dy
-    this.layer.setAttribute(
-      "viewBox",
-      `${this.#viewBox.x}, ${this.#viewBox.y}, ${this.#viewBox.width}, ${this.#viewBox.height}`
-    )
-    bumpSvgTransformVersion(this.layer)
-    this.#syncCurrentSymbolLayerViewBox()
+    this.#commitViewBox()
     this.#reconcileVirtualization()
 
     if (redrawGuides && this.configuration.guides.enable) {
       this.removeGuides()
       this.drawGuides()
     }
+    this.#notifyViewChanged()
   }
 
   /**
