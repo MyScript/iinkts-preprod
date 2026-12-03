@@ -126,8 +126,10 @@ export class IIGestureManager extends IIAbstractManager {
 
     // Removes the "stroke added" history entry pushed for the gesture stroke itself —
     // the handler below pushes its own entry for the gesture's actual effect instead.
-    this.history.pop()
+    // Stroke first, entry second: popping announces the stroke's erasure, so the document must
+    // already be without it.
     this.canvas.removeSymbol(gestureStroke.id, false)
+    this.history.pop()
 
     // Dispatch to appropriate handler
     const handler = this.#handlers.get(gesture.gestureType)

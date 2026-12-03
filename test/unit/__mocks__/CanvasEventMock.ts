@@ -2,6 +2,7 @@ import { CanvasEvent } from "@/iink"
 
 export class CanvasEventMock extends CanvasEvent {
   emitChanged = jest.fn()
+  emitChangesCommitted = jest.fn()
   emitCleared = jest.fn()
   emitConverted = jest.fn()
   emitError = jest.fn()
