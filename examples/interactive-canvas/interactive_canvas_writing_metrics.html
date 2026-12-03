@@ -248,7 +248,7 @@
         <p class="ex-panel-intro"><code>canvas.metrics()</code> tells <em>how</em> the ink was written — speed, pauses, stroke order — from the timing every point already carries. Nothing is sent to the server.</p>
         <div class="ex-panel-divider"></div>
         <div class="ex-panel-item">
-          <div class="ex-panel-item-desc">Write: the figures update after each stroke. <strong>Load sample</strong> imports recorded strokes, with pauses simulated between words (~0.7 s) and lines (2.5–4 s).</div>
+          <div class="ex-panel-item-desc">Write: the figures update after each stroke. <strong>Load sample</strong> restores a handwritten session (<code>canvas.session.restore()</code>) with its real timing.</div>
         </div>
         <div class="ex-panel-item">
           <div class="ex-panel-item-desc">Strokes are listed in the order they were written. A gap between two strokes longer than the <strong>pause threshold</strong> shows as a pause — a hesitation.</div>
@@ -262,7 +262,7 @@
       </aside>
       <div class="page-content">
         <nav class="flex-container wrap gap metrics-controls">
-          <button class="classic-btn primary" id="loadSample" disabled title="Recorded strokes, with pauses simulated between words and lines">
+          <button class="classic-btn primary" id="loadSample" disabled title="Handwritten session, recorded with its real timing">
             Load sample
           </button>
           <label for="pauseThreshold">Pause threshold (ms)</label>
@@ -323,7 +323,6 @@
     <script type="module">
       import { Canvas } from '../../dist/iink.esm.js'
       import { ModalCanvasOptions } from "../components/modal/modalCanvasOptions.js";
-      import sampleStrokes from '../assets/datas/demo.json' with { type: 'json' }
 
       const panelToggleBtn = document.getElementById('panelToggleBtn')
       const infoPanel = document.getElementById('info-panel')
@@ -340,6 +339,8 @@
       const rowsElement = document.getElementById("strokeRows");
       const emptyElement = document.getElementById("metricsEmpty");
       const showAllBtn = document.getElementById("showAll");
+
+      const SAMPLE_URL = "../assets/datas/the-quick-fox.iinkts";
 
       let canvas;
       let selectedIds = [];
@@ -516,41 +517,10 @@
         refreshMetrics();
       }
 
-      const LINE_PAUSES = [3200, 2400, 4100, 2800];
-      const WORD_PAUSE = 700;
-
-      function boxOf(stroke) {
-        const xs = stroke.pointers.map((p) => p.x);
-        const ys = stroke.pointers.map((p) => p.y);
-        return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
-      }
-
-      /**
-       * The sample was recorded with an even rhythm. To show what a real learner's ink looks like,
-       * delay every stroke that starts a new word (~0.7 s) or a new line (2.5–4 s).
-       */
-      function withSimulatedPauses(strokes) {
-        let offset = 0;
-        let lines = 0;
-        let previous;
-        return strokes.map((stroke) => {
-          const box = boxOf(stroke);
-          if (previous) {
-            if (box.minY > previous.maxY && box.minX < previous.minX) {
-              offset += LINE_PAUSES[lines++ % LINE_PAUSES.length];
-            } else if (box.minX - previous.maxX > 15) {
-              offset += WORD_PAUSE;
-            }
-          }
-          previous = box;
-          return { ...stroke, pointers: stroke.pointers.map((p) => ({ ...p, t: p.t + offset })) };
-        });
-      }
-
       loadSampleBtn.addEventListener("click", async () => {
         if (!canvas) return;
-        await canvas.clear();
-        await canvas.importPointEvents(withSimulatedPauses(sampleStrokes));
+        const response = await fetch(SAMPLE_URL);
+        await canvas.session.restore(await response.blob());
         refreshMetrics();
       });
 
