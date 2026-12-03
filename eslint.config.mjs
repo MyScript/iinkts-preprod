@@ -167,6 +167,30 @@ export default [
     },
   },
 
+  // The menus refresh themselves from the canvas events (IIMenuManager, IIC-2255). A direct refresh
+  // from elsewhere in src would hide a missing event: the menus would look right here and stay stale
+  // on every other path that changes the same thing, integrators' listeners included.
+  // `canvas.menu.update()` stays public for integrators; src/menu may refresh its own menus.
+  {
+    files: ["src/**/*.ts"],
+    ignores: ["src/menu/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "CallExpression[callee.property.name='update'][callee.object.property.name='menu']",
+          message:
+            "Do not refresh the menus directly: emit the canvas event for what changed, IIMenuManager refreshes them",
+        },
+        {
+          selector: "CallExpression[callee.property.name='update'][callee.object.object.property.name='menu']",
+          message:
+            "Do not refresh a menu directly: emit the canvas event for what changed, IIMenuManager refreshes them",
+        },
+      ],
+    },
+  },
+
   // Perf harness: node scripts and Playwright scenarios, both TypeScript and plain JS.
   // Runs on node, not in a browser, and is type-checked by perf/tsconfig.json rather than by the
   // main typecheck project — see .local/v5-e1-tooling for why the two are separate.
