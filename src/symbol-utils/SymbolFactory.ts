@@ -27,7 +27,23 @@ export function createSymbolFromPartial(partial: TPartialDeep<TSymbol>): TSymbol
         `. Registered types: ${symbolRegistry.registeredTypes().join(", ") || "none"}.`
     )
   }
-  return util.create(partial as TPartialDeep<TSymbol>) as TSymbol
+  const symbol = util.create(partial as TPartialDeep<TSymbol>) as TSymbol
+  carryDocumentFields(partial, symbol)
+  return symbol
+}
+
+/**
+ * The group and the lock belong to the document, not to the type: carried here once rather than by
+ * every util, so a symbol read back (a session, an import) keeps them. A util only copies the fields
+ * it knows, and the stroke's never knew `groupId` or `locked`.
+ */
+function carryDocumentFields(partial: TPartialDeep<TSymbol>, symbol: TSymbol): void {
+  if (typeof partial.groupId === "string") {
+    symbol.groupId = partial.groupId
+  }
+  if (partial.locked === true) {
+    symbol.locked = true
+  }
 }
 
 /**

@@ -87,6 +87,14 @@ describe("SessionEnvelope.ts", () => {
       expect(asData(parseSession(serializeSession(saved)).history)).toEqual(asData(saved.history))
     })
 
+    test("should keep the group and the lock of a stroke", () => {
+      const stroke = { ...buildIIStroke(), groupId: "g1", locked: true }
+      const saved = envelope({ symbols: [stroke] })
+
+      const [restored] = parseSession(serializeSession(saved)).symbols
+      expect([restored.groupId, restored.locked]).toEqual(["g1", true])
+    })
+
     test("should keep the dates of the symbols in the steps", () => {
       const stroke = { ...buildIIStroke(), creationTime: 1000, modificationDate: 2000 }
       const saved = envelope({ history: { stack: [{}, { added: [stroke] }], stackIndex: 1 } })
