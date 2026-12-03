@@ -107,7 +107,6 @@ export class IIKeyboardManager extends IIAbstractManager {
     const cx = this.canvas.renderer.parent.clientWidth / 2
     const cy = this.canvas.renderer.parent.clientHeight / 2
     this.canvas.renderer.setZoom(this.canvas.renderer.getZoom() * factor, cx, cy)
-    this.canvas.menu.action.update()
   }
 
   #handleCtrlShortcut(event: KeyboardEvent): boolean {
@@ -150,7 +149,6 @@ export class IIKeyboardManager extends IIAbstractManager {
       case "à": // AZERTY: unshifted value of the 0 key
         event.preventDefault()
         this.canvas.zoomToFit()
-        this.canvas.menu.action.update()
         return true
       case "+":
       case "=":

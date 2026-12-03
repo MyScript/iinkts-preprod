@@ -841,7 +841,6 @@ export class IISelectionManager extends IIAbstractManager {
       }
       this.canvas.menu.context.show()
     }
-    this.canvas.menu.update()
   }
 
   removeSelectedGroup(): void {
@@ -1136,7 +1135,6 @@ export class IISelectionManager extends IIAbstractManager {
     this.endSelectionPoint = undefined
     this.clearSelectingRect()
     this.drawSelectedGroup(this.model.symbolsSelected)
-    this.canvas.menu.style.update()
 
     // Notify math interactions system of selection changes
     const selectedMathJiixBlockId = this.getSelectedMathJiixBlockId()

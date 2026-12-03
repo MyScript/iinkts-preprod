@@ -233,7 +233,7 @@ describe("IIMathVariableCanvas.ts", () => {
       expect(canvas.math.setVariableValue).not.toHaveBeenCalled()
     })
 
-    test("should call menu.context.update() after applying changes", async () => {
+    test("should leave the menu refresh to the canvas events after applying changes", async () => {
       const usage = makeUsage({ id: "u1", name: "x", value: 1, isEditable: true })
       canvas.math.getAllVariableUsages = jest.fn().mockResolvedValue([usage])
       const component = new IIMathVariableCanvas(asCanvas(canvas))
@@ -248,7 +248,8 @@ describe("IIMathVariableCanvas.ts", () => {
       applyBtn.click()
       await new Promise((r) => setTimeout(r, 20))
 
-      expect(canvas.menu.context.update).toHaveBeenCalled()
+      expect(canvas.math.setVariableValue).toHaveBeenCalled()
+      expect(canvas.menu.context.update).not.toHaveBeenCalled()
     })
 
     test("should remove new row when its delete button is clicked", async () => {

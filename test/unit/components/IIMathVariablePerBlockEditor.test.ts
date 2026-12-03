@@ -196,7 +196,7 @@ describe("IIMathVariablePerBlockCanvas.ts", () => {
       expect(canvas.math.setListVariableValue).not.toHaveBeenCalled()
     })
 
-    test("should call menu.context.update() after applying", async () => {
+    test("should leave the menu refresh to the canvas events after applying", async () => {
       canvas.math.getVariables = jest.fn().mockResolvedValue([makeVariable({ name: "x", value: 1 })])
       const component = new IIMathVariablePerBlockCanvas(asCanvas(canvas), ["block-1"])
       await component.show()
@@ -210,7 +210,8 @@ describe("IIMathVariablePerBlockCanvas.ts", () => {
       applyBtn.click()
       await new Promise((r) => setTimeout(r, 20))
 
-      expect(canvas.menu.context.update).toHaveBeenCalled()
+      expect(canvas.math.setListVariableValue).toHaveBeenCalled()
+      expect(canvas.menu.context.update).not.toHaveBeenCalled()
     })
   })
 })

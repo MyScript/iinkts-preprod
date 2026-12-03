@@ -1,6 +1,6 @@
-import type { TInteractiveInkCanvas } from "@/canvas"
+import type { CanvasEventName, TInteractiveInkCanvas } from "@/canvas"
 import { mergeDeep } from "@/core"
-import { DOMFactory } from "@/dom"
+import { DOMFactory, RafCoalescer } from "@/dom"
 import { LoggerCategory, LoggerManager } from "@/logger"
 
 import type {
@@ -59,6 +59,20 @@ export type TMenuName = "action" | "tool" | "style" | "context"
 const MENU_NAMES: readonly TMenuName[] = ["action", "style", "tool", "context"]
 
 /** How long the menus fade in after a change of language; matches `ms-menu-relabel` in menu.css */
+/** The canvas events after which a menu may show something else */
+const MENU_REFRESH_EVENTS: readonly `${CanvasEventName}`[] = [
+  "changed",
+  "synchronized",
+  "cleared",
+  "imported",
+  "converted",
+  "selected",
+  "tool-changed",
+  "idle",
+  "pen-style-changed",
+  "zoom-changed",
+]
+
 const RELABEL_DURATION_MS = 250
 
 function isMenuName(name: string): name is TMenuName {
@@ -102,6 +116,8 @@ export class IIMenuManager {
   }
   #unsubscribeI18n: () => void
   #relabelTimer?: ReturnType<typeof setTimeout>
+  #refreshCoalescer = new RafCoalescer()
+  #canvasListeners = new AbortController()
 
   constructor(canvas: TInteractiveInkCanvas, custom?: TMenuOverride, items: readonly TMenuItemRegistration[] = []) {
     this.#logger.info("constructor")
@@ -119,6 +135,27 @@ export class IIMenuManager {
     this.canvas.layout.onOccupantMoved((occupant) => this.onOccupantMoved(occupant))
     // Labels are read when an item is built: rebuild everything in the new language
     this.#unsubscribeI18n = canvas.i18n.onChange(() => this.relabel())
+    this.#listenToCanvas()
+  }
+
+  /**
+   * The menus read the canvas state when they refresh; this is what tells them it changed. Every
+   * event that can change what a menu shows is listed here, and the canvas emits it at the source,
+   * so no manager has to remember to refresh a menu itself.
+   */
+  #listenToCanvas(): void {
+    const options = { signal: this.#canvasListeners.signal }
+    MENU_REFRESH_EVENTS.forEach((name) =>
+      this.canvas.event.addEventListener(name, () => this.#scheduleRefresh(), options)
+    )
+  }
+
+  /** At most one refresh per frame, however many events arrive in it */
+  #scheduleRefresh(): void {
+    this.#refreshCoalescer.schedule(() => {
+      this.update()
+      this.context.update()
+    })
   }
 
   /** A menu the layout moved rebuilds for its new slot; the minimap lives in the action menu, which rebuilds for it */
@@ -302,6 +339,8 @@ export class IIMenuManager {
 
   destroy(): void {
     this.#unsubscribeI18n()
+    this.#canvasListeners.abort()
+    this.#refreshCoalescer.cancel()
     clearTimeout(this.#relabelTimer)
     MENU_NAMES.forEach((name) => this.getMenu(name).destroy())
     this.search.destroy()

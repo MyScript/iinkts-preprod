@@ -201,7 +201,6 @@ export class IIMathVariableCanvas {
     } finally {
       // Closes either way: a log-only catch left the dialog open with no feedback at all.
       this.close()
-      this.canvas.menu.context.update()
     }
   }
 

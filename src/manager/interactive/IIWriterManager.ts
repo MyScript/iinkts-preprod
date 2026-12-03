@@ -37,7 +37,7 @@ export class IIWriterManager extends AbstractWriterManager {
   }
   set tool(wt: CanvasWriteTool) {
     this.#tool = wt
-    this.canvas.menu.update()
+    this.canvas.event.emitToolChanged(this.canvas.tool)
     if (wt !== CanvasWriteTool.Pencil) {
       this.canvas.layers.root.classList.add("shape")
     } else {

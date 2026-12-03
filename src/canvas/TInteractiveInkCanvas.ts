@@ -82,7 +82,10 @@ export type TInteractiveInkCanvas = {
   set penStyle(v: TPartialDeep<TStyle>)
   tool: CanvasTool
   readOnly: boolean
-  /** Refreshes the menus and overlays once the content changed, debounced by `timeout` ms */
+  /**
+   * Refreshes the overlays once the content changed, debounced by `timeout` ms, then emits
+   * `ui-updated`. The menus refresh on their own from the canvas events.
+   */
   updateLayerUI(timeout?: number): void
   set renderingConfiguration(v: TIIRendererConfiguration)
 
