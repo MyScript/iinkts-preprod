@@ -445,7 +445,6 @@ describe("InteractiveInkCanvas.ts", () => {
     canvas.client.eraseStrokes = jest.fn(() => Promise.resolve())
 
     canvas.renderer.drawSymbol = jest.fn()
-    canvas.renderer.changeOrderSymbol = jest.fn()
     canvas.renderer.replaceSymbol = jest.fn()
     canvas.renderer.removeSymbol = jest.fn()
 
@@ -525,7 +524,6 @@ describe("InteractiveInkCanvas.ts", () => {
       const stroke = buildIIStroke()
       await canvas.changeOrderSymbol(stroke, "last")
       expect(canvas.model.changeOrderSymbol).toHaveBeenNthCalledWith(1, stroke.id, "last")
-      expect(canvas.renderer.changeOrderSymbol).toHaveBeenNthCalledWith(1, stroke, "last")
     })
     test("remove stroke", async () => {
       const stroke = buildIIStroke()
@@ -1513,7 +1511,8 @@ describe("InteractiveInkCanvas.ts", () => {
       )
       expect(canvas.renderer.replaceSymbol).toHaveBeenCalledTimes(1)
       expect(canvas.renderer.replaceSymbol).toHaveBeenCalledWith(stroke2.id, [stroke1])
-      expect(canvas.model.symbols).toEqual([stroke1])
+      // The document gives the restored copy its place in the stacking order
+      expect(canvas.model.symbols).toEqual([{ ...stroke1, index: expect.any(String) }])
     })
     /**
      * A ghost result is an overlay drawn from coordinates the recognizer sent in millimetres. It is
@@ -1585,7 +1584,9 @@ describe("InteractiveInkCanvas.ts", () => {
       await canvas.undo()
       // The document stores a copy of the entry rather than the entry itself, and `updateSymbol`
       // stamps that copy — so compare everything but the timestamp it just set.
-      expect(canvas.model.symbols).toEqual([{ ...oldStroke1, modificationDate: expect.any(Number) }])
+      expect(canvas.model.symbols).toEqual([
+        { ...oldStroke1, modificationDate: expect.any(Number), index: expect.any(String) },
+      ])
       expect(canvas.renderer.drawSymbol).toHaveBeenCalledWith(oldStroke1)
     })
 
@@ -1662,16 +1663,18 @@ describe("InteractiveInkCanvas.ts", () => {
       expect(canvas.model.symbols[0]).not.toBe(restored)
     })
 
-    test("should reorder the symbol and redraw when history.undo returns an order change, without calling client.undo", async () => {
+    test("should restore the stacking place and redraw when history.undo returns an order change, without calling client.undo", async () => {
       const stroke1 = buildIIStroke()
       canvas.model.addSymbol(stroke1)
-      canvas.model.changeOrderSymbol = jest.fn()
-      canvas.renderer.changeOrderSymbol = jest.fn()
-      canvas.history.undo = jest.fn(() => ({ order: { symbols: [stroke1], position: "first" } }))
+      const moved = { ...canvas.model.getSymbol(stroke1.id)!, index: "Zz" }
+      canvas.renderer.drawSymbol = jest.fn()
+      canvas.history.undo = jest.fn(() => ({
+        updated: [{ before: canvas.model.getSymbol(stroke1.id)!, after: moved }],
+      }))
       canvas.history.context.canUndo = true
       await canvas.undo()
-      expect(canvas.model.changeOrderSymbol).toHaveBeenNthCalledWith(1, stroke1.id, "first")
-      expect(canvas.renderer.changeOrderSymbol).toHaveBeenNthCalledWith(1, stroke1, "first")
+      expect(canvas.model.getSymbol(stroke1.id)?.index).toEqual("Zz")
+      expect(canvas.renderer.drawSymbol).toHaveBeenCalledWith(moved)
       expect(canvas.client.undo).toHaveBeenCalledTimes(0)
     })
     test("should still refresh the menu (updateLayerUI) even when client.undo rejects", async () => {
@@ -1755,7 +1758,8 @@ describe("InteractiveInkCanvas.ts", () => {
       )
       expect(canvas.renderer.replaceSymbol).toHaveBeenCalledTimes(1)
       expect(canvas.renderer.replaceSymbol).toHaveBeenCalledWith(stroke1.id, [stroke2])
-      expect(canvas.model.symbols).toEqual([stroke2])
+      // The document gives the restored copy its place in the stacking order
+      expect(canvas.model.symbols).toEqual([{ ...stroke2, index: expect.any(String) }])
     })
     test("should still refresh the menu (updateLayerUI) even when client.redo rejects", async () => {
       const stroke1 = buildIIStroke()

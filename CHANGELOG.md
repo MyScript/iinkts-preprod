@@ -29,6 +29,7 @@ Full record: [changelog/5.1.0.md](changelog/5.1.0.md)
 - **Lock symbols**: a locked symbol stays selectable, copyable, exportable and recognized, but nothing changes it, neither the user nor the API. `canvas.lockSymbols(ids)` / `unlockSymbols(ids)`, `TBaseSymbol.locked`, context menu Lock / Unlock, `LOCKED_REFUSED` event; **behaviour**: `clear()` keeps locked symbols · [details](changelog/5.1.0.md#lock-symbols-interactive_ink)
 - **Group symbols**: grouped symbols are selected, moved, resized and rotated as one; groups merge rather than nest; client side only, recognition unchanged. `canvas.groupSymbols(ids)` / `ungroupSymbols(ids)`, `TBaseSymbol.groupId`, context menu Group / Ungroup, Ctrl+G / Ctrl+Shift+G · [details](changelog/5.1.0.md#group-symbols-interactive_ink)
 - **Changes committed event**: one `changes-committed` event per step of the document (an action, an undo, a redo, a gesture's stroke withdrawn) with the symbols it added, updated, erased, replaced or reordered, once the document holds them; for autosave, replay or syncing with your own backend. `canvas.event.addChangesCommittedListener(({ changes }) => …)`, `CanvasEventName.CHANGES_COMMITTED`, `TIIChangesCommitted`; **type**: `IIHistoryManager` takes a `TIIHistoryEvent` · [details](changelog/5.1.0.md#changes-committed-event-interactive_ink)
+- **Stacking order on the symbol**: each symbol carries its place, `TBaseSymbol.index` (a fractional index), assigned when absent; a move rewrites that symbol alone, so undo, a saved session or another user's change restore it exactly; new `generateKeyBetween(a, b)` · [details](changelog/5.1.0.md#stacking-order-on-the-symbol-interactive_ink)
 - **Search in recognized content**: Ctrl+F on handwriting, text and math, handwritten or converted; matches highlighted and brought into view. `canvas.search.find(query)`, search bar and magnifier button in the action bar · Try `interactive_canvas_search.html` · [details](changelog/5.1.0.md#search-in-recognized-content-interactive_ink)
 
 **Images**
@@ -51,6 +52,7 @@ Full record: [changelog/5.1.0.md](changelog/5.1.0.md)
 - **behaviour** the `CAPTURE` layer is a `<canvas>`, no longer an `<svg>`: `[data-layer="CAPTURE"]` still matches it, `svg[data-layer="CAPTURE"]` does not; **type** `SVGRenderer.drawCurrentSymbol` returns nothing; **subclass** `AbstractWriterManager.start()`/`continue()` draw on that layer, once per frame · [details](changelog/5.1.0.md#low-latency-ink-interactive_ink-ink_v2)
 - **behaviour** menus refresh themselves from the canvas events, once per frame; `tool-changed` also fires when the write tool changes; `updateLayerUI()` no longer refreshes the menus · [details](changelog/5.1.0.md#menus-follow-the-canvas-events)
 - **behaviour** a math solver request the server answers with an error rejects with a `MathSolverError` (`code`, `action`, `blockId`, server message) instead of resolving `undefined` · [details](changelog/5.1.0.md#math-solver-errors-reject)
+- **behaviour** a reorder is recorded as an `updated` pair (the symbol's `index` before and after); **type** `TIIHistoryChanges.order` removed; `SVGRenderer.changeOrderSymbol` removed, the renderer places every element by its `index`; symbols replacing others (gesture, conversion, `replaceSymbols`) take the place of what they replace instead of going on top · [details](changelog/5.1.0.md#stacking-order-on-the-symbol-interactive_ink)
 - **type** symbol type guards (`isStroke`, `isText`, `ShapeUtil.isCircleShape`…) and `cloneSymbol` are generic: a read-only symbol stays read-only once narrowed; **subclass** `IIWriterManager.updateCurrentSymbolShape(shape, pointer)` / `updateCurrentSymbolEdge(edge, pointer)` · [details](changelog/5.1.0.md#generic-symbol-type-guards)
 - **type** `TInteractiveInkCanvas` and `TInkCanvas` are derived from their class and carry all its public members; new `TPenStyleAccessor` · [details](changelog/5.1.0.md#canvas-types-derived-from-their-class)
 
@@ -65,6 +67,8 @@ Full record: [changelog/5.1.0.md](changelog/5.1.0.md)
 
 **Sessions**
 - A stroke read back from a `.iinkts` session, the browser storage or `createSymbols` lost its group and its lock (`groupId`, `locked`) · [details](changelog/5.1.0.md#bug-fixes)
+**Rendering**
+- A symbol scrolled out of view then back in came back on top of the others: a picture imported under the ink covered it after a pan · [details](changelog/5.1.0.md#bug-fixes)
 
 **Gestures**
 - The insert gesture on converted text did nothing: the text was not split and the gesture stroke vanished · [details](changelog/5.1.0.md#bug-fixes)

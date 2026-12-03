@@ -63,10 +63,6 @@ export type TIIHistoryChanges = {
     oldSymbols: TSymbol[]
     newSymbols: TSymbol[]
   }
-  order?: {
-    symbols: TSymbol[]
-    position: "first" | "last" | "forward" | "backward"
-  }
 }
 
 /**
@@ -118,7 +114,7 @@ export function appendUpdated(changes: TIIHistoryChanges, pairs: { before: TSymb
 }
 
 /** Fields the server never receives: a change to them alone is not replayed on the backend. */
-const CLIENT_ONLY_FIELDS = ["groupId", "locked", "modificationDate"]
+const CLIENT_ONLY_FIELDS = ["groupId", "index", "locked", "modificationDate"]
 
 function changesWhatTheServerSees({ before, after }: { before: TSymbol; after: TSymbol }): boolean {
   return !isDeepEqualIgnoring(before, after, CLIENT_ONLY_FIELDS)
@@ -190,7 +186,6 @@ export class IIHistoryManager extends AbstractDiffHistoryManager<TIIHistoryChang
       changes.updated?.length ||
       changes.erased?.length ||
       changes.replaced?.oldSymbols.length ||
-      changes.order?.symbols?.length ||
       changes.variables?.length
     )
   }
@@ -235,19 +230,6 @@ export class IIHistoryManager extends AbstractDiffHistoryManager<TIIHistoryChang
     if (changes.variables) {
       reversedChanges.variables = changes.variables.map((v) => ({ ...v, before: v.after, after: v.before }))
     }
-    if (changes.order) {
-      const positionMap: Record<string, "first" | "last" | "forward" | "backward"> = {
-        first: "last",
-        last: "first",
-        forward: "backward",
-        backward: "forward",
-      }
-      reversedChanges.order = {
-        symbols: [...changes.order.symbols],
-        position: positionMap[changes.order.position],
-      }
-    }
-
     return reversedChanges
   }
 }

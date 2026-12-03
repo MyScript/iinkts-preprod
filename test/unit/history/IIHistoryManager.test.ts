@@ -360,5 +360,11 @@ describe("IIHistoryManager.ts", () => {
       const after = { ...before, groupId: "g1", locked: true, modificationDate: before.modificationDate + 1 }
       expect(extractIIBackendChanges({ updated: [{ before, after }] })).toEqual({ added: [], erased: [] })
     })
+
+    test("should not replay a move in the stacking order: the server has no order", () => {
+      const before = { ...buildIIStroke(), index: "a1" }
+      const after = { ...before, index: "a2" }
+      expect(extractIIBackendChanges({ updated: [{ before, after }] })).toEqual({ added: [], erased: [] })
+    })
   })
 })

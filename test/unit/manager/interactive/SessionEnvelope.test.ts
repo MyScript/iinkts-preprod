@@ -76,7 +76,6 @@ describe("SessionEnvelope.ts", () => {
         erased: [b],
         updated: [{ before: c, after: { ...c, modificationDate: c.modificationDate + 1 } }],
         replaced: { oldSymbols: [a], newSymbols: [b] },
-        order: { symbols: [c], position: "first" as const },
         variables: [{ strokeIds: [a.id], name: "x", before: 1, after: 2 }],
       }
     }
@@ -93,6 +92,15 @@ describe("SessionEnvelope.ts", () => {
 
       const [restored] = parseSession(serializeSession(saved)).symbols
       expect([restored.groupId, restored.locked]).toEqual(["g1", true])
+    })
+
+    test("should keep each symbol's place in the stacking order", () => {
+      const stroke = { ...buildIIStroke(), index: "a5" }
+      const saved = envelope({ symbols: [stroke], history: { stack: [{}, { added: [stroke] }], stackIndex: 1 } })
+
+      const parsed = parseSession(serializeSession(saved))
+      expect(parsed.symbols[0].index).toEqual("a5")
+      expect(parsed.history!.stack[1].added![0].index).toEqual("a5")
     })
 
     test("should keep the dates of the symbols in the steps", () => {

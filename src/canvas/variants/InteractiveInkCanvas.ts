@@ -40,7 +40,16 @@ import type { TIIRendererConfiguration } from "@/renderer"
 import { SVGRenderer } from "@/renderer"
 import type { TStyle } from "@/style"
 import type { TAnchor, TBaseSymbol, TDecorator, TImage, TMath, TStroke, TSymbol, TText } from "@/symbol"
-import { cloneSymbol, extractStrokes, isDecorator, isMath, isStroke, isStrokeSolverOutput, isText } from "@/symbol"
+import {
+  cloneSymbol,
+  extractStrokes,
+  isDecorator,
+  isImage,
+  isMath,
+  isStroke,
+  isStrokeSolverOutput,
+  isText,
+} from "@/symbol"
 import type { SymbolUtil, TImageImportOptions, TWritingMetrics, TWritingMetricsOptions } from "@/symbol-utils"
 import {
   computeWritingMetrics,
@@ -676,10 +685,13 @@ export class InteractiveInkCanvas extends AbstractCanvas {
       const image = ImageUtil.createImage(src, box)
       await this.addSymbols([image], false)
       this.model.changeOrderSymbol(image.id, "first")
-      this.renderer.changeOrderSymbol(image, "first")
-      this.history.push({ added: [image], order: { symbols: [image], position: "first" } })
+      // One step that adds the picture already under the ink: its record carries that place
+      const record = this.model.getSymbol(image.id)
+      const placed = record && isImage(record) ? record : image
+      this.renderer.drawSymbol(placed)
+      this.history.push({ added: [placed] })
       this.updateLayerUI()
-      return image
+      return placed
     } catch (error) {
       this.#reportAndThrow("importImage", error)
     }
@@ -1031,11 +1043,19 @@ export class InteractiveInkCanvas extends AbstractCanvas {
     if (!free.length) {
       return
     }
-    free.forEach((s) => {
+    // A move is a new index on the record: the history keeps it as an update like any other, and the
+    // renderer, which places every element by its index, follows from the redraw
+    const updated = free.flatMap((s) => {
+      const before = this.model.getSymbol(s.id)
       this.model.changeOrderSymbol(s.id, position)
-      this.renderer.changeOrderSymbol(s, position)
+      const after = this.model.getSymbol(s.id)
+      if (!before || !after || after === before) {
+        return []
+      }
+      this.renderer.drawSymbol(after)
+      return [{ before, after }]
     })
-    this.history.push({ order: { symbols: free, position } })
+    this.history.push({ updated })
   }
 
   /**
@@ -1653,11 +1673,6 @@ export class InteractiveInkCanvas extends AbstractCanvas {
       this.model.replaceSymbol(anchor.id, changes.replaced.newSymbols.map(restore))
       this.renderer.replaceSymbol(anchor.id, changes.replaced.newSymbols)
     }
-    const { order } = changes
-    order?.symbols.forEach((sym) => {
-      this.model.changeOrderSymbol(sym.id, order.position)
-      this.renderer.changeOrderSymbol(sym, order.position)
-    })
   }
 
   /** Steps the history back or forth: locally first, then on the backend as one consolidated message. */

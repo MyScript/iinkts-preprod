@@ -86,7 +86,7 @@ describe("SymbolStore", () => {
       store.add(build("b"))
       store.add(build("c"))
       store.replace("b", [build("b1"), build("b2")])
-      expect(store.list().map((s) => s.id)).toEqual(["a", "c", "b1", "b2"])
+      expect(store.list().map((s) => s.id)).toEqual(["a", "b1", "b2", "c"])
     })
 
     test("should do nothing for an unknown id", () => {
@@ -166,6 +166,82 @@ describe("SymbolStore", () => {
       const before = store.version
       store.changeOrder("c", "first")
       expect(store.version).toBeGreaterThan(before)
+    })
+  })
+
+  describe("index", () => {
+    const at = (id: string, index: string): TRecord => ({ ...build(id), index })
+
+    test("should give a record without an index one after every other, on the record itself", () => {
+      const store = new SymbolStore<TRecord>()
+      const a = build("a")
+      const b = build("b")
+      store.add(a)
+      store.add(b)
+      expect(a.index).toBeDefined()
+      expect(b.index! > a.index!).toBe(true)
+      expect(store.get("b")).toBe(b)
+    })
+
+    test("should keep the index a record comes with, and list it at that place", () => {
+      const store = new SymbolStore<TRecord>()
+      store.add(at("a", "a1"))
+      store.add(at("c", "a3"))
+      store.add(at("b", "a2"))
+      expect(ids(store)).toEqual(["a", "b", "c"])
+      expect(store.get("b")?.index).toEqual("a2")
+    })
+
+    test("should break a tie between equal indexes by id", () => {
+      const store = new SymbolStore<TRecord>()
+      store.add(at("b", "a1"))
+      store.add(at("a", "a1"))
+      expect(ids(store)).toEqual(["a", "b"])
+    })
+
+    test("should copy a frozen record rather than write into it", () => {
+      const store = new SymbolStore<TRecord>()
+      const frozen = Object.freeze(build("a"))
+      store.add(frozen)
+      expect(frozen.index).toBeUndefined()
+      expect(store.get("a")?.index).toBeDefined()
+    })
+
+    test("should move a record whose update carries another index", () => {
+      const store = new SymbolStore<TRecord>()
+      store.add(at("a", "a1"))
+      store.add(at("b", "a2"))
+      store.add(at("c", "a3"))
+      store.update(at("c", "a0"))
+      expect(ids(store)).toEqual(["c", "a", "b"])
+    })
+
+    test("should keep the index of a record updated without one", () => {
+      const store = new SymbolStore<TRecord>()
+      ;["a", "b"].forEach((id) => store.add(build(id)))
+      const index = store.get("a")!.index
+      store.update(build("a", "relabelled"))
+      expect(store.get("a")?.index).toEqual(index)
+      expect(ids(store)).toEqual(["a", "b"])
+    })
+
+    test("should write the new place into the record on changeOrder, as a new record", () => {
+      const store = new SymbolStore<TRecord>()
+      ;["a", "b"].forEach((id) => store.add(build(id)))
+      const before = store.get("b")!
+      store.changeOrder("b", "first")
+      const after = store.get("b")!
+      expect(after).not.toBe(before)
+      expect(after.index! < store.get("a")!.index!).toBe(true)
+      expect(before.index! > store.get("a")!.index!).toBe(true)
+    })
+
+    test("should keep listing the stored records themselves after a quiet update", () => {
+      const store = new SymbolStore<TRecord>()
+      store.add(build("a"))
+      const relabelled = { ...store.get("a")!, label: "quiet" }
+      store.update(relabelled, false)
+      expect(store.list()[0]).toBe(relabelled)
     })
   })
 
