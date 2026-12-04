@@ -44,6 +44,64 @@ describe("MathMenuAction.ts", () => {
     expect(element.querySelector("#ms-menu-action-math-force-compute-all")).toBeNull()
   })
 
+  describe("Auto-check", () => {
+    const AUTO_CHECK_INPUT = "#ms-menu-action-math-auto-check-input"
+    const buildAction = (itemsConfig?: TMathActionItemsConfig) => {
+      const canvas = createCanvasMock()
+      canvas.math.tryAutoSolve = jest.fn().mockResolvedValue(undefined)
+      const action = new MathMenuAction(asCanvas(canvas), "ms-menu-action", itemsConfig)
+      const element = action.getElement()
+      document.body.appendChild(element)
+      return { canvas, element }
+    }
+    const toggle = (element: HTMLElement, selector: string, checked: boolean) => {
+      const checkbox = element.querySelector(selector) as HTMLInputElement
+      checkbox.checked = checked
+      checkbox.dispatchEvent(new Event("change"))
+    }
+
+    test("shows whether expressions are checked automatically", () => {
+      const { element } = buildAction()
+
+      expect((element.querySelector(AUTO_CHECK_INPUT) as HTMLInputElement).checked).toBe(false)
+    })
+
+    test("turning it on checks the expressions at once", async () => {
+      const { canvas, element } = buildAction()
+
+      toggle(element, AUTO_CHECK_INPUT, true)
+      await Promise.resolve()
+
+      expect(canvas.math.updateVerificationConfig).toHaveBeenCalledWith({ autoCheck: true })
+      expect(canvas.math.tryAutoSolve).toHaveBeenCalledTimes(1)
+    })
+
+    test("turning it off checks nothing", async () => {
+      const { canvas, element } = buildAction()
+
+      toggle(element, AUTO_CHECK_INPUT, false)
+      await Promise.resolve()
+
+      expect(canvas.math.updateVerificationConfig).toHaveBeenCalledWith({ autoCheck: false })
+      expect(canvas.math.tryAutoSolve).not.toHaveBeenCalled()
+    })
+
+    test("is not built when disabled via config", () => {
+      const { element } = buildAction({ autoCheck: false })
+
+      expect(element.querySelector(AUTO_CHECK_INPUT)).toBeNull()
+    })
+
+    test("turning auto-compute on solves at once", async () => {
+      const { canvas, element } = buildAction()
+
+      toggle(element, "#ms-menu-action-math-auto-compute-input", true)
+      await Promise.resolve()
+
+      expect(canvas.math.tryAutoSolve).toHaveBeenCalledTimes(1)
+    })
+  })
+
   describe("Solver", () => {
     const SOLVER_ITEM_IDS = [
       "#ms-menu-action-math-solver-angle-unit",

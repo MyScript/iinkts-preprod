@@ -213,6 +213,7 @@ export const TranslationsFr = {
   "menu.action.math.halfUp": "Au plus proche",
   "menu.action.math.truncate": "Tronquer",
   "menu.action.math.autoCompute": "Calcul automatique",
+  "menu.action.math.autoCheck": "Vérification automatique",
   "menu.action.math.forceComputeAll": "Tout recalculer",
   "menu.action.math.resultMode": "Mode du résultat",
   "menu.action.math.drawResult": "Dessiner le résultat",
@@ -254,6 +255,7 @@ export const TranslationsFr = {
   "menu.context.selectAll": "Tout sélectionner",
   "menu.context.math": "Maths",
   "menu.context.math.checkDiagnostic": "Vérifier le diagnostic",
+  "menu.context.math.checkExpression": "Vérifier l'expression",
   "menu.context.math.editVariables": "Modifier les variables",
   "menu.context.math.computeResult": "Calculer le résultat numérique",
   "menu.context.math.evaluateFunction": "Évaluer la fonction",
@@ -279,6 +281,7 @@ export const TranslationsFr = {
 
   // Math components
   "math.checkDiagnostic": "Vérifier le diagnostic",
+  "math.checkExpression": "Vérifier l'expression",
   "math.editVariables": "Modifier les variables",
   "math.computeResult": "Calculer le résultat",
   "math.evaluateFunction": "Évaluer la fonction",
