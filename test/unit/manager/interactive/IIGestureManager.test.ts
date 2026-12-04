@@ -40,6 +40,23 @@ describe("IIGestureManager.ts", () => {
       await gestMan.apply(gesture)
       expect(canvas.removeSymbol).toHaveBeenNthCalledWith(1, gestureStroke.id, false)
     })
+    test("should remove the gesture stroke before taking its step back, so the retraction is announced on a document without it", async () => {
+      const gesture: TGesture = {
+        gestureType: "UNDERLINE",
+        gestureStrokeId: gestureStroke.id,
+        strokeIds: [],
+        strokeBeforeIds: [],
+        strokeAfterIds: [],
+      }
+      jest.mocked(canvas.removeSymbol).mockClear()
+      jest.mocked(canvas.history.pop).mockClear()
+
+      await gestMan.apply(gesture)
+
+      const removed = jest.mocked(canvas.removeSymbol).mock.invocationCallOrder[0]
+      const popped = jest.mocked(canvas.history.pop).mock.invocationCallOrder[0]
+      expect(removed).toBeLessThan(popped)
+    })
     test("should handle SCRATCH gesture", async () => {
       const gesture: TGesture = {
         gestureType: "SCRATCH",

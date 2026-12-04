@@ -1668,6 +1668,8 @@ export class InteractiveInkCanvas extends AbstractCanvas {
     // about to remove some of them.
     const invalidatedGhostBlocks = this.#ghostBlocksInvalidatedBy(changes)
     this.#applyHistoryChanges(changes)
+    // Announced here, not by the history: only now does the document hold what the changes describe
+    this.event.emitChangesCommitted({ changes })
     const actionsToBackend = extractIIBackendChanges(changes)
     const hasBackendActions = this.#hasBackendActions(actionsToBackend)
     try {

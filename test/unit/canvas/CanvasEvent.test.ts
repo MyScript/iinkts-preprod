@@ -112,6 +112,14 @@ describe("CanvasEvent.ts", () => {
       expect(importedCallback).toHaveBeenNthCalledWith(1, exports)
     })
 
+    test("should execute callback on emitChangesCommitted", () => {
+      const changesCommittedCallback = jest.fn()
+      const commit = { changes: { added: [buildIIStroke()] } }
+      events.addChangesCommittedListener(changesCommittedCallback)
+      events.emitChangesCommitted(commit)
+      expect(changesCommittedCallback).toHaveBeenNthCalledWith(1, commit)
+    })
+
     test("should execute callback on emitSelected", () => {
       const symbols = [buildIICircle(), buildIIStroke()]
       events.addSelectedListener(selectedCallback)

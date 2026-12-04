@@ -126,6 +126,20 @@ describe("IIHistoryManager.ts", () => {
       expect(manager.context.canRedo).toStrictEqual(false)
       expect(manager.event.emitChanged).toHaveBeenNthCalledWith(1, manager.context)
     })
+
+    test("should emitChangesCommitted with the changes pushed", () => {
+      const changes = { added: [buildIIStroke()] }
+
+      manager.push(changes)
+
+      expect(manager.event.emitChangesCommitted).toHaveBeenNthCalledWith(1, { changes })
+    })
+
+    test("should not emitChangesCommitted when the changes are empty", () => {
+      manager.push({})
+
+      expect(manager.event.emitChangesCommitted).not.toHaveBeenCalled()
+    })
   })
 
   describe("undo", () => {
@@ -244,6 +258,20 @@ describe("IIHistoryManager.ts", () => {
 
       expect(manager.context.canUndo).toStrictEqual(true)
       expect(manager.context.canRedo).toStrictEqual(false)
+    })
+  })
+
+  describe("pop", () => {
+    test("should emitChangesCommitted with the reverse of the step taken back", () => {
+      const manager = new IIHistoryManager(DefaultHistoryConfiguration, event)
+      manager.init(new IIModel())
+      const stroke = buildIIStroke()
+      manager.push({ added: [stroke] })
+      jest.mocked(manager.event.emitChangesCommitted).mockClear()
+
+      manager.pop()
+
+      expect(manager.event.emitChangesCommitted).toHaveBeenNthCalledWith(1, { changes: { erased: [stroke] } })
     })
   })
 

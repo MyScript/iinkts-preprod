@@ -4,6 +4,8 @@ import type { TStroke, TSymbol } from "@/symbol"
 import { extractStrokes } from "@/symbol"
 
 import { AbstractDiffHistoryManager } from "./AbstractDiffHistoryManager"
+import type { THistoryEvent } from "./AbstractHistoryStack"
+import type { THistoryConfiguration } from "./HistoryConfiguration"
 
 /**
  * A math variable's value before and after one step. `undefined` means the variable had no value.
@@ -65,6 +67,24 @@ export type TIIHistoryChanges = {
     symbols: TSymbol[]
     position: "first" | "last" | "forward" | "backward"
   }
+}
+
+/**
+ * @group History
+ * @remarks detail of `CanvasEventName.CHANGES_COMMITTED`: one step of the document, the
+ * changes an action, an undo or a redo has just applied. An object rather than the changes alone,
+ * so that what comes with them can grow without breaking a listener.
+ */
+export type TIIChangesCommitted = {
+  changes: TIIHistoryChanges
+}
+
+/**
+ * @group History
+ * @remarks the canvas events {@link IIHistoryManager} uses; `CanvasEvent` satisfies it.
+ */
+export type TIIHistoryEvent = THistoryEvent & {
+  emitChangesCommitted(commit: TIIChangesCommitted): void
 }
 
 /**
@@ -139,6 +159,23 @@ export function extractIIBackendChanges(changes: TIIHistoryChanges): TIIHistoryB
  */
 export class IIHistoryManager extends AbstractDiffHistoryManager<TIIHistoryChanges> {
   #liveModel?: IIModel
+  declare event: TIIHistoryEvent
+
+  constructor(configuration: THistoryConfiguration, event: TIIHistoryEvent) {
+    super(configuration, event)
+  }
+
+  /**
+   * Records one step and tells the canvas it is committed. Every caller pushes once the document
+   * already holds the change, so a listener reading the model sees the state the changes lead to.
+   * Undo and redo are announced by the canvas instead: it applies them after taking them from here.
+   */
+  push(changes: TIIHistoryChanges): void {
+    super.push(changes)
+    if (!this.isChangesEmpty(changes)) {
+      this.event.emitChangesCommitted({ changes })
+    }
+  }
 
   // context.empty must reflect whether the canvas is actually empty (ClearMenuAction disables
   // Clear based on it), not just "no changes recorded at this stack index" - so this reads the
@@ -156,6 +193,18 @@ export class IIHistoryManager extends AbstractDiffHistoryManager<TIIHistoryChang
       changes.order?.symbols?.length ||
       changes.variables?.length
     )
+  }
+
+  /**
+   * Takes the last step back out of the history, as if it never happened: what was committed is
+   * retracted, so listeners receive its reverse.
+   */
+  pop(): void {
+    const taken = this.stack.at(-1)
+    super.pop()
+    if (taken && !this.isChangesEmpty(taken)) {
+      this.event.emitChangesCommitted({ changes: this.reverseChanges(taken) })
+    }
   }
 
   init(model: IIModel): void {

@@ -1,5 +1,5 @@
 import type { TConnectionStatus, TExport, TExportV2 } from "@/client"
-import type { THistoryContext } from "@/history"
+import type { THistoryContext, TIIChangesCommitted } from "@/history"
 import { LoggerCategory, LoggerManager } from "@/logger"
 import type {
   CanvasTool,
@@ -24,6 +24,11 @@ export enum CanvasEventName {
    * @remarks event emitted when history has changed i.e. the context of undo-redo
    */
   CHANGED = "changed",
+  /**
+   * @remarks event emitted once per step of the document (an action, an undo, a redo) with the
+   * changes it applied, see {@link TIIChangesCommitted}. INTERACTIVE_INK only.
+   */
+  CHANGES_COMMITTED = "changes-committed",
   /**
    * @remarks event emitted when clearing is complete
    */
@@ -302,6 +307,19 @@ export class CanvasEvent extends EventTarget {
     this.addEventListener(
       CanvasEventName.CHANGED,
       (evt: unknown) => callback((evt as CustomEvent).detail as THistoryContext),
+      { signal: this.abortController.signal }
+    )
+  }
+
+  emitChangesCommitted(commit: TIIChangesCommitted): void {
+    this.#logger.info("emitChangesCommitted", { commit })
+    this.emit(CanvasEventName.CHANGES_COMMITTED, commit)
+  }
+  addChangesCommittedListener(callback: (commit: TIIChangesCommitted) => void): void {
+    this.#logger.info("addChangesCommittedListener", { callback })
+    this.addEventListener(
+      CanvasEventName.CHANGES_COMMITTED,
+      (evt: unknown) => callback((evt as CustomEvent).detail as TIIChangesCommitted),
       { signal: this.abortController.signal }
     )
   }
