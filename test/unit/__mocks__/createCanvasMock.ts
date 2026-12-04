@@ -136,7 +136,7 @@ function createRendererStub(): TRendererStub {
  */
 export type TCanvasMock = Omit<TInteractiveInkCanvas, "renderer"> & {
   renderer: TRendererStub
-  /** init() is public API but not yet in TInteractiveInkCanvas — exposed here for tests that call canvas.init() */
+  /** A jest mock rather than the canvas signature, for tests that stub or assert on canvas.init() */
   init: jest.Mock<Promise<void>>
 }
 

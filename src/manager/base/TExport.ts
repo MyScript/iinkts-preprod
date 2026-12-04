@@ -4,7 +4,7 @@ import type { TSymbol } from "@/symbol"
 
 import type { TPDFExportDialogOptions } from "./PDFExportManager"
 /**
- * Maps every export format to the type {@link TInteractiveInkCanvas.exportAs} resolves with.
+ * Maps every export format to the type {@link InteractiveInkCanvas.exportAs} resolves with.
  *
  * The union of export formats is intentionally **closed**: adding a format means adding an entry
  * here, so the format union, the result type and the exhaustiveness checks stay in sync.
@@ -35,17 +35,17 @@ export type TExportResultMap = {
 }
 
 /**
- * Formats {@link TInteractiveInkCanvas.exportAs} can return a value for.
+ * Formats {@link InteractiveInkCanvas.exportAs} can return a value for.
  *
  * `pdf` is deliberately absent: printing produces no in-memory value, so it only exists on
- * {@link TInteractiveInkCanvas.download} (see {@link TDownloadFormat}).
+ * {@link InteractiveInkCanvas.download} (see {@link TDownloadFormat}).
  *
  * @group Manager
  */
 export type TExportFormat = keyof TExportResultMap
 
 /**
- * Formats {@link TInteractiveInkCanvas.download} accepts — every {@link TExportFormat} plus `pdf`.
+ * Formats {@link InteractiveInkCanvas.download} accepts — every {@link TExportFormat} plus `pdf`.
  * @group Manager
  */
 export type TDownloadFormat = TExportFormat | "pdf"
@@ -67,7 +67,7 @@ export type TExportOptions = {
 }
 
 /**
- * Options accepted by {@link TInteractiveInkCanvas.download}.
+ * Options accepted by {@link InteractiveInkCanvas.download}.
  * @group Manager
  */
 export type TDownloadOptions = TExportOptions & {
@@ -87,7 +87,7 @@ export type TDownloadOptions = TExportOptions & {
 export type TPDFDownloadOptions = TDownloadOptions & Partial<TPDFExportDialogOptions>
 
 /**
- * File extension used by {@link TInteractiveInkCanvas.download} for each format.
+ * File extension used by {@link InteractiveInkCanvas.download} for each format.
  * @group Manager
  */
 export const EXPORT_EXTENSIONS: Record<TDownloadFormat, string> = {
