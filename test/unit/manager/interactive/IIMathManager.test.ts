@@ -205,7 +205,7 @@ describe("IIMathManager.ts", () => {
   describe("verification config", () => {
     test("reads and updates the verification config", () => {
       const manager = new IIMathManager(asCanvas(createCanvasMock()))
-      expect(manager.getVerificationConfig()).toEqual({ autoCheck: false })
+      expect(manager.getVerificationConfig()).toEqual({ autoCheck: false, showBadge: true })
 
       manager.updateVerificationConfig({ autoCheck: true })
 

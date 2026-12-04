@@ -1,9 +1,8 @@
 import type { TInteractiveInkCanvas } from "@/canvas"
+import { getMathDiagnosticMessage } from "@/client"
 import { DOMFactory } from "@/dom"
 import { LoggerCategory, LoggerManager } from "@/logger"
 import { Modal } from "@/ui"
-
-import { getMathDiagnosticMessage } from "./MathDiagnosticMessages"
 
 /**
  * @group Components

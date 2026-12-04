@@ -510,7 +510,7 @@ export class IIMathManager extends IIAbstractManager {
    */
   async checkExpression(jiixBlockId: string): Promise<TMathCheckResult> {
     try {
-      return await this.canvas.trackOperation("Checking", async () => this.#verification.check(jiixBlockId))
+      return await this.canvas.trackOperation("Checking", async () => this.#verification.check(jiixBlockId, "manual"))
     } catch (error) {
       this.canvas.manageError(error as Error)
       throw error
@@ -631,7 +631,7 @@ export class IIMathManager extends IIAbstractManager {
         this.#computation.clearGhostStrokes(jiixBlockId)
       }
       if (steps.check && actions.includes("verification")) {
-        await this.#verification.check(jiixBlockId)
+        await this.#verification.check(jiixBlockId, "auto")
       }
     } catch (error) {
       this.logger.debug("autoSolve", `Cannot auto-solve "${label}":`, (error as Error).message)

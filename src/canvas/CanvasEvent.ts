@@ -1,7 +1,13 @@
 import type { TConnectionStatus, TExport, TExportV2 } from "@/client"
 import type { THistoryContext } from "@/history"
 import { LoggerCategory, LoggerManager } from "@/logger"
-import type { CanvasTool, TGestureType, TSavedSessionInfo, TSessionStorageUnavailableReason } from "@/manager"
+import type {
+  CanvasTool,
+  TGestureType,
+  TMathCheckedEventDetail,
+  TSavedSessionInfo,
+  TSessionStorageUnavailableReason,
+} from "@/manager"
 import type { TStyle } from "@/style"
 import type { TBaseSymbol, TStroke, TSymbol } from "@/symbol"
 /**
@@ -107,6 +113,11 @@ export enum CanvasEventName {
    * {@link TSessionStorageUnavailableReason}
    */
   SESSION_STORAGE_UNAVAILABLE = "session-storage-unavailable",
+  /**
+   * @remarks event emitted after a math expression was checked, from the menu, the API or automatically;
+   * the detail is {@link TMathCheckedEventDetail}
+   */
+  MATH_CHECKED = "math-checked",
 }
 
 /**
@@ -420,6 +431,21 @@ export class CanvasEvent extends EventTarget {
     this.addEventListener(
       CanvasEventName.ZOOM_CHANGED,
       (evt: unknown) => callback((evt as CustomEvent).detail as number),
+      { signal: this.abortController.signal }
+    )
+  }
+
+  emitMathChecked(detail: TMathCheckedEventDetail): void {
+    this.#logger.info("emitMathChecked", detail)
+    this.emit(CanvasEventName.MATH_CHECKED, detail)
+  }
+  addMathCheckedListener(callback: (detail: TMathCheckedEventDetail) => void): void {
+    this.#logger.info("addMathCheckedListener", {
+      callback,
+    })
+    this.addEventListener(
+      CanvasEventName.MATH_CHECKED,
+      (evt: unknown) => callback((evt as CustomEvent).detail as TMathCheckedEventDetail),
       { signal: this.abortController.signal }
     )
   }
