@@ -23,6 +23,7 @@ import { ensureServerVersion } from "../shared/infos"
 import { redactServerSecrets, serverUrl } from "../shared/ServerConfiguration"
 import type { TRecognitionStroke, TWireStroke } from "../shared/StrokeSerializer"
 import { supportsRelativeTimestamps, toWireStroke } from "../shared/StrokeSerializer"
+import { MathSolverError } from "./MathSolverError"
 import { supportsSessionPackage } from "./SessionPackage"
 import type { TWebSocketClientConfiguration } from "./WebSocketClientConfiguration"
 import { WebSocketClientConfiguration } from "./WebSocketClientConfiguration"
@@ -786,7 +787,13 @@ export class WebSocketClient {
       )
       return
     }
-    this.answer(`math:${mathSolverMessage.action}:${blockId}`, mathSolverMessage.result)
+    const key = `math:${mathSolverMessage.action}:${blockId}`
+    if (mathSolverMessage.error) {
+      const requestBlockId = blockId === DOCUMENT_BLOCK_ID ? undefined : blockId
+      this.fail(key, new MathSolverError(mathSolverMessage.action, requestBlockId, mathSolverMessage.error))
+      return
+    }
+    this.answer(key, mathSolverMessage.result)
   }
 
   protected async requestMathSolver<A extends TMathSolverAction>(

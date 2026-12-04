@@ -12,6 +12,7 @@ import {
   ClientError,
   LoggerCategory,
   LoggerManager,
+  MathSolverError,
   MatrixTransform,
   toWireStroke,
   TWebSocketClientMessageType,
@@ -2479,6 +2480,51 @@ describe("WebSocketClient.ts", () => {
       sendResult({ action: "get-diagnostic", blockId: "block-1", result: "ok" })
       sendResult({ action: "get-variables", blockId: "block-1", result: [{ name: "x" }] })
       await expect(promise).resolves.toEqual([{ name: "x" }])
+    })
+
+    test("should reject a request the server answers with an error", async () => {
+      await wsClient.init()
+      const promise = wsClient.getDiagnostic("block-1", "verification")
+      //¯\_(ツ)_/¯  required to wait for the instantiation of the promise of the client
+      await delay(50)
+      sendResult({
+        action: "get-diagnostic",
+        blockId: "block-1",
+        error: {
+          type: "error",
+          message: "getDiagnostic failed: verification action is not supported by basic solver",
+          code: "math-solver.error",
+        },
+      })
+      const error = await promise.catch((e: unknown) => e)
+      expect(error).toBeInstanceOf(MathSolverError)
+      expect(error).toMatchObject({
+        message: "getDiagnostic failed: verification action is not supported by basic solver",
+        code: "math-solver.error",
+        action: "get-diagnostic",
+        blockId: "block-1",
+      })
+    })
+
+    test("should reject only the request of the action and block the error answers", async () => {
+      await wsClient.init()
+      const failing = wsClient.getDiagnostic("block-1", "verification")
+      const other = wsClient.getVariables("block-1")
+      //¯\_(ツ)_/¯  required to wait for the instantiation of the promise of the client
+      await delay(50)
+      sendResult({ action: "get-diagnostic", blockId: "block-1", error: { type: "error", message: "nope", code: "c" } })
+      sendResult({ action: "get-variables", blockId: "block-1", result: [{ name: "x" }] })
+      await expect(failing).rejects.toThrow("nope")
+      await expect(other).resolves.toEqual([{ name: "x" }])
+    })
+
+    test("should reject with a generic message when the error has none", async () => {
+      await wsClient.init()
+      const promise = wsClient.getVariableDefinitions()
+      //¯\_(ツ)_/¯  required to wait for the instantiation of the promise of the client
+      await delay(50)
+      sendResult({ action: "get-variable-definitions", error: { type: "error" } })
+      await expect(promise).rejects.toThrow(ClientError.UNKNOWN)
     })
 
     test("should resolve get-variable-definitions, which is tied to no block", async () => {

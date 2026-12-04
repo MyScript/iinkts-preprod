@@ -226,15 +226,28 @@ export type TMathSolverAction = keyof TMathSolverResultMap
 
 /**
  * @group Client
+ * @summary Error a math solver message carries instead of its `result`
+ */
+export type TMathSolverErrorPayload = {
+  type: string
+  message?: string
+  code?: string
+}
+
+/**
+ * @group Client
  * @summary Math solver message for one action
- * @remarks `result` is optional when the action answers nothing; `get-variable-definitions` is not tied to a block, so it has no `blockId`.
+ * @remarks Carries either the `result` of the action or the `error` that prevented it. `result` is optional when the action answers nothing; `get-variable-definitions` is not tied to a block, so it has no `blockId`.
  */
 export type TWebSocketClientMessageMathSolver<A extends TMathSolverAction> =
   TWebSocketClientMessage<TWebSocketClientMessageType.MathSolverResult> & {
     action: A
-  } & (undefined extends TMathSolverResultMap[A]
-      ? { result?: TMathSolverResultMap[A] }
-      : { result: TMathSolverResultMap[A] }) &
+  } & (
+      | (undefined extends TMathSolverResultMap[A]
+          ? { result?: TMathSolverResultMap[A]; error?: never }
+          : { result: TMathSolverResultMap[A]; error?: never })
+      | { result?: never; error: TMathSolverErrorPayload }
+    ) &
     (A extends "get-variable-definitions" ? unknown : { blockId: string })
 
 /**
