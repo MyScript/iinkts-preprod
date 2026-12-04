@@ -66,6 +66,9 @@ const datasets = {
   // The same area computed, then its result written under the `=` without repeating `A`
   "math_tutor_geometry2_step.json": write("A=6×4", 150, 80),
   "math_tutor_geometry2_continued.json": write("=24", 192, 160),
+  // An equality that holds and one that does not, for the expression check
+  "math_check_true.json": write("2+3=5", 150, 80),
+  "math_check_false.json": write("2+3=6", 150, 200),
 }
 for (const [name, strokes] of Object.entries(datasets)) writeFileSync(`${out}/${name}`, JSON.stringify(strokes))
 console.log(Object.keys(datasets).join("\n"))

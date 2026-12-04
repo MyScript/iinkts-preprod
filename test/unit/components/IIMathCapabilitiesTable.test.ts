@@ -88,6 +88,21 @@ describe("IIMathCapabilitiesTable.ts", () => {
       expect(capabilities.canEvaluate).toBe(false)
     })
 
+    test("should tell whether the expression can be checked", async () => {
+      const table = new IIMathCapabilitiesTable(asCanvas(canvas))
+      canvas.math.getBlockCapabilities = jest.fn().mockResolvedValue({
+        canEditVariables: false,
+        canCompute: false,
+        canEvaluate: false,
+        canCheckExpression: true,
+        hasDrawSolverOutputs: false,
+      })
+
+      const capabilities = await table["fetchSymbolCapabilities"]("block-2")
+
+      expect(capabilities.canCheckExpression).toBe(true)
+    })
+
     test("should detect when no variables available", async () => {
       const table = new IIMathCapabilitiesTable(asCanvas(canvas))
       const jiixBlockId = "block-2"
@@ -147,6 +162,7 @@ describe("IIMathCapabilitiesTable.ts", () => {
           canEditVariables: true,
           canCompute: true,
           canEvaluate: true,
+          canCheckExpression: false,
         },
       ]
 
@@ -164,6 +180,7 @@ describe("IIMathCapabilitiesTable.ts", () => {
           canEditVariables: true,
           canCompute: true,
           canEvaluate: true,
+          canCheckExpression: false,
         },
         {
           jiixBlockId: "block-2",
@@ -171,6 +188,7 @@ describe("IIMathCapabilitiesTable.ts", () => {
           canEditVariables: false,
           canCompute: true,
           canEvaluate: false,
+          canCheckExpression: false,
         },
       ]
 
@@ -188,12 +206,35 @@ describe("IIMathCapabilitiesTable.ts", () => {
           canEditVariables: true,
           canCompute: true,
           canEvaluate: true,
+          canCheckExpression: false,
         },
       ]
 
       table["createTable"](capabilities)
 
       expect(table["capabilities"]).toEqual(capabilities)
+    })
+  })
+
+  describe("executeCheckExpression()", () => {
+    test("checks the selected rows whose expression can be checked", async () => {
+      const table = new IIMathCapabilitiesTable(asCanvas(canvas))
+      canvas.math.checkExpression = jest.fn().mockResolvedValue("IS_TRUE")
+      const capability = (jiixBlockId: string, canCheckExpression: boolean) => ({
+        jiixBlockId,
+        canCheckDiagnostic: true,
+        canEditVariables: false,
+        canCompute: false,
+        canEvaluate: false,
+        canCheckExpression,
+      })
+      table["createTable"]([capability("block-1", true), capability("block-2", false), capability("block-3", true)])
+      table["table"] = { getSelectedRows: () => [0, 1] } as unknown as (typeof table)["table"]
+
+      await table["executeCheckExpression"]()
+
+      expect(canvas.math.checkExpression).toHaveBeenCalledWith("block-1")
+      expect(canvas.math.checkExpression).toHaveBeenCalledTimes(1)
     })
   })
 })

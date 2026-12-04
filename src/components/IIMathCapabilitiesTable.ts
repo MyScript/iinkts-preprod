@@ -18,6 +18,7 @@ export type TMathSymbolCapabilities = {
   canEditVariables: boolean
   canCompute: boolean
   canEvaluate: boolean
+  canCheckExpression: boolean
 }
 
 /**
@@ -34,6 +35,7 @@ export class IIMathCapabilitiesTable {
     editVariables?: HTMLButtonElement
     computeResult?: HTMLButtonElement
     evaluateFunction?: HTMLButtonElement
+    checkExpression?: HTMLButtonElement
   } = {}
   private logger = LoggerManager.getLogger(LoggerCategory.MATH)
 
@@ -50,6 +52,7 @@ export class IIMathCapabilitiesTable {
     let canEditVariables = false
     let canCompute = false
     let canEvaluate = false
+    let canCheckExpression = false
 
     if (jiixBlockId) {
       try {
@@ -58,6 +61,7 @@ export class IIMathCapabilitiesTable {
         canEditVariables = capabilities.canEditVariables
         canCompute = capabilities.canCompute
         canEvaluate = capabilities.canEvaluate
+        canCheckExpression = capabilities.canCheckExpression
       } catch (error) {
         this.logger.error("Error fetching capabilities for blockId:", jiixBlockId, error)
       }
@@ -69,6 +73,7 @@ export class IIMathCapabilitiesTable {
       canEditVariables,
       canCompute,
       canEvaluate,
+      canCheckExpression,
     }
   }
 
@@ -90,7 +95,13 @@ export class IIMathCapabilitiesTable {
       symbolCell.title = this.canvas.jiix.getBlockLabel(cap.jiixBlockId) || ""
 
       // Create capability marks
-      const capabilityValues = [cap.canCheckDiagnostic, cap.canEditVariables, cap.canCompute, cap.canEvaluate]
+      const capabilityValues = [
+        cap.canCheckDiagnostic,
+        cap.canEditVariables,
+        cap.canCompute,
+        cap.canEvaluate,
+        cap.canCheckExpression,
+      ]
 
       const capabilityCells = capabilityValues.map((canDo) => {
         return DOMFactory.statusBadge(canDo)
@@ -120,6 +131,10 @@ export class IIMathCapabilitiesTable {
         },
         {
           header: this.canvas.i18n.t("math.evaluateFunction"),
+          align: "center",
+        },
+        {
+          header: this.canvas.i18n.t("math.checkExpression"),
           align: "center",
         },
       ],
@@ -173,6 +188,7 @@ export class IIMathCapabilitiesTable {
     const canEditVariables = selectedCapabilities.some((cap) => cap.canEditVariables)
     const canCompute = selectedCapabilities.some((cap) => cap.canCompute)
     const canEvaluate = selectedCapabilities.some((cap) => cap.canEvaluate)
+    const canCheckExpression = selectedCapabilities.some((cap) => cap.canCheckExpression)
 
     // Update button states
     if (this.actionButtons.checkDiagnostic) {
@@ -190,6 +206,10 @@ export class IIMathCapabilitiesTable {
     if (this.actionButtons.evaluateFunction) {
       this.actionButtons.evaluateFunction.disabled = !canEvaluate
       this.actionButtons.evaluateFunction.style.opacity = canEvaluate ? "1" : "0.5"
+    }
+    if (this.actionButtons.checkExpression) {
+      this.actionButtons.checkExpression.disabled = !canCheckExpression
+      this.actionButtons.checkExpression.style.opacity = canCheckExpression ? "1" : "0.5"
     }
   }
 
@@ -226,6 +246,12 @@ export class IIMathCapabilitiesTable {
         variant: "info",
         onClick: () => this.executeEvaluateFunction(),
         id: "evaluateFunction",
+      },
+      {
+        label: this.canvas.i18n.t("math.checkExpression"),
+        variant: "secondary",
+        onClick: () => this.executeCheckExpression(),
+        id: "checkExpression",
       },
     ]
 
@@ -310,6 +336,18 @@ export class IIMathCapabilitiesTable {
     }
 
     await Promise.all(selectedBlockIds.map((id) => this.canvas.math.computeNumericalResult(id)))
+  }
+
+  /**
+   * Execute Check Expression action for selected rows; each check reports its own error
+   */
+  private async executeCheckExpression(): Promise<void> {
+    this.logger.debug("Executing Check Expression for selected rows")
+    const selectedBlockIds = (this.table?.getSelectedRows() ?? [])
+      .map((index) => this.capabilities[index])
+      .filter((cap) => cap.canCheckExpression)
+      .map((cap) => cap.jiixBlockId)
+    await Promise.allSettled(selectedBlockIds.map((id) => this.canvas.math.checkExpression(id)))
   }
 
   /**

@@ -62,6 +62,13 @@
       </div>
 
       <div class="ex-panel-item">
+        <div><span class="ex-panel-item-label">Auto-check</span></div>
+        <div class="ex-panel-item-desc">
+          Toggle via ≡ → Math → <em>Auto-check</em>. After each change, every block the server can check (<code>2+3=5</code>, <code>2+3=6</code>) gets a ✓ or ✗ badge on its right; the badge goes once the expression changes. Same pass as auto-compute, one request per block. Requires iink server 4.6+.
+        </div>
+      </div>
+
+      <div class="ex-panel-item">
         <div><span class="ex-panel-item-label">Show Block Overlays</span></div>
         <div class="ex-panel-item-desc">
           Toggle via ≡ → Math → <em>Show Block Overlays</em>. Displays boundaries, computed results, and status indicators on each recognized math block.
@@ -89,6 +96,10 @@
         // Draw mode — result persists, computed once per block<br>
         canvas.math.updateComputationConfig({ resultMode: "draw", autoCompute: true })<br>
         <br>
+        // Check every expression after each change, with a ✓ / ✗ badge<br>
+        canvas.math.updateVerificationConfig({ autoCheck: true })<br>
+        canvas.event.addMathCheckedListener(({ label, result }) =&gt; console.log(label, result))<br>
+        <br>
         // Wipe everything (draw + ghost) and recompute all blocks<br>
         await canvas.math.clearAllSolverOutputs()<br>
         await canvas.math.computeAllNumericalResults()
@@ -104,7 +115,8 @@
         3. Toggle <strong>Auto-compute</strong> via ≡ → Math to see difference<br>
         4. Switch <strong>Result mode</strong> to compare Draw vs Ghost<br>
         5. Toggle <strong>Show Block Overlays</strong> to see block boundaries<br>
-        6. Write a vertical operation: <code>12</code>, <code>+23</code> below, then underline → computed too
+        6. Write a vertical operation: <code>12</code>, <code>+23</code> below, then underline → computed too<br>
+        7. Turn <strong>Auto-check</strong> on, write <code>2+3=6</code> → ✗ badge; fix it to <code>2+3=5</code> → ✓
       </div>
 
       <div class="ex-panel-item">
@@ -203,6 +215,12 @@
             autoCompute: true,
             // Color applied to result strokes (both draw and ghost modes)
             resultColor: "#9c27b0"
+          },
+          verification: {
+            // Check every expression after each change (toggle: ≡ → Math → Auto-check)
+            autoCheck: false,
+            // ✓ / ✗ badge next to a checked expression
+            showBadge: true
           },
         }
       },

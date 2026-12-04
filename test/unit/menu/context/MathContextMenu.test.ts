@@ -201,6 +201,53 @@ describe("MathContextMenu.ts", () => {
     })
   })
 
+  describe("check expression action", () => {
+    const button = () => mathMenu.getElement().querySelector(`#${mathMenu.idCheckExpression}`) as HTMLButtonElement
+
+    beforeEach(() => {
+      document.body.appendChild(mathMenu.getElement())
+      canvas.math.checkExpression = jest.fn().mockResolvedValue("IS_TRUE")
+    })
+
+    test("has its own id", () => {
+      expect(mathMenu.idCheckExpression).toBe("ms-menu-context-math-check-expression")
+    })
+
+    test("checks every selected Math block", async () => {
+      canvas.jiix.getBlocksForSymbols = jest.fn().mockReturnValue([
+        { id: "block-1", type: "Math", expressions: [] },
+        { id: "block-2", type: "Text" },
+        { id: "block-3", type: "Math", expressions: [] },
+      ])
+
+      clickButton(button())
+      await Promise.resolve()
+
+      expect(canvas.math.checkExpression).toHaveBeenCalledWith("block-1")
+      expect(canvas.math.checkExpression).toHaveBeenCalledWith("block-3")
+      expect(canvas.math.checkExpression).toHaveBeenCalledTimes(2)
+    })
+
+    test("is shown only when the server can check every selected block", () => {
+      mathMenu.setMenuVisibility(true, {
+        canEditVariables: false,
+        canCompute: false,
+        canEvaluate: false,
+        canCheckExpression: true,
+      })
+      expect(button().style.display).toBe("inline-block")
+
+      mathMenu.setMenuVisibility(true, { canEditVariables: false, canCompute: false, canEvaluate: false })
+      expect(button().style.display).toBe("none")
+    })
+
+    test("is not built when disabled via config", () => {
+      const menu = new MathContextMenu(asCanvas(canvas), "ms-menu-context", { checkExpression: false })
+
+      expect(menu.getElement().querySelector(`#${menu.idCheckExpression}`)).toBeNull()
+    })
+  })
+
   describe("force compute action - multi-block aggregation", () => {
     test("force compute recomputes every selected Math block", async () => {
       canvas.jiix.getBlocksForSymbols = jest.fn().mockReturnValue([

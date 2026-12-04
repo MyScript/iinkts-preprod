@@ -15,6 +15,7 @@ import sqrt5 from "../__dataset__/math_context_menu._sqrt_5"
 import fxEqualsX2 from "../__dataset__/math_context_menu._fx=x2"
 import twoXPlus5 from "../__dataset__/math_context_menu._2x+5="
 import oneFracZero from "../__dataset__/math_context_menu._1frac0"
+import mathCheck from "../__dataset__/math_check"
 
 const writeExpressionAndGetBlockId = async (page, strokes) => {
   await writeStrokes(page, strokes)
@@ -22,6 +23,16 @@ const writeExpressionAndGetBlockId = async (page, strokes) => {
   const jiix = await pollJiix(page, 1)
   return jiix.elements[0].id
 }
+
+// Verdict of the check badge drawn in the canvas layer, not its copy in the minimap
+const getCheckBadgeVerdict = (page, blockId) =>
+  page.evaluate(
+    (id) =>
+      rootEl.iink.renderer.layer
+        .querySelector(`[data-overlay="math-check"][data-block-id="${id}"]`)
+        ?.getAttribute("data-verdict") ?? null,
+    blockId
+  )
 
 test.describe("Math Context Menu", { tag: "@touch" }, () => {
   test.beforeEach(async ({ page }) => {
@@ -65,6 +76,31 @@ test.describe("Math Context Menu", { tag: "@touch" }, () => {
     const diagnosticCode = page.locator(".ms-diagnostic-code").first()
     await expect(diagnosticCode).toBeVisible()
     await expect(diagnosticCode).toContainText("DIVISION_BY_ZERO")
+  })
+
+  // Check expression asks the server whether the equality holds: needs iink server 4.6+
+  test("Check expression: write 2+3=5, circle it, Check expression → ✓ badge", async ({ page }) => {
+    const jiixBlockId = await writeExpressionAndGetBlockId(page, mathCheck.isTrue.strokes)
+
+    await selectBlockViaSurround(page, buildSurroundPointers(mathCheck.isTrue.strokes))
+    await openMathContextMenu(page)
+    const checkExpressionButton = page.locator("#ms-menu-context-math-check-expression")
+    await expect(checkExpressionButton).toBeVisible({ timeout: 8000 })
+    await checkExpressionButton.click()
+
+    await expect.poll(() => getCheckBadgeVerdict(page, jiixBlockId), { timeout: 8000 }).toBe("true")
+  })
+
+  test("Check expression: write 2+3=6, circle it, Check expression → ✗ badge", async ({ page }) => {
+    const jiixBlockId = await writeExpressionAndGetBlockId(page, mathCheck.isFalse.strokes)
+
+    await selectBlockViaSurround(page, buildSurroundPointers(mathCheck.isFalse.strokes))
+    await openMathContextMenu(page)
+    const checkExpressionButton = page.locator("#ms-menu-context-math-check-expression")
+    await expect(checkExpressionButton).toBeVisible({ timeout: 8000 })
+    await checkExpressionButton.click()
+
+    await expect.poll(() => getCheckBadgeVerdict(page, jiixBlockId), { timeout: 8000 }).toBe("false")
   })
 
   // Follows the "Try it" > "Function evaluation" step: write f(x)=x², circle, Evaluate

@@ -1,3 +1,5 @@
+export * from "./MathDiagnosticMessages"
+export * from "./MathSolverError"
 export * from "./SessionPackage"
 export * from "./WebSocketClient"
 export * from "./WebSocketClientConfiguration"

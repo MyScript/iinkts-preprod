@@ -276,6 +276,9 @@ export function createCanvasMock(overrides: Partial<TCanvasMock> = {}): TCanvasM
         ;(m as unknown as Record<string, unknown>).getComputationConfig = jest
           .fn()
           .mockReturnValue({ resultMode: "draw", autoCompute: false, resultColor: "#4caf50" })
+        ;(m as unknown as Record<string, unknown>).getVerificationConfig = jest
+          .fn()
+          .mockReturnValue({ autoCheck: false })
         ;(m as unknown as Record<string, unknown>).getVariablesConfig = jest
           .fn()
           .mockReturnValue({ showDependencyOnHover: false, highlightOnSelect: false })

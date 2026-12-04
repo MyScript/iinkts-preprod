@@ -8,6 +8,7 @@ import { SubMenuItem } from "../items/SubMenuItem"
 /** @group Menu */
 export type TContextMathItemsConfig = {
   checkDiagnostic?: boolean
+  checkExpression?: boolean
   editVariables?: boolean
   compute?: boolean
   evaluate?: boolean
@@ -15,6 +16,14 @@ export type TContextMathItemsConfig = {
 }
 /** @group Menu */
 export type TContextMathConfig = boolean | TContextMathItemsConfig
+
+/** Ids of the Math blocks the selected symbols belong to */
+function selectedMathBlockIds(canvas: TInteractiveInkCanvas): string[] {
+  return canvas.jiix
+    .getBlocksForSymbols(canvas.model.symbolsSelected)
+    .filter((s) => s.type === "Math")
+    .map((s) => s.id)
+}
 
 /**
  * @group Menu
@@ -27,6 +36,7 @@ export class MathContextMenu extends SubMenuItem {
   readonly idEditVariables: string
   readonly idNumericalComputation: string
   readonly idCheckDiagnostic: string
+  readonly idCheckExpression: string
   readonly idEvaluate: string
   readonly idForceCompute: string
 
@@ -37,6 +47,7 @@ export class MathContextMenu extends SubMenuItem {
     const idEditVariables = `${id}-variables`
     const idNumericalComputation = `${id}-numerical-computation`
     const idCheckDiagnostic = `${id}-check-diagnostic`
+    const idCheckExpression = `${id}-check-expression`
     const idEvaluate = `${id}-evaluate`
     const idForceCompute = `${id}-force-compute`
 
@@ -69,6 +80,21 @@ export class MathContextMenu extends SubMenuItem {
           } catch (error) {
             this.logger.error("Error checking diagnostic:", error)
           }
+        },
+      })
+    }
+
+    if (enabled("checkExpression")) {
+      config.items.push({
+        id: idCheckExpression,
+        type: "button",
+        label: canvas.i18n.t("menu.context.math.checkExpression"),
+        action: async () => {
+          this.logger.info("Check expression clicked")
+          // checkExpression reports its own errors through canvas.manageError
+          await Promise.allSettled(
+            selectedMathBlockIds(canvas).map((jiixBlockId) => canvas.math.checkExpression(jiixBlockId))
+          )
         },
       })
     }
@@ -167,6 +193,7 @@ export class MathContextMenu extends SubMenuItem {
     this.idEditVariables = idEditVariables
     this.idNumericalComputation = idNumericalComputation
     this.idCheckDiagnostic = idCheckDiagnostic
+    this.idCheckExpression = idCheckExpression
     this.idEvaluate = idEvaluate
     this.idForceCompute = idForceCompute
   }
@@ -177,11 +204,13 @@ export class MathContextMenu extends SubMenuItem {
       canEditVariables,
       canCompute,
       canEvaluate,
+      canCheckExpression,
       hasDrawSolverOutputs,
     }: {
       canEditVariables: boolean
       canCompute: boolean
       canEvaluate: boolean
+      canCheckExpression?: boolean
       hasDrawSolverOutputs?: boolean
     }
   ): void {
@@ -191,6 +220,7 @@ export class MathContextMenu extends SubMenuItem {
       const editVariablesButton = mathMenu.querySelector(`#${this.idEditVariables}`) as HTMLButtonElement
       const numericalComputationButton = mathMenu.querySelector(`#${this.idNumericalComputation}`) as HTMLButtonElement
       const checkDiagnosticButton = mathMenu.querySelector(`#${this.idCheckDiagnostic}`) as HTMLButtonElement
+      const checkExpressionButton = mathMenu.querySelector(`#${this.idCheckExpression}`) as HTMLButtonElement
       const evaluateButton = mathMenu.querySelector(`#${this.idEvaluate}`) as HTMLButtonElement
       const forceComputeButton = mathMenu.querySelector(`#${this.idForceCompute}`) as HTMLButtonElement
 
@@ -202,6 +232,9 @@ export class MathContextMenu extends SubMenuItem {
       }
       if (checkDiagnosticButton) {
         checkDiagnosticButton.style.setProperty("display", "inline-block")
+      }
+      if (checkExpressionButton) {
+        checkExpressionButton.style.setProperty("display", canCheckExpression ? "inline-block" : "none")
       }
       if (evaluateButton) {
         evaluateButton.style.setProperty("display", canEvaluate ? "inline-block" : "none")

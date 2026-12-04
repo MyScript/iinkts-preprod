@@ -31,8 +31,21 @@ describe("IIMathCapabilitiesSubManager.ts", () => {
         canEditVariables: true,
         canCompute: true,
         canEvaluate: true,
+        canCheckExpression: false,
         hasDrawSolverOutputs: false,
       })
+    })
+
+    test("can check the expression of a block the server offers verification for", async () => {
+      const { canvas, manager } = buildManager()
+      canvas.client.getAvailableActions = jest.fn().mockResolvedValue(["verification"])
+      canvas.client.getVariables = jest.fn().mockResolvedValue([])
+      canvas.client.getEvaluables = jest.fn().mockResolvedValue([])
+
+      const capabilities = await manager.getBlockCapabilities("block-1")
+
+      expect(capabilities.canCheckExpression).toBe(true)
+      expect(capabilities.canCompute).toBe(false)
     })
 
     test("caches the result: a second call for the same block does not re-fetch", async () => {

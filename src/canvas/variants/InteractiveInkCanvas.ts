@@ -573,9 +573,7 @@ export class InteractiveInkCanvas extends AbstractCanvas {
     }
     this.layers.hideLoader()
     this.event.emitLoaded()
-    if (this.math.getComputationConfig().autoCompute) {
-      await this.math.tryAutoCompute()
-    }
+    await this.math.tryAutoSolve()
   }
 
   /**

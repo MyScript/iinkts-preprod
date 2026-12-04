@@ -1,5 +1,5 @@
 import type { TJIIXMathElement, TJIIXMathNumber } from "@/iink"
-import { IIMathManager, IIModel, JIIXElementType, JIIXMathExpressionType, StrokeUtil } from "@/iink"
+import { IIMathManager, IIModel, JIIXElementType, JIIXMathExpressionType, MathSolverError, StrokeUtil } from "@/iink"
 
 import { asCanvas, createCanvasMock } from "../../__mocks__/createCanvasMock"
 
@@ -52,8 +52,14 @@ function createAutoComputeCanvas(actions: string[]) {
   const canvas = createCanvasMock({ model })
   canvas.client.getAvailableActions = jest.fn().mockResolvedValue(actions)
   canvas.client.getNumericalComputation = jest.fn().mockResolvedValue(buildSolverOutputResult("raw-content/33", 5))
+  canvas.client.getDiagnostic = jest.fn().mockResolvedValue("IS_TRUE")
   return canvas
 }
+
+const isChecked = (canvas: ReturnType<typeof createCanvasMock>) =>
+  (canvas.client.getDiagnostic as jest.Mock).mock.calls.some(([, task]) => task === "verification")
+const isComputed = (canvas: ReturnType<typeof createCanvasMock>) =>
+  (canvas.client.getNumericalComputation as jest.Mock).mock.calls.length > 0
 
 describe("IIMathManager.ts", () => {
   describe("tryAutoCompute", () => {
@@ -96,6 +102,117 @@ describe("IIMathManager.ts", () => {
     })
   })
 
+  describe("tryAutoSolve", () => {
+    test("checks a block the server offers verification for when autoCheck is on", async () => {
+      const canvas = createAutoComputeCanvas(["verification"])
+      const manager = new IIMathManager(asCanvas(canvas), { verification: { autoCheck: true } })
+
+      await manager.tryAutoSolve()
+
+      expect(canvas.client.getDiagnostic).toHaveBeenCalledWith("raw-content/33", "verification")
+      expect(isComputed(canvas)).toBe(false)
+    })
+
+    test("computes and checks a block offering both with one request for its actions", async () => {
+      const canvas = createAutoComputeCanvas(["numerical-computation", "verification"])
+      const manager = new IIMathManager(asCanvas(canvas), {
+        computation: { autoCompute: true },
+        verification: { autoCheck: true },
+      })
+
+      await manager.tryAutoSolve()
+
+      expect(canvas.client.getAvailableActions).toHaveBeenCalledTimes(1)
+      expect(isComputed(canvas)).toBe(true)
+      expect(isChecked(canvas)).toBe(true)
+    })
+
+    test.each([
+      { autoCompute: true, autoCheck: false, computes: true, checks: false },
+      { autoCompute: false, autoCheck: true, computes: false, checks: true },
+    ])(
+      "with autoCompute=$autoCompute and autoCheck=$autoCheck, computes: $computes, checks: $checks",
+      async ({ autoCompute, autoCheck, computes, checks }) => {
+        const canvas = createAutoComputeCanvas(["numerical-computation", "verification"])
+        const manager = new IIMathManager(asCanvas(canvas), {
+          computation: { autoCompute },
+          verification: { autoCheck },
+        })
+
+        await manager.tryAutoSolve()
+
+        expect(isComputed(canvas)).toBe(computes)
+        expect(isChecked(canvas)).toBe(checks)
+      }
+    )
+
+    test("does nothing, not even an export, when autoCompute and autoCheck are off", async () => {
+      const canvas = createAutoComputeCanvas(["numerical-computation", "verification"])
+      const manager = new IIMathManager(asCanvas(canvas), { computation: { autoCompute: false } })
+
+      await manager.tryAutoSolve()
+
+      expect(canvas.export).not.toHaveBeenCalled()
+      expect(canvas.client.getAvailableActions).not.toHaveBeenCalled()
+    })
+
+    test("does not check a block the server does not offer verification for", async () => {
+      const canvas = createAutoComputeCanvas(["numerical-computation"])
+      const manager = new IIMathManager(asCanvas(canvas), { verification: { autoCheck: true } })
+
+      await manager.tryAutoSolve()
+
+      expect(isChecked(canvas)).toBe(false)
+    })
+
+    test("goes on when a check fails", async () => {
+      const canvas = createAutoComputeCanvas(["verification"])
+      canvas.client.getDiagnostic = jest.fn().mockRejectedValue(new Error("not supported"))
+      const manager = new IIMathManager(asCanvas(canvas), { verification: { autoCheck: true } })
+
+      await expect(manager.tryAutoSolve()).resolves.toBeUndefined()
+    })
+
+    test("checks on sync mid-history, where a drawn result is not computed", async () => {
+      const canvas = createAutoComputeCanvas(["numerical-computation", "verification"])
+      canvas.history.context = { canRedo: true } as typeof canvas.history.context
+      new IIMathManager(asCanvas(canvas), {
+        computation: { autoCompute: true, resultMode: "draw" },
+        verification: { autoCheck: true },
+      })
+
+      canvas.event.emitSynchronized()
+      await new Promise((resolve) => setTimeout(resolve))
+
+      expect(isComputed(canvas)).toBe(false)
+      expect(isChecked(canvas)).toBe(true)
+    })
+
+    test("tryAutoCompute, deprecated, computes whatever autoCompute says and never checks", async () => {
+      const canvas = createAutoComputeCanvas(["numerical-computation", "verification"])
+      const manager = new IIMathManager(asCanvas(canvas), {
+        computation: { autoCompute: false },
+        verification: { autoCheck: true },
+      })
+
+      await manager.tryAutoCompute()
+
+      expect(isComputed(canvas)).toBe(true)
+      expect(isChecked(canvas)).toBe(false)
+    })
+  })
+
+  describe("verification config", () => {
+    test("reads and updates the verification config", () => {
+      const manager = new IIMathManager(asCanvas(createCanvasMock()))
+      expect(manager.getVerificationConfig()).toEqual({ autoCheck: false, showBadge: true })
+
+      manager.updateVerificationConfig({ autoCheck: true })
+
+      expect(manager.getVerificationConfig().autoCheck).toBe(true)
+    })
+  })
+
   describe("getBlockCapabilities", () => {
     test("aggregates capabilities from the client for the given block", async () => {
       const canvas = createCanvasMock()
@@ -110,6 +227,7 @@ describe("IIMathManager.ts", () => {
         canEditVariables: true,
         canCompute: true,
         canEvaluate: true,
+        canCheckExpression: false,
         hasDrawSolverOutputs: false,
       })
     })
@@ -125,6 +243,30 @@ describe("IIMathManager.ts", () => {
       await manager.getBlockCapabilities("block-1")
 
       expect(canvas.client.getAvailableActions).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe("checkExpression", () => {
+    test("asks the server for the verification diagnostic of the block", async () => {
+      const canvas = createCanvasMock()
+      const manager = new IIMathManager(asCanvas(canvas))
+      canvas.client.getDiagnostic = jest.fn().mockResolvedValue("IS_TRUE")
+
+      await expect(manager.checkExpression("block-1")).resolves.toBe("IS_TRUE")
+
+      expect(canvas.client.getDiagnostic).toHaveBeenCalledWith("block-1", "verification")
+      expect(canvas.trackOperation).toHaveBeenCalledWith("Checking", expect.any(Function))
+    })
+
+    test("reports and rethrows the error the server answers with", async () => {
+      const canvas = createCanvasMock()
+      const manager = new IIMathManager(asCanvas(canvas))
+      const error = new MathSolverError("get-diagnostic", "block-1", { type: "error", message: "not supported" })
+      canvas.client.getDiagnostic = jest.fn().mockRejectedValue(error)
+
+      await expect(manager.checkExpression("block-1")).rejects.toBe(error)
+
+      expect(canvas.manageError).toHaveBeenCalledWith(error)
     })
   })
 

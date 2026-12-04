@@ -1089,7 +1089,7 @@ describe("InteractiveInkCanvas.ts", () => {
       canvas.client.changeConfiguration = jest.fn(() => Promise.resolve())
       canvas.client.addStrokes = jest.fn(() => Promise.resolve())
       canvas.math.clearAllSolverOutputs = jest.fn(() => Promise.resolve())
-      canvas.math.tryAutoCompute = jest.fn(() => Promise.resolve())
+      canvas.math.tryAutoSolve = jest.fn(() => Promise.resolve())
       return canvas
     }
     const solverOutput = (): TStroke => {
@@ -1168,13 +1168,12 @@ describe("InteractiveInkCanvas.ts", () => {
       expect(calls).toEqual(["clear", "changeConfiguration"])
     })
 
-    test("should auto-compute again after changing the configuration of the session", async () => {
+    test("should auto-solve again after changing the configuration of the session", async () => {
       const canvas = await buildCanvas()
-      canvas.math.updateComputationConfig({ autoCompute: true })
 
       await canvas.updateRecognitionConfiguration({ math: { solver: { "angle-unit": "deg" } } })
 
-      expect(canvas.math.tryAutoCompute).toHaveBeenCalledTimes(1)
+      expect(canvas.math.tryAutoSolve).toHaveBeenCalledTimes(1)
     })
 
     test("should be read-only while the configuration of the session changes", async () => {
@@ -1235,17 +1234,6 @@ describe("InteractiveInkCanvas.ts", () => {
       await canvas.updateRecognitionConfiguration({ lang: "fr_FR" })
 
       expect(canvas.client.addStrokes).not.toHaveBeenCalled()
-    })
-
-    test("should auto-compute again only when auto-compute is on", async () => {
-      const canvas = await buildCanvas()
-      canvas.math.updateComputationConfig({ autoCompute: true })
-      await canvas.updateRecognitionConfiguration({ lang: "fr_FR" })
-      expect(canvas.math.tryAutoCompute).toHaveBeenCalledTimes(1)
-
-      canvas.math.updateComputationConfig({ autoCompute: false })
-      await canvas.updateRecognitionConfiguration({ lang: "en_US" })
-      expect(canvas.math.tryAutoCompute).toHaveBeenCalledTimes(1)
     })
 
     test("should be read-only during the resynchronization", async () => {

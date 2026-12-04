@@ -13,6 +13,7 @@ import { SubMenuItem } from "../items/SubMenuItem"
 /** @group Menu */
 export type TMathActionItemsConfig = {
   autoCompute?: boolean
+  autoCheck?: boolean
   resultMode?: boolean
   resultColor?: boolean
   showDependencies?: boolean
@@ -211,7 +212,22 @@ export class MathMenuAction extends SubMenuItem {
             autoCompute: value,
           })
           if (value) {
-            await canvas.math.tryAutoCompute()
+            await canvas.math.tryAutoSolve()
+          }
+        },
+      })
+    }
+
+    if (enabled("autoCheck")) {
+      config.items.push({
+        type: "checkbox",
+        id: `${idPrefix}-math-auto-check`,
+        label: canvas.i18n.t("menu.action.math.autoCheck"),
+        getValue: (canvas: TInteractiveInkCanvas) => canvas.math.getVerificationConfig().autoCheck,
+        setValue: async (canvas: TInteractiveInkCanvas, value: boolean) => {
+          canvas.math.updateVerificationConfig({ autoCheck: value })
+          if (value) {
+            await canvas.math.tryAutoSolve()
           }
         },
       })

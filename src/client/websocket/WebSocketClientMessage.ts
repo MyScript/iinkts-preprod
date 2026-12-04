@@ -226,15 +226,44 @@ export type TMathSolverAction = keyof TMathSolverResultMap
 
 /**
  * @group Client
+ * @summary Task a math solver diagnostic is asked for
+ * @remarks Any other task the server knows can be passed as a string. `verification` requires iink server 4.6+.
+ */
+export type TMathDiagnosticTask = "numerical-computation" | "evaluation" | "verification" | (string & {})
+
+/**
+ * @group Client
+ * @summary Verdict of an expression check: the `verification` diagnostic code
+ * @remarks `IS_TRUE` or `IS_FALSE` when the server could decide: equalities and inequalities, variables defined
+ * on a line above included. Otherwise a diagnostic code, such as `NOT_APPLICABLE` (`2+3=`, `2+3`) or
+ * `TOO_MANY_VARIABLES` (`2x+3=7`); the server offers `verification` in `available-actions` only when it can decide.
+ */
+export type TMathCheckResult = "IS_TRUE" | "IS_FALSE" | (string & {})
+
+/**
+ * @group Client
+ * @summary Error a math solver message carries instead of its `result`
+ */
+export type TMathSolverErrorPayload = {
+  type: string
+  message?: string
+  code?: string
+}
+
+/**
+ * @group Client
  * @summary Math solver message for one action
- * @remarks `result` is optional when the action answers nothing; `get-variable-definitions` is not tied to a block, so it has no `blockId`.
+ * @remarks Carries either the `result` of the action or the `error` that prevented it. `result` is optional when the action answers nothing; `get-variable-definitions` is not tied to a block, so it has no `blockId`.
  */
 export type TWebSocketClientMessageMathSolver<A extends TMathSolverAction> =
   TWebSocketClientMessage<TWebSocketClientMessageType.MathSolverResult> & {
     action: A
-  } & (undefined extends TMathSolverResultMap[A]
-      ? { result?: TMathSolverResultMap[A] }
-      : { result: TMathSolverResultMap[A] }) &
+  } & (
+      | (undefined extends TMathSolverResultMap[A]
+          ? { result?: TMathSolverResultMap[A]; error?: never }
+          : { result: TMathSolverResultMap[A]; error?: never })
+      | { result?: never; error: TMathSolverErrorPayload }
+    ) &
     (A extends "get-variable-definitions" ? unknown : { blockId: string })
 
 /**

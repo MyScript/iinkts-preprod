@@ -149,6 +149,7 @@ export class IIMenuContext extends IIAbstractMenu<Required<TMenuContextConfig> &
       canEditVariables: capabilities.every((c) => c.canEditVariables),
       canCompute: capabilities.every((c) => c.canCompute),
       canEvaluate: capabilities.every((c) => c.canEvaluate),
+      canCheckExpression: capabilities.every((c) => c.canCheckExpression),
       hasDrawSolverOutputs: capabilities.every((c) => c.hasDrawSolverOutputs),
     })
   }

@@ -77,7 +77,7 @@ test.describe("Math Variables", () => {
     // Applying a *new global* variable doesn't itself fire a "synchronized" event (unlike
     // setting a per-block variable, which explicitly recalculates its dependents) — force the
     // same auto-compute sweep a real content change would trigger.
-    await page.evaluate(() => rootEl.iink.math.tryAutoCompute())
+    await page.evaluate(() => rootEl.iink.math.tryAutoSolve())
     await callCanvasIdle(page)
 
     await expect(page.locator(`#rootEl ${GHOST_STROKE_SELECTOR}`).first()).toBeVisible({ timeout: 12000 })
@@ -123,7 +123,7 @@ test.describe("Math Variables", () => {
     await page.locator("#ms-menu-tool-write-pencil").click()
     await writeStrokes(page, replacementStrokes)
     await callCanvasIdle(page)
-    await page.evaluate(() => rootEl.iink.math.tryAutoCompute())
+    await page.evaluate(() => rootEl.iink.math.tryAutoSolve())
     await callCanvasIdle(page)
 
     await expect
@@ -162,7 +162,7 @@ test.describe("Math Variables", () => {
     await page.getByRole("button", { name: "Apply", exact: true }).click()
     await expect(page.locator(".ms-modal-title")).toBeHidden()
 
-    await page.evaluate(() => rootEl.iink.math.tryAutoCompute())
+    await page.evaluate(() => rootEl.iink.math.tryAutoSolve())
     await callCanvasIdle(page)
 
     await expect(page.locator(`#rootEl ${GHOST_STROKE_SELECTOR}`).first()).toBeVisible({ timeout: 12000 })

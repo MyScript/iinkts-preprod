@@ -74,8 +74,8 @@ describe("IIMenuContext.ts", () => {
       canvas.model.selectSymbol(stroke1.id)
       canvas.model.selectSymbol(stroke2.id)
       mockBlockActions(canvas, {
-        "block-1": { actions: ["numerical-computation"], variableCount: 1, evaluableCount: 0 },
-        "block-2": { actions: [], variableCount: 1, evaluableCount: 0 },
+        "block-1": { actions: ["numerical-computation", "verification"], variableCount: 1, evaluableCount: 0 },
+        "block-2": { actions: ["verification"], variableCount: 1, evaluableCount: 0 },
       })
 
       const menuContext = new IIMenuContext(asCanvas(canvas), "ms-menu-context", ONLY_MATH_MENU_CONFIG)
@@ -88,6 +88,8 @@ describe("IIMenuContext.ts", () => {
       const computeButton = mathMenu.querySelector("#ms-menu-context-math-numerical-computation") as HTMLButtonElement
       expect(editVariablesButton.style.display).not.toBe("none") // true AND true
       expect(computeButton.style.display).toBe("none") // true AND false
+      const checkButton = mathMenu.querySelector("#ms-menu-context-math-check-expression") as HTMLButtonElement
+      expect(checkButton.style.display).not.toBe("none") // true AND true
     })
 
     test("hides the Math menu when a non-Math block is fully selected alongside a Math block", async () => {

@@ -210,6 +210,7 @@ export const TranslationsEn = {
   "menu.action.math.halfUp": "Half up",
   "menu.action.math.truncate": "Truncate",
   "menu.action.math.autoCompute": "Auto-compute",
+  "menu.action.math.autoCheck": "Auto-check",
   "menu.action.math.forceComputeAll": "Force Compute all",
   "menu.action.math.resultMode": "Result mode",
   "menu.action.math.drawResult": "Draw result",
@@ -251,6 +252,7 @@ export const TranslationsEn = {
   "menu.context.selectAll": "Select all",
   "menu.context.math": "Math",
   "menu.context.math.checkDiagnostic": "Check diagnostic",
+  "menu.context.math.checkExpression": "Check expression",
   "menu.context.math.editVariables": "Edit variables",
   "menu.context.math.computeResult": "Compute numerical result",
   "menu.context.math.evaluateFunction": "Evaluate function",
@@ -276,6 +278,7 @@ export const TranslationsEn = {
 
   // Math components
   "math.checkDiagnostic": "Check Diagnostic",
+  "math.checkExpression": "Check Expression",
   "math.editVariables": "Edit Variables",
   "math.computeResult": "Compute Result",
   "math.evaluateFunction": "Evaluate Function",
@@ -311,6 +314,8 @@ export const TranslationsEn = {
   "math.evaluator.input": "Input: {name}",
   "math.diagnostic.compute": "Numerical Computation",
   "math.diagnostic.evaluate": "Function Evaluation",
+  "math.diagnostic.verify": "Expression Check",
+  "math.diagnostic.failed.title": "Request Failed",
   "math.variables.target.global": "Global",
   "math.diagnostic.ALLOWED.title": "Task Allowed",
   "math.diagnostic.ALLOWED.message": "The mathematical task can be performed successfully.",
@@ -349,4 +354,8 @@ export const TranslationsEn = {
     "The computation leads to an invalid mathematical operation. Please check the expression and try again.",
   "math.diagnostic.unknown.title": "Unknown Diagnostic",
   "math.diagnostic.unknown.message": "Unknown diagnostic code: {code}",
+  "math.diagnostic.IS_TRUE.title": "Expression Is True",
+  "math.diagnostic.IS_TRUE.message": "The expression holds: both sides have the same value.",
+  "math.diagnostic.IS_FALSE.title": "Expression Is False",
+  "math.diagnostic.IS_FALSE.message": "The expression does not hold: check each side of it.",
 }
