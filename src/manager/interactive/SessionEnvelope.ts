@@ -138,9 +138,6 @@ function rebuildChanges(changes: TIIHistoryChanges): TIIHistoryChanges {
       newSymbols: rebuildSymbols(changes.replaced.newSymbols),
     }
   }
-  if (changes.order) {
-    rebuilt.order = { ...changes.order, symbols: rebuildSymbols(changes.order.symbols) }
-  }
   return rebuilt
 }
 

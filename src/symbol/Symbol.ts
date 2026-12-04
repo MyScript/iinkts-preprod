@@ -62,6 +62,14 @@ export type TBaseSymbol = {
    * Set it with `groupSymbols` / `ungroupSymbols`. Absent means in no group.
    */
   groupId?: string
+  /**
+   * Where this symbol sits in the stacking order: symbols are drawn by ascending `index` (then by
+   * `id`), the last on top. A fractional index — a string that sorts between any two others — so a
+   * move rewrites this symbol alone, and two users moving symbols at once never conflict.
+   * Assigned by the document when absent (on top of the others); set it to restore a known place.
+   * Reorder with `changeOrderSymbols`.
+   */
+  index?: string
 }
 
 /**

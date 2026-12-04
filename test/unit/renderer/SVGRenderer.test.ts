@@ -15,6 +15,7 @@ import {
   applyMatrixToPoint,
   BoxOps,
   CurrentSymbolCanvas,
+  DecoratorKind,
   DefaultIIRendererConfiguration,
   MatrixTransform,
   OBBOps,
@@ -28,7 +29,7 @@ import {
   SymbolUtil,
 } from "@/iink"
 
-import { buildIICircle, buildIIEraser, buildIILine, buildIIStroke, buildIIText } from "../helpers"
+import { buildIICircle, buildIIDecorator, buildIIEraser, buildIILine, buildIIStroke, buildIIText } from "../helpers"
 
 beforeAll(() => {
   registerBuiltinSymbolUtils()
@@ -640,6 +641,73 @@ describe("SVGRenderer.ts", () => {
       } finally {
         resize.mockRestore()
       }
+    })
+  })
+
+  describe("stacking order", () => {
+    const setup = (): SVGRenderer => {
+      const renderer = new SVGRenderer(DefaultIIRendererConfiguration)
+      renderer.init(document.createElement("div"))
+      return renderer
+    }
+    const at = (index: string, box?: TBox) => ({ ...buildIIStroke(box ? { box } : {}), index })
+    const drawnIds = (renderer: SVGRenderer, ids: string[]) =>
+      Array.from(renderer.layer.children)
+        .map((el) => el.id)
+        .filter((id) => ids.includes(id))
+
+    test("places a symbol by its index, not by the order it is drawn in", () => {
+      const renderer = setup()
+      const a = at("a1")
+      const b = at("a2")
+      const c = at("a3")
+      renderer.drawSymbol(c)
+      renderer.drawSymbol(a)
+      renderer.drawSymbol(b)
+      expect(drawnIds(renderer, [a.id, b.id, c.id])).toEqual([a.id, b.id, c.id])
+    })
+
+    test("moves a symbol redrawn with another index", () => {
+      const renderer = setup()
+      const a = at("a1")
+      const b = at("a2")
+      renderer.drawSymbol(a)
+      renderer.drawSymbol(b)
+      renderer.drawSymbol({ ...a, index: "a3" })
+      expect(drawnIds(renderer, [a.id, b.id])).toEqual([b.id, a.id])
+    })
+
+    test("puts a symbol coming back into view back at its place, not on top", () => {
+      const renderer = setup()
+      const a = at("a1")
+      const b = at("a2")
+      renderer.drawSymbol(b)
+      renderer.drawSymbol(a)
+      renderer.setViewBox(10000, 10000, 400, 400)
+      renderer.setViewBox(0, 0, 400, 400)
+      expect(drawnIds(renderer, [a.id, b.id])).toEqual([a.id, b.id])
+    })
+
+    test("keeps the order when many symbols come back into view at once", () => {
+      const renderer = setup()
+      const strokes = Array.from({ length: 100 }, (_, i) => at(`a${String(i).padStart(3, "0")}`))
+      strokes
+        .slice()
+        .reverse()
+        .forEach((s) => renderer.drawSymbol(s))
+      renderer.setViewBox(10000, 10000, 400, 400)
+      renderer.setViewBox(0, 0, 400, 400)
+      const ids = strokes.map((s) => s.id)
+      expect(drawnIds(renderer, ids)).toEqual(ids)
+    })
+
+    test("keeps decorators behind every other symbol", () => {
+      const renderer = setup()
+      const stroke = at("a1")
+      const decorator = { ...buildIIDecorator(DecoratorKind.Highlight), targetIds: [stroke.id], index: "a2" }
+      renderer.drawSymbol(stroke)
+      renderer.drawSymbol(decorator)
+      expect(drawnIds(renderer, [stroke.id, decorator.id])).toEqual([decorator.id, stroke.id])
     })
   })
 

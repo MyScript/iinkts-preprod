@@ -15,6 +15,26 @@ import { SVGBuilder } from "./utils/SVGBuilder"
 import { GUIDE_PATH_ATTRS, SUB_GUIDE_PATH_ATTRS, SVGRendererConst } from "./utils/SVGRendererConst"
 
 /**
+ * What the renderer keeps of a drawn symbol, attached to the layer or not (virtualization).
+ * @hidden
+ */
+type TTrackedSymbol = {
+  element: SVGGraphicsElement
+  bounds: TOBB
+  isDecorator: boolean
+  /** The symbol's place in the stacking order, see `#isAbove` */
+  index?: string
+  /** Draw order, for symbols without an index (INK_V2): they keep stacking as they were drawn */
+  sequence: number
+  /**
+   * Set when a redraw was skipped because the symbol was outside the extended viewBox, so
+   * `element` no longer matches the symbol. `#reconcileVirtualization` rebuilds from this the
+   * moment the symbol becomes visible, and clears it.
+   */
+  pendingRedraw?: TSymbol
+}
+
+/**
  * @group Renderer
  */
 export class SVGRenderer extends BaseRenderer<SVGSVGElement, TIIRendererConfiguration> {
@@ -66,20 +86,11 @@ export class SVGRenderer extends BaseRenderer<SVGSVGElement, TIIRendererConfigur
    * Off-screen symbols keep their built element here instead of in the DOM, so
    * pan/zoom over a large document doesn't force a repaint of the whole scene.
    */
-  #virtualizedSymbols = new Map<
-    string,
-    {
-      element: SVGGraphicsElement
-      bounds: TOBB
-      isDecorator: boolean
-      /**
-       * Set when a redraw was skipped because the symbol was outside the extended viewBox, so
-       * `element` no longer matches the symbol. `#reconcileVirtualization` rebuilds from this the
-       * moment the symbol becomes visible, and clears it.
-       */
-      pendingRedraw?: TSymbol
-    }
-  >()
+  #virtualizedSymbols = new Map<string, TTrackedSymbol>()
+  #drawSequence = 0
+
+  /** Above this many symbols entering the view at once, they are placed in one sorted pass. */
+  static readonly BATCH_ATTACH_THRESHOLD = 32
 
   /**
    * @param onZoomChanged - called with the new zoom each time {@link setZoom} applies one, so the
@@ -142,6 +153,7 @@ export class SVGRenderer extends BaseRenderer<SVGSVGElement, TIIRendererConfigur
    * rebuild because the symbol was off screen — that debt is settled on the way in.
    */
   #reconcileVirtualization(): void {
+    const entering: TTrackedSymbol[] = []
     this.#virtualizedSymbols.forEach((tracked) => {
       if (!this.#isInViewBox(tracked.bounds)) {
         tracked.element.remove()
@@ -156,13 +168,73 @@ export class SVGRenderer extends BaseRenderer<SVGSVGElement, TIIRendererConfigur
         }
       }
       if (tracked.element.parentNode === null) {
-        if (tracked.isDecorator) {
-          this.definitionGroup.insertAdjacentElement("afterend", tracked.element)
-        } else {
-          this.layer.appendChild(tracked.element)
-        }
+        entering.push(tracked)
       }
     })
+    if (entering.length > SVGRenderer.BATCH_ATTACH_THRESHOLD) {
+      this.#attachSorted(entering)
+    } else {
+      entering.forEach((tracked) => this.#attach(tracked))
+    }
+  }
+
+  /**
+   * Inserts a symbol's element at its place in the stacking order: decorators behind every other
+   * symbol, the others above the last attached symbol that sorts before them. Scanned from the top,
+   * since a new symbol usually goes there; elements that are not tracked symbols (selection, eraser
+   * trail, lock icon) are stepped over and stay on top.
+   */
+  #attach(tracked: TTrackedSymbol): void {
+    if (tracked.isDecorator) {
+      this.definitionGroup.insertAdjacentElement("afterend", tracked.element)
+      return
+    }
+    let child = this.layer.lastElementChild
+    while (child && child !== this.definitionGroup) {
+      const other = this.#virtualizedSymbols.get(child.id)
+      if (other && other !== tracked && (other.isDecorator || !this.#isAbove(other, tracked))) {
+        break
+      }
+      child = child.previousElementSibling
+    }
+    if (child) {
+      child.after(tracked.element)
+    } else {
+      this.layer.appendChild(tracked.element)
+    }
+  }
+
+  /**
+   * Places many entering symbols in one pass: every attached symbol and the entering ones, sorted,
+   * each moved only if it is not already right after the one before it. A jump across a large
+   * document (zoom to fit) brings thousands into view, and scanning for each would be quadratic.
+   */
+  #attachSorted(entering: TTrackedSymbol[]): void {
+    const attached = Array.from(this.#virtualizedSymbols.values()).filter(
+      (t) => !t.isDecorator && t.element.parentNode !== null
+    )
+    entering.filter((t) => t.isDecorator).forEach((t) => this.#attach(t))
+    const sorted = attached
+      .concat(entering.filter((t) => !t.isDecorator))
+      .sort((a, b) => (this.#isAbove(a, b) ? 1 : -1))
+    let anchor: Element = this.definitionGroup
+    while (anchor.nextElementSibling && this.#virtualizedSymbols.get(anchor.nextElementSibling.id)?.isDecorator) {
+      anchor = anchor.nextElementSibling
+    }
+    sorted.forEach((tracked) => {
+      if (anchor.nextElementSibling !== tracked.element) {
+        anchor.after(tracked.element)
+      }
+      anchor = tracked.element
+    })
+  }
+
+  /** Whether `a` stacks above `b`: by index then id, like the document; a symbol without index above one with. */
+  #isAbove(a: TTrackedSymbol, b: TTrackedSymbol): boolean {
+    if (a.index === undefined || b.index === undefined) {
+      return a.index === b.index ? a.sequence > b.sequence : a.index === undefined
+    }
+    return a.index > b.index || (a.index === b.index && a.element.id > b.element.id)
   }
 
   protected createDefs(): SVGDefsElement {
@@ -449,29 +521,6 @@ export class SVGRenderer extends BaseRenderer<SVGSVGElement, TIIRendererConfigur
     this.layer.prepend(el)
   }
 
-  changeOrderSymbol(symbolToMove: TSymbol, position: "first" | "last" | "forward" | "backward"): void {
-    const moveEl = this.getElementById(symbolToMove.id)
-    if (!moveEl) {
-      return
-    }
-    switch (position) {
-      case "first":
-        this.definitionGroup.insertAdjacentElement("afterend", moveEl)
-        break
-      case "last":
-        this.layer.insertAdjacentElement("beforeend", moveEl)
-        break
-      case "forward":
-        moveEl.nextElementSibling?.insertAdjacentElement("afterend", moveEl)
-        break
-      case "backward":
-        if (moveEl.previousElementSibling !== this.definitionGroup) {
-          moveEl.previousElementSibling?.insertAdjacentElement("beforebegin", moveEl)
-        }
-        break
-    }
-  }
-
   appendElement(el: Element): void {
     this.layer.appendChild(el)
   }
@@ -517,6 +566,7 @@ export class SVGRenderer extends BaseRenderer<SVGSVGElement, TIIRendererConfigur
     // element, because `drawSymbol` and `getElementById` are expected to return one off screen too.
     if (tracked && bounds && !this.#isInViewBox(bounds)) {
       tracked.bounds = bounds
+      tracked.index = symbol.index
       tracked.pendingRedraw = symbol as TSymbol
       tracked.element.remove()
       return tracked.element
@@ -524,22 +574,23 @@ export class SVGRenderer extends BaseRenderer<SVGSVGElement, TIIRendererConfigur
 
     const svgEl = this.buildElementFromSymbol(symbol as TSymbol)
     if (svgEl && bounds) {
-      const isDecorator = symbol.type === SymbolType.Decorator
-      this.#virtualizedSymbols.set(symbol.id, { element: svgEl, bounds, isDecorator })
+      const entry: TTrackedSymbol = {
+        element: svgEl,
+        bounds,
+        isDecorator: symbol.type === SymbolType.Decorator,
+        index: symbol.index,
+        sequence: tracked?.sequence ?? this.#drawSequence++,
+      }
+      this.#virtualizedSymbols.set(symbol.id, entry)
 
       const shouldAttach = this.#isInViewBox(bounds)
-      if (oldNode?.parentNode) {
+      const samePlace = tracked?.index === symbol.index
+      if (oldNode?.parentNode && shouldAttach && samePlace) {
+        oldNode.replaceWith(svgEl)
+      } else {
+        oldNode?.remove()
         if (shouldAttach) {
-          oldNode.replaceWith(svgEl)
-        } else {
-          oldNode.remove()
-        }
-      } else if (shouldAttach) {
-        if (isDecorator) {
-          // Decorators render behind all other symbols
-          this.definitionGroup.insertAdjacentElement("afterend", svgEl)
-        } else {
-          this.layer.appendChild(svgEl)
+          this.#attach(entry)
         }
       }
     }
@@ -667,20 +718,11 @@ export class SVGRenderer extends BaseRenderer<SVGSVGElement, TIIRendererConfigur
     el.classList.toggle(SVGRendererConst.deletingClassName, isDeleting)
   }
 
+  /** Swaps a symbol's element for those of its replacements, each tracked and placed by its index. */
   replaceSymbol(id: string, symbols: TSymbol[]): SVGGraphicsElement[] | undefined {
-    this.#logger.debug("drawSymbol", { symbols })
-    const oldNode = this.getElementById(id)
-    const elements = symbols.map((s) => this.buildElementFromSymbol(s)).filter((x) => !!x) as SVGGraphicsElement[]
-
-    if (elements.length) {
-      if (oldNode) {
-        elements.forEach((e) => oldNode.insertAdjacentElement("beforebegin", e))
-        oldNode.remove()
-      } else {
-        elements.forEach((e) => this.layer.appendChild(e))
-      }
-    }
-    return elements
+    this.#logger.debug("replaceSymbol", { symbols })
+    this.removeElement(id)
+    return symbols.map((s) => this.drawSymbol(s)).filter((x): x is SVGGraphicsElement => !!x)
   }
 
   removeSymbol(id: string): void {

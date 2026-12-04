@@ -33,7 +33,7 @@ export function createSymbolFromPartial(partial: TPartialDeep<TSymbol>): TSymbol
 }
 
 /**
- * The group and the lock belong to the document, not to the type: carried here once rather than by
+ * The group, the lock and the stacking place (`index`) belong to the document, not to the type: carried here once rather than by
  * every util, so a symbol read back (a session, an import) keeps them. A util only copies the fields
  * it knows, and the stroke's never knew `groupId` or `locked`.
  */
@@ -43,6 +43,9 @@ function carryDocumentFields(partial: TPartialDeep<TSymbol>, symbol: TSymbol): v
   }
   if (partial.locked === true) {
     symbol.locked = true
+  }
+  if (typeof partial.index === "string") {
+    symbol.index = partial.index
   }
 }
 

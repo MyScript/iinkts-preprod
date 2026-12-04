@@ -108,13 +108,12 @@ describe("InteractiveInkCanvas lock", () => {
     test("changeOrderSymbols keeps a locked symbol in place", async () => {
       const canvas = await buildCanvas()
       const { locked, free } = addStrokes(canvas)
-      canvas.renderer.changeOrderSymbol = jest.fn()
+      const lockedBefore = canvas.model.getSymbol(locked.id)
       const refused = refusedSpy(canvas)
 
-      canvas.changeOrderSymbols([locked, free], "first")
+      canvas.changeOrderSymbols([free, locked], "last")
 
-      expect(canvas.renderer.changeOrderSymbol).toHaveBeenCalledTimes(1)
-      expect(canvas.renderer.changeOrderSymbol).toHaveBeenCalledWith(free, "first")
+      expect(canvas.model.getSymbol(locked.id)).toBe(lockedBefore)
       expect(refused).toHaveBeenCalledWith([locked])
     })
 
