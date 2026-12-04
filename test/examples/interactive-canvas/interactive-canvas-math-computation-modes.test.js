@@ -17,6 +17,7 @@ import locator from "../locators"
 import sum from "../__dataset__/sum"
 import numbers from "../__dataset__/numbers"
 import sqrt5 from "../__dataset__/math_context_menu._sqrt_5"
+import mathCheck from "../__dataset__/math_check"
 
 const sumStrokes = sum.strokes
 const surroundSumStrokes = buildSurroundPointers(sum.strokes)
@@ -247,6 +248,50 @@ test.describe("Math Computation Modes", { tag: "@touch" }, () => {
           return ids.length > 0 && ids.join() !== firstResultStrokeIds.join()
         }, { timeout: 8000 })
         .toBe(true)
+    })
+  })
+
+  // Follows the "Try it" > step 7: auto-check badges an expression after each change, and replaces the badge once
+  // the expression is fixed. Needs iink server 4.6+.
+  test("Try it — Auto-check", async ({ page }) => {
+    // Verdict of the badge drawn in the canvas layer, not its copy in the minimap
+    const getBadgeVerdicts = () =>
+      page.evaluate(() =>
+        [...rootEl.iink.renderer.layer.querySelectorAll('[data-overlay="math-check"]')].map((badge) =>
+          badge.getAttribute("data-verdict")
+        )
+      )
+    const wrongStrokes = mathCheck.isFalse.strokes
+    // Both datasets come from the same glyphs, one stroke each: the "5" of the right one, moved onto the "6"
+    const sixStroke = wrongStrokes.slice(-1)
+    const dy = boundsOf(sixStroke, 0).minY - boundsOf(mathCheck.isTrue.strokes.slice(-1), 0).minY
+    const fiveStroke = mathCheck.isTrue.strokes.slice(-1).map((stroke) => ({
+      ...stroke,
+      pointers: stroke.pointers.map((pointer) => ({ ...pointer, y: pointer.y + dy })),
+    }))
+
+    await test.step('1. Enable "Auto-check"', async () => {
+      await openMathActionMenu(page)
+      await page.locator("#ms-menu-action-math-auto-check-input").check()
+      await page.locator("#ms-menu-action").click()
+    })
+
+    await test.step('2. Write "2+3=6" → ✗ badge', async () => {
+      await writeStrokes(page, wrongStrokes)
+      await callCanvasIdle(page)
+      await expect.poll(getBadgeVerdicts, { timeout: 10000 }).toEqual(["false"])
+    })
+
+    await test.step('3. Fix it to "2+3=5" → ✓ badge', async () => {
+      await page.locator("#ms-menu-tool-erase").click()
+      await page.locator("#ms-menu-tool-erase-20").click()
+      await writePointers(page, buildEraseSweepPointers(boundsOf(sixStroke)))
+      await callCanvasIdle(page)
+
+      await page.locator("#ms-menu-tool-write-pencil").click()
+      await writeStrokes(page, fiveStroke)
+      await callCanvasIdle(page)
+      await expect.poll(getBadgeVerdicts, { timeout: 10000 }).toEqual(["true"])
     })
   })
 
