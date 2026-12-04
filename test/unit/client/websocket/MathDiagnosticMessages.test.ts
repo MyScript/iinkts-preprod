@@ -22,4 +22,12 @@ describe("MathDiagnosticMessages.ts", () => {
       severity: "info",
     })
   })
+
+  test.each([
+    { code: "IS_TRUE", title: "Expression Is True", severity: "success" },
+    { code: "IS_FALSE", title: "Expression Is False", severity: "error" },
+  ])("should describe the $code verdict of an expression check", ({ code, title, severity }) => {
+    expect(getMathDiagnosticMessage(code)).toMatchObject({ title, severity })
+    expect(getMathDiagnosticMessage(code, new Translator(undefined, "fr_FR")).title).not.toBe(title)
+  })
 })

@@ -24,6 +24,8 @@ export const MathDiagnosticMessages: Record<string, TMathDiagnosticSeverity> = {
   NUMBER_OVERFLOW: "error",
   NUMBER_UNDERFLOW: "error",
   INVALID_OPERATION: "error",
+  IS_TRUE: "success",
+  IS_FALSE: "error",
 }
 
 /**

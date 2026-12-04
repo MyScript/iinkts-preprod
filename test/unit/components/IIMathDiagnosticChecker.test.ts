@@ -1,4 +1,4 @@
-import { type IIJiixQueryManager, IIMathDiagnosticChecker, type Modal } from "@/iink"
+import { type IIJiixQueryManager, IIMathDiagnosticChecker, MathSolverError, type Modal } from "@/iink"
 
 import { asCanvas, createCanvasMock } from "../__mocks__/createCanvasMock"
 
@@ -20,8 +20,8 @@ describe("IIMathDiagnosticChecker.ts", () => {
       } as unknown as IIJiixQueryManager,
     })
 
-    // Mock getDiagnostic method
-    canvas.math.getDiagnostic = jest.fn().mockImplementation((_id: string, type: string) => {
+    // The modal shows the errors itself: it asks the client, not canvas.math, which would also report them
+    canvas.client.getDiagnostic = jest.fn().mockImplementation((_id: string, type: string) => {
       if (type === "numerical-computation") {
         return Promise.resolve("compute_ok")
       }
@@ -62,12 +62,51 @@ describe("IIMathDiagnosticChecker.ts", () => {
 
       await checker.show()
 
-      expect(canvas.math.getDiagnostic).toHaveBeenCalledWith("block-1", "numerical-computation")
-      expect(canvas.math.getDiagnostic).toHaveBeenCalledWith("block-1", "evaluation")
-      expect(canvas.math.getDiagnostic).toHaveBeenCalledWith("block-2", "numerical-computation")
-      expect(canvas.math.getDiagnostic).toHaveBeenCalledWith("block-2", "evaluation")
+      expect(canvas.client.getDiagnostic).toHaveBeenCalledWith("block-1", "numerical-computation")
+      expect(canvas.client.getDiagnostic).toHaveBeenCalledWith("block-1", "evaluation")
+      expect(canvas.client.getDiagnostic).toHaveBeenCalledWith("block-1", "verification")
+      expect(canvas.client.getDiagnostic).toHaveBeenCalledWith("block-2", "numerical-computation")
+      expect(canvas.client.getDiagnostic).toHaveBeenCalledWith("block-2", "evaluation")
 
       showSpy.mockRestore()
+    })
+
+    test("should show the verification of each block", async () => {
+      canvas.client.getDiagnostic = jest.fn().mockResolvedValue("IS_FALSE")
+      const checker = new IIMathDiagnosticChecker(asCanvas(canvas), ["block-1"])
+
+      await checker.show()
+
+      const sections = canvas.layers.ui.root.querySelectorAll(".ms-diagnostic-subsection")
+      expect(sections).toHaveLength(3)
+      expect(sections[2].textContent).toContain("Expression Check")
+      expect(sections[2].textContent).toContain("IS_FALSE")
+      expect(sections[2].textContent).toContain("Expression Is False")
+      checker.close()
+    })
+
+    test("should show a task the server fails as an error, keeping the other tasks of the block", async () => {
+      canvas.client.getDiagnostic = jest.fn().mockImplementation(async (id: string, task: string) => {
+        if (task === "verification") {
+          throw new MathSolverError("get-diagnostic", id, {
+            type: "error",
+            code: "math-solver.error",
+            message: "verification action is not supported by basic solver",
+          })
+        }
+        return "ALLOWED"
+      })
+      const checker = new IIMathDiagnosticChecker(asCanvas(canvas), ["block-1"])
+
+      await checker.show()
+
+      const sections = canvas.layers.ui.root.querySelectorAll(".ms-diagnostic-subsection")
+      expect(sections).toHaveLength(3)
+      expect(sections[0].textContent).toContain("ALLOWED")
+      expect(sections[2].textContent).toContain("math-solver.error")
+      expect(sections[2].textContent).toContain("verification action is not supported by basic solver")
+      expect(canvas.manageError).not.toHaveBeenCalled()
+      checker.close()
     })
 
     test("should skip empty block ids", async () => {
@@ -81,8 +120,8 @@ describe("IIMathDiagnosticChecker.ts", () => {
       await checker.show()
 
       // Only block-2 should be called
-      expect(canvas.math.getDiagnostic).toHaveBeenCalledWith("block-2", "numerical-computation")
-      expect(canvas.math.getDiagnostic).toHaveBeenCalledWith("block-2", "evaluation")
+      expect(canvas.client.getDiagnostic).toHaveBeenCalledWith("block-2", "numerical-computation")
+      expect(canvas.client.getDiagnostic).toHaveBeenCalledWith("block-2", "evaluation")
 
       showSpy.mockRestore()
     })

@@ -317,6 +317,8 @@ export const TranslationsFr = {
   "math.evaluator.input": "Entrée : {name}",
   "math.diagnostic.compute": "Calcul numérique",
   "math.diagnostic.evaluate": "Évaluation de fonction",
+  "math.diagnostic.verify": "Vérification de l'expression",
+  "math.diagnostic.failed.title": "Échec de la requête",
   "math.variables.target.global": "Globale",
   "math.diagnostic.ALLOWED.title": "Tâche autorisée",
   "math.diagnostic.ALLOWED.message": "La tâche mathématique peut être réalisée.",
@@ -355,4 +357,8 @@ export const TranslationsFr = {
     "Le calcul conduit à une opération mathématique invalide. Vérifiez l'expression et réessayez.",
   "math.diagnostic.unknown.title": "Diagnostic inconnu",
   "math.diagnostic.unknown.message": "Code de diagnostic inconnu : {code}",
+  "math.diagnostic.IS_TRUE.title": "Expression vraie",
+  "math.diagnostic.IS_TRUE.message": "L'expression est juste : ses deux membres ont la même valeur.",
+  "math.diagnostic.IS_FALSE.title": "Expression fausse",
+  "math.diagnostic.IS_FALSE.message": "L'expression n'est pas juste : vérifiez chacun de ses membres.",
 } satisfies Record<TTranslationKey, string>

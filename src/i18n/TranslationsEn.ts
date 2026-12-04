@@ -314,6 +314,8 @@ export const TranslationsEn = {
   "math.evaluator.input": "Input: {name}",
   "math.diagnostic.compute": "Numerical Computation",
   "math.diagnostic.evaluate": "Function Evaluation",
+  "math.diagnostic.verify": "Expression Check",
+  "math.diagnostic.failed.title": "Request Failed",
   "math.variables.target.global": "Global",
   "math.diagnostic.ALLOWED.title": "Task Allowed",
   "math.diagnostic.ALLOWED.message": "The mathematical task can be performed successfully.",
@@ -352,4 +354,8 @@ export const TranslationsEn = {
     "The computation leads to an invalid mathematical operation. Please check the expression and try again.",
   "math.diagnostic.unknown.title": "Unknown Diagnostic",
   "math.diagnostic.unknown.message": "Unknown diagnostic code: {code}",
+  "math.diagnostic.IS_TRUE.title": "Expression Is True",
+  "math.diagnostic.IS_TRUE.message": "The expression holds: both sides have the same value.",
+  "math.diagnostic.IS_FALSE.title": "Expression Is False",
+  "math.diagnostic.IS_FALSE.message": "The expression does not hold: check each side of it.",
 }

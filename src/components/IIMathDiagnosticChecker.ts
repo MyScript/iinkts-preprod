@@ -1,5 +1,5 @@
 import type { TInteractiveInkCanvas } from "@/canvas"
-import { getMathDiagnosticMessage } from "@/client"
+import { getMathDiagnosticMessage, MathSolverError, type TMathDiagnosticTask } from "@/client"
 import { DOMFactory } from "@/dom"
 import { LoggerCategory, LoggerManager } from "@/logger"
 import { Modal } from "@/ui"
@@ -11,7 +11,27 @@ export type TSymbolDiagnostic = {
   jiixBlockId: string
   computeDiagnostic: string
   evaluationDiagnostic: string
+  verificationDiagnostic: string
+  /** Tasks the server answered with an error instead of a diagnostic; their diagnostic is then empty */
+  failures: Partial<Record<TMathDiagnosticTask, TMathDiagnosticFailure>>
 }
+
+/**
+ * @group Components
+ * @summary Error the server answered a diagnostic request with
+ */
+export type TMathDiagnosticFailure = {
+  code: string
+  message: string
+}
+
+type TDiagnosticField = "computeDiagnostic" | "evaluationDiagnostic" | "verificationDiagnostic"
+
+const DIAGNOSED_TASKS: { task: TMathDiagnosticTask; field: TDiagnosticField; label: string; icon: string }[] = [
+  { task: "numerical-computation", field: "computeDiagnostic", label: "math.diagnostic.compute", icon: "🔢" },
+  { task: "evaluation", field: "evaluationDiagnostic", label: "math.diagnostic.evaluate", icon: "📊" },
+  { task: "verification", field: "verificationDiagnostic", label: "math.diagnostic.verify", icon: "✅" },
+]
 
 /**
  * @group Components
@@ -41,19 +61,7 @@ export class IIMathDiagnosticChecker {
         continue
       }
 
-      try {
-        const computeDiagnostic = await this.canvas.math.getDiagnostic(jiixBlockId, "numerical-computation")
-        const evaluationDiagnostic = await this.canvas.math.getDiagnostic(jiixBlockId, "evaluation")
-
-        diagnostics.push({
-          jiixBlockId,
-          computeDiagnostic,
-          evaluationDiagnostic,
-        })
-      } catch (error) {
-        const label = this.canvas.jiix.getBlockLabel(jiixBlockId)
-        this.logger.error(`Error fetching diagnostics for symbol ${label}:`, error)
-      }
+      diagnostics.push(await this.diagnose(jiixBlockId))
     }
 
     if (diagnostics.length === 0) {
@@ -76,6 +84,34 @@ export class IIMathDiagnosticChecker {
     })
 
     this.modal.open()
+  }
+
+  /**
+   * Ask the client, not canvas.math: a task the server fails is shown here, reporting it as well would
+   * raise an error notification on every opening against a server without that task
+   */
+  private async diagnose(jiixBlockId: string): Promise<TSymbolDiagnostic> {
+    const diagnostic: TSymbolDiagnostic = {
+      jiixBlockId,
+      computeDiagnostic: "",
+      evaluationDiagnostic: "",
+      verificationDiagnostic: "",
+      failures: {},
+    }
+    await Promise.all(
+      DIAGNOSED_TASKS.map(async ({ task, field }) => {
+        try {
+          diagnostic[field] = await this.canvas.client.getDiagnostic(jiixBlockId, task)
+        } catch (error) {
+          this.logger.error("diagnose", { jiixBlockId, task, error })
+          diagnostic.failures[task] = {
+            code: error instanceof MathSolverError ? (error.code ?? "") : "",
+            message: (error as Error).message,
+          }
+        }
+      })
+    )
+    return diagnostic
   }
 
   /**
@@ -135,29 +171,20 @@ export class IIMathDiagnosticChecker {
       },
     }
 
-    // Get diagnostic info
-    const computeInfo = getMathDiagnosticMessage(diagnostic.computeDiagnostic, this.canvas.i18n)
-    const evalInfo = getMathDiagnosticMessage(diagnostic.evaluationDiagnostic, this.canvas.i18n)
-
-    // Numerical computation diagnostic
-    section.appendChild(
-      this.createDiagnosticSubSection(
-        `🔢 ${this.canvas.i18n.t("math.diagnostic.compute")}`,
-        diagnostic.computeDiagnostic,
-        computeInfo,
-        severityColors
+    DIAGNOSED_TASKS.forEach(({ task, field, label, icon }) => {
+      const failure = diagnostic.failures[task]
+      const info = failure
+        ? {
+            title: this.canvas.i18n.t("math.diagnostic.failed.title"),
+            message: failure.message,
+            severity: "error" as const,
+          }
+        : getMathDiagnosticMessage(diagnostic[field], this.canvas.i18n)
+      const code = failure?.code ?? diagnostic[field]
+      section.appendChild(
+        this.createDiagnosticSubSection(`${icon} ${this.canvas.i18n.t(label)}`, code, info, severityColors)
       )
-    )
-
-    // Evaluation diagnostic
-    section.appendChild(
-      this.createDiagnosticSubSection(
-        `📊 ${this.canvas.i18n.t("math.diagnostic.evaluate")}`,
-        diagnostic.evaluationDiagnostic,
-        evalInfo,
-        severityColors
-      )
-    )
+    })
 
     return section
   }
