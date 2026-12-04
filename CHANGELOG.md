@@ -12,6 +12,7 @@ Full record: [changelog/5.1.0.md](changelog/5.1.0.md)
 
 **Writing**
 - **Low-latency ink**: the stroke being written is drawn on a `desynchronized` canvas, traced again only where it changed (600+ points: 4.6 ms → 1.2 ms per frame), and runs ahead through the positions the browser predicts (`getPredictedEvents`, Chrome); INK_V2 redraws it once per frame instead of once per pen sample · [details](changelog/5.1.0.md#low-latency-ink-interactive_ink-ink_v2)
+- **Writing metrics**: `canvas.metrics(symbolIds?)` gives how the strokes were written — speed, pauses, stroke order — computed locally from their timing, nothing sent to the server · [details](changelog/5.1.0.md#writing-metrics-interactive_ink-ink_v2)
 
 **Saving**
 - **Save and resume a session**: `canvas.session.save()` / `restore(file)`, or `download("session")` for a `.iinkts` file — also in the action menu, Session › Save / Open — the content and, from server 4.6.0, the server session, so the work resumes as it was even once the server session has expired; on an older server the strokes are sent again · Try `interactive_canvas_session.html` · [details](changelog/5.1.0.md#save-and-resume-a-session-iinkts)
