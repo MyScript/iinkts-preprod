@@ -1,0 +1,2 @@
+function createUUID(){const r=(()=>{if("undefined"!=typeof crypto&&crypto.getRandomValues)return crypto.getRandomValues(new Uint8Array(16));const r=new Uint8Array(16);for(let t=0;t<16;t++)r[t]=Math.floor(256*Math.random());return r})();return r[6]=15&r[6]|64,r[8]=63&r[8]|128,Array.from(r,(r,t)=>4===t||6===t||8===t||10===t?"-":r.toString(16).padStart(2,"0")).join("")}export{createUUID};
+//# sourceMappingURL=uuid.js.map

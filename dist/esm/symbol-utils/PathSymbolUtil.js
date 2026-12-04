@@ -1,0 +1,2 @@
+import{SVGBuilder as t}from"./SVGBuilder.js";import{SymbolUtil as r}from"./SymbolUtil.js";class PathSymbolUtil extends r{getSVGElement(r){const s=this.getGroupAttributes(r),o=this.getPathAttributes(r);return t.createPath({...s,...o,...PathSymbolUtil.#t(s.transform,o.transform),d:this.getPathData(r)})}static#t(t,r){return t&&r?{transform:`${t} ${r}`}:t||r?{transform:t??r}:{}}}export{PathSymbolUtil};
+//# sourceMappingURL=PathSymbolUtil.js.map

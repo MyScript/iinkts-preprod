@@ -1,0 +1,2 @@
+import{DefaultEraserConfiguration as o}from"./EraserConfiguration.js";import{DefaultMarginConfiguration as r}from"./MarginConfiguration.js";import{DefaultMathUndoRedoConfiguration as i,DefaultSolverConfiguration as a}from"./MathConfiguration.js";const n={solver:a,margin:r,eraser:o,"undo-redo":i,mimeTypes:["application/x-latex"]};export{n as DefaultMathV2Configuration};
+//# sourceMappingURL=MathV2Configuration.js.map

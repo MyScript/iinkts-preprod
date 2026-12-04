@@ -1,0 +1,2 @@
+const i={json:"json",svg:"svg",png:"png",text:"txt",markdown:"md",mermaid:"mmd",plantuml:"puml",llm:"json",jiix:"jiix",session:"iinkts",pdf:"pdf"},n={json:"application/json",svg:"image/svg+xml",png:"image/png",text:"text/plain",markdown:"text/markdown",mermaid:"text/plain",plantuml:"text/plain",llm:"application/json",jiix:"application/vnd.myscript.jiix",session:"application/json",pdf:"application/pdf"};export{i as EXPORT_EXTENSIONS,n as EXPORT_MIME_TYPES};
+//# sourceMappingURL=TExport.js.map

@@ -1,0 +1,2 @@
+import{DefaultEraserConfiguration as r}from"./EraserConfiguration.js";import{DefaultMarginConfiguration as i}from"./MarginConfiguration.js";const o={enable:!0,"fractional-part-digits":3,"decimal-separator":".","rounding-mode":"half up","angle-unit":"rad"},a={mode:"stroke"},e={solver:o,margin:i,eraser:r,"undo-redo":a,mimeTypes:["application/vnd.myscript.jiix"]};export{e as DefaultMathConfiguration,a as DefaultMathUndoRedoConfiguration,o as DefaultSolverConfiguration};
+//# sourceMappingURL=MathConfiguration.js.map

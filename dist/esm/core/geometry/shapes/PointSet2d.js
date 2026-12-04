@@ -1,0 +1,2 @@
+import{PointsGeometry2d as t}from"./PointsGeometry2d.js";class PointSet2d extends t{constructor(t,e=0){super(t,{isClosed:!1,isFilled:!1,frameAngle:e})}overlapsBox(t){const e=t.x+t.width,o=t.y+t.height;for(const r of this.points)if(r.x>=t.x&&r.x<=e&&r.y>=t.y&&r.y<=o)return!0;return!1}transform(t){return new PointSet2d(this.mapPoints(t),this.rotatedFrameAngle(t))}}export{PointSet2d};
+//# sourceMappingURL=PointSet2d.js.map
