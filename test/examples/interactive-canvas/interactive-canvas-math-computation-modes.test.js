@@ -183,7 +183,7 @@ test.describe("Math Computation Modes", { tag: "@touch" }, () => {
     })
 
     await test.step("3. Result stays frozen — re-triggering auto-compute does not recompute an already-solved block", async () => {
-      await page.evaluate(() => rootEl.iink.math.tryAutoCompute())
+      await page.evaluate(() => rootEl.iink.math.tryAutoSolve())
       await callCanvasIdle(page)
 
       expect(await getResultStrokeIds()).toEqual(firstResultStrokeIds)

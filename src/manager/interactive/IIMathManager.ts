@@ -22,13 +22,21 @@ import type {
   TMathInteractionConfig,
   TMathResultMode,
   TMathVariableUsage,
+  TMathVerificationConfig,
 } from "./math"
 import {
   IIMathCapabilitiesSubManager,
   IIMathComputationSubManager,
   IIMathFunctionEvaluationSubManager,
   IIMathVariableSubManager,
+  IIMathVerificationSubManager,
 } from "./math"
+
+/**
+ * What one auto-solve pass does to the blocks the server offers it for
+ * @hidden
+ */
+type TAutoSolveSteps = { compute: boolean; check: boolean }
 
 /**
  * Configuration passed to {@link IIMathManager} at load time.
@@ -40,6 +48,8 @@ export type TMathConfig = {
   computation?: Partial<TMathComputationConfig>
   /** Override defaults for the variable/interaction sub-manager (showDependencyOnHover, highlightOnSelect, dimOpacity) */
   interaction?: Partial<TMathInteractionConfig>
+  /** Override defaults for the verification sub-manager (autoCheck) */
+  verification?: Partial<TMathVerificationConfig>
 }
 
 /**
@@ -60,6 +70,7 @@ export class IIMathManager extends IIAbstractManager {
   #variables: IIMathVariableSubManager
   #evaluation: IIMathFunctionEvaluationSubManager
   #capabilities: IIMathCapabilitiesSubManager
+  #verification: IIMathVerificationSubManager
 
   #isHandlingSynchronized = false
   #pendingVariableChanges: TIIHistoryVariableChange[] = []
@@ -70,6 +81,7 @@ export class IIMathManager extends IIAbstractManager {
     this.#computation = new IIMathComputationSubManager(canvas, config?.computation)
     this.#variables = new IIMathVariableSubManager(canvas, config?.interaction)
     this.#evaluation = new IIMathFunctionEvaluationSubManager(canvas)
+    this.#verification = new IIMathVerificationSubManager(canvas, config?.verification)
     this.#capabilities = new IIMathCapabilitiesSubManager(canvas, this.#variables, this.#computation, this.#evaluation)
 
     canvas.event.addSynchronizedListener(() => {
@@ -87,9 +99,8 @@ export class IIMathManager extends IIAbstractManager {
       // Mid-history, drawn results come back from the stack: a result drawn here would push a step
       // and cut off everything left to redo. A ghost is never in the stack, so it is always recomputed.
       const { autoCompute, resultMode } = this.#computation.getConfig()
-      if (autoCompute && (resultMode === "ghost" || !this.canvas.history.context.canRedo)) {
-        await this.tryAutoCompute()
-      }
+      const compute = autoCompute && (resultMode === "ghost" || !this.canvas.history.context.canRedo)
+      await this.#autoSolve({ compute, check: this.#verification.getConfig().autoCheck })
     } finally {
       this.#isHandlingSynchronized = false
     }
@@ -498,7 +509,12 @@ export class IIMathManager extends IIAbstractManager {
    * @returns `IS_TRUE`, `IS_FALSE`, or the diagnostic code explaining why the server could not decide
    */
   async checkExpression(jiixBlockId: string): Promise<TMathCheckResult> {
-    return this.getDiagnostic(jiixBlockId, "verification")
+    try {
+      return await this.canvas.trackOperation("Checking", async () => this.#verification.check(jiixBlockId))
+    } catch (error) {
+      this.canvas.manageError(error as Error)
+      throw error
+    }
   }
 
   /**
@@ -550,47 +566,82 @@ export class IIMathManager extends IIAbstractManager {
   }
 
   // ==========================================
-  // Auto-compute
+  // Verification config
   // ==========================================
 
-  async tryAutoCompute(): Promise<void> {
-    return this.canvas.trackOperation("Computing", async () => this.#tryAutoComputeInternal())
+  getVerificationConfig(): TMathVerificationConfig {
+    return this.#verification.getConfig()
   }
 
-  async #tryAutoComputeInternal(): Promise<void> {
-    this.logger.info("tryAutoCompute")
+  updateVerificationConfig(config: Partial<TMathVerificationConfig>): void {
+    this.#verification.updateConfig(config)
+  }
 
-    // A prior ink mutation (e.g. erasing/rewriting a BLOCK variable's defining stroke) clears
-    // model.exports, and nothing else guarantees it's been refreshed by the time this runs -
-    // without this, model.mathBlocks can be stale/empty and a dependent block silently never
-    // gets recomputed. export() is a no-op if the jiix export is already current.
-    await this.canvas.export(["application/vnd.myscript.jiix"])
+  // ==========================================
+  // Auto-solve
+  // ==========================================
 
-    // The server decides which blocks ask for a result: it offers numerical-computation for
-    // "2+3=" or a vertical operation with an empty result row, not for "2+3"
-    const mathBlocks = this.canvas.model.mathBlocks
-    for (const mb of mathBlocks) {
-      if (!mb.id) {
-        continue
-      }
+  /**
+   * Compute (when `computation.autoCompute`) and check (when `verification.autoCheck`) every block the
+   * server offers it for; does nothing when both are off
+   */
+  async tryAutoSolve(): Promise<void> {
+    await this.#autoSolve({
+      compute: this.#computation.getConfig().autoCompute,
+      check: this.#verification.getConfig().autoCheck,
+    })
+  }
 
-      try {
-        const actions = await this.canvas.client.getAvailableActions(mb.id)
-        if (actions?.includes("numerical-computation")) {
-          await this.#computation.computeNumericalResult(mb.id)
-        } else if (this.#computation.hasGhostStrokes(mb.id)) {
-          this.#computation.clearGhostStrokes(mb.id)
-        }
-      } catch (error) {
-        this.logger.debug("tryAutoCompute", `Cannot auto-compute "${mb.label ?? ""}":`, (error as Error).message)
-      }
+  /**
+   * Compute every block the server offers numerical computation for, whatever `computation.autoCompute` says
+   * @deprecated Use {@link tryAutoSolve}, which also checks expressions; removed in v6
+   */
+  async tryAutoCompute(): Promise<void> {
+    await this.#autoSolve({ compute: true, check: false })
+  }
+
+  async #autoSolve(steps: TAutoSolveSteps): Promise<void> {
+    if (!steps.compute && !steps.check) {
+      return
     }
-    this.canvas.selector.redrawSelectedGroup()
+    await this.canvas.trackOperation("Computing", async () => {
+      this.logger.info("autoSolve", steps)
+      // A prior ink mutation (e.g. erasing/rewriting a BLOCK variable's defining stroke) clears
+      // model.exports, and nothing else guarantees it's been refreshed by the time this runs -
+      // without this, model.mathBlocks can be stale/empty and a dependent block silently never
+      // gets recomputed. export() is a no-op if the jiix export is already current.
+      await this.canvas.export(["application/vnd.myscript.jiix"])
+      for (const mb of this.canvas.model.mathBlocks) {
+        if (mb.id) {
+          await this.#autoSolveBlock(mb.id, mb.label ?? "", steps)
+        }
+      }
+      this.canvas.selector.redrawSelectedGroup()
+    })
+  }
+
+  // The server decides which blocks ask for a result or a check: it offers numerical-computation for
+  // "2+3=" or a vertical operation with an empty result row, not for "2+3"; verification for "2+3=5"
+  async #autoSolveBlock(jiixBlockId: string, label: string, steps: TAutoSolveSteps): Promise<void> {
+    try {
+      const actions = await this.canvas.client.getAvailableActions(jiixBlockId)
+      if (steps.compute && actions.includes("numerical-computation")) {
+        await this.#computation.computeNumericalResult(jiixBlockId)
+      } else if (steps.compute && this.#computation.hasGhostStrokes(jiixBlockId)) {
+        this.#computation.clearGhostStrokes(jiixBlockId)
+      }
+      if (steps.check && actions.includes("verification")) {
+        await this.#verification.check(jiixBlockId)
+      }
+    } catch (error) {
+      this.logger.debug("autoSolve", `Cannot auto-solve "${label}":`, (error as Error).message)
+    }
   }
 
   protected onDestroy(): void {
     this.#computation.destroy()
     this.#variables.destroy()
     this.#evaluation.destroy()
+    this.#verification.destroy()
   }
 }

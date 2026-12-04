@@ -211,7 +211,7 @@ export class MathMenuAction extends SubMenuItem {
             autoCompute: value,
           })
           if (value) {
-            await canvas.math.tryAutoCompute()
+            await canvas.math.tryAutoSolve()
           }
         },
       })
