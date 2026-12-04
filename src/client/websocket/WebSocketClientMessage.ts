@@ -234,7 +234,9 @@ export type TMathDiagnosticTask = "numerical-computation" | "evaluation" | "veri
 /**
  * @group Client
  * @summary Verdict of an expression check: the `verification` diagnostic code
- * @remarks `IS_TRUE` or `IS_FALSE` when the server could decide, otherwise a diagnostic code such as `NO_VARIABLE` or `DIVISION_BY_ZERO`.
+ * @remarks `IS_TRUE` or `IS_FALSE` when the server could decide: equalities and inequalities, variables defined
+ * on a line above included. Otherwise a diagnostic code, such as `NOT_APPLICABLE` (`2+3=`, `2+3`) or
+ * `TOO_MANY_VARIABLES` (`2x+3=7`); the server offers `verification` in `available-actions` only when it can decide.
  */
 export type TMathCheckResult = "IS_TRUE" | "IS_FALSE" | (string & {})
 
