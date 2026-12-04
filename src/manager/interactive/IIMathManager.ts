@@ -1,6 +1,8 @@
 import type { TInteractiveInkCanvas } from "@/canvas"
 import type {
   TJIIXMathElement,
+  TMathCheckResult,
+  TMathDiagnosticTask,
   TMathEvaluable,
   TMathVariable,
   TMathVariableDefinition,
@@ -470,10 +472,10 @@ export class IIMathManager extends IIAbstractManager {
   /**
    * Get diagnostic result for a specific math task
    * @param jiixBlockId - The ID of the math element (jiixId)
-   * @param task - The task to diagnose (e.g., "numerical-computation", "evaluation")
+   * @param task - The task to diagnose (e.g., "numerical-computation", "evaluation", "verification")
    * @returns Promise with diagnostic result (e.g., "ALLOWED", "NOT_ALLOWED")
    */
-  async getDiagnostic(jiixBlockId: string, task: string): Promise<string> {
+  async getDiagnostic(jiixBlockId: string, task: TMathDiagnosticTask): Promise<string> {
     try {
       this.logger.info("getDiagnostic", {
         jiixBlockId,
@@ -486,6 +488,17 @@ export class IIMathManager extends IIAbstractManager {
       this.canvas.manageError(error as Error)
       throw error
     }
+  }
+
+  /**
+   * Check whether the expression of a math block holds, such as `2 + 3 = 5`
+   * @remarks Requires iink server 4.6+. The server decides: a block it does not offer `verification` for
+   * (see {@link TMathBlockCapabilities.canCheckExpression}) answers a diagnostic code or rejects.
+   * @param jiixBlockId - The ID of the math block (jiixId)
+   * @returns `IS_TRUE`, `IS_FALSE`, or the diagnostic code explaining why the server could not decide
+   */
+  async checkExpression(jiixBlockId: string): Promise<TMathCheckResult> {
+    return this.getDiagnostic(jiixBlockId, "verification")
   }
 
   /**

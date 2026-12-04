@@ -13,6 +13,8 @@ export type TMathBlockCapabilities = {
   canEditVariables: boolean
   canCompute: boolean
   canEvaluate: boolean
+  /** The server offers `verification` for the block: {@link IIMathManager.checkExpression} can decide whether it holds */
+  canCheckExpression: boolean
   hasDrawSolverOutputs: boolean
 }
 
@@ -56,6 +58,7 @@ export class IIMathCapabilitiesSubManager extends IIAbstractManager {
       canEditVariables: variables.length > 0,
       canCompute: actions?.includes("numerical-computation") ?? false,
       canEvaluate: evaluables.length > 0,
+      canCheckExpression: actions?.includes("verification") ?? false,
       hasDrawSolverOutputs: this.#computation.hasDrawSolverOutputs(jiixBlockId),
     }
     this.#cache.set(jiixBlockId, capabilities)

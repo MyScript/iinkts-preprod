@@ -1,5 +1,5 @@
 import type { TJIIXMathElement, TJIIXMathNumber } from "@/iink"
-import { IIMathManager, IIModel, JIIXElementType, JIIXMathExpressionType, StrokeUtil } from "@/iink"
+import { IIMathManager, IIModel, JIIXElementType, JIIXMathExpressionType, MathSolverError, StrokeUtil } from "@/iink"
 
 import { asCanvas, createCanvasMock } from "../../__mocks__/createCanvasMock"
 
@@ -110,6 +110,7 @@ describe("IIMathManager.ts", () => {
         canEditVariables: true,
         canCompute: true,
         canEvaluate: true,
+        canCheckExpression: false,
         hasDrawSolverOutputs: false,
       })
     })
@@ -125,6 +126,30 @@ describe("IIMathManager.ts", () => {
       await manager.getBlockCapabilities("block-1")
 
       expect(canvas.client.getAvailableActions).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe("checkExpression", () => {
+    test("asks the server for the verification diagnostic of the block", async () => {
+      const canvas = createCanvasMock()
+      const manager = new IIMathManager(asCanvas(canvas))
+      canvas.client.getDiagnostic = jest.fn().mockResolvedValue("IS_TRUE")
+
+      await expect(manager.checkExpression("block-1")).resolves.toBe("IS_TRUE")
+
+      expect(canvas.client.getDiagnostic).toHaveBeenCalledWith("block-1", "verification")
+      expect(canvas.trackOperation).toHaveBeenCalledWith("Checking", expect.any(Function))
+    })
+
+    test("reports and rethrows the error the server answers with", async () => {
+      const canvas = createCanvasMock()
+      const manager = new IIMathManager(asCanvas(canvas))
+      const error = new MathSolverError("get-diagnostic", "block-1", { type: "error", message: "not supported" })
+      canvas.client.getDiagnostic = jest.fn().mockRejectedValue(error)
+
+      await expect(manager.checkExpression("block-1")).rejects.toBe(error)
+
+      expect(canvas.manageError).toHaveBeenCalledWith(error)
     })
   })
 

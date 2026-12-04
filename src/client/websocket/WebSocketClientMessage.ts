@@ -226,6 +226,20 @@ export type TMathSolverAction = keyof TMathSolverResultMap
 
 /**
  * @group Client
+ * @summary Task a math solver diagnostic is asked for
+ * @remarks Any other task the server knows can be passed as a string. `verification` requires iink server 4.6+.
+ */
+export type TMathDiagnosticTask = "numerical-computation" | "evaluation" | "verification" | (string & {})
+
+/**
+ * @group Client
+ * @summary Verdict of an expression check: the `verification` diagnostic code
+ * @remarks `IS_TRUE` or `IS_FALSE` when the server could decide, otherwise a diagnostic code such as `NO_VARIABLE` or `DIVISION_BY_ZERO`.
+ */
+export type TMathCheckResult = "IS_TRUE" | "IS_FALSE" | (string & {})
+
+/**
+ * @group Client
  * @summary Error a math solver message carries instead of its `result`
  */
 export type TMathSolverErrorPayload = {

@@ -29,6 +29,7 @@ import type { TWebSocketClientConfiguration } from "./WebSocketClientConfigurati
 import { WebSocketClientConfiguration } from "./WebSocketClientConfiguration"
 import type {
   TInteractiveInkSessionDescriptionMessage,
+  TMathDiagnosticTask,
   TMathEvaluable,
   TMathSolverAction,
   TMathSolverResultMap,
@@ -1023,7 +1024,7 @@ export class WebSocketClient {
     return JSON.parse(await this.requestMathSolver("numerical-computation", blockId)) as TJIIXMathElement
   }
 
-  async getDiagnostic(blockId: string, task: string): Promise<string> {
+  async getDiagnostic(blockId: string, task: TMathDiagnosticTask): Promise<string> {
     return this.requestMathSolver("get-diagnostic", blockId, { task })
   }
 
