@@ -25,7 +25,24 @@ describe("assets/js/math/lines", () => {
 
   test("should keep the expression, label and box of each line", () => {
     const [line] = linesFromJiix({ elements: [math("a", "x=1", 10, 20)] })
-    expect(line).toEqual({ id: "a", label: "x=1", box: box(10, 20), expression: eq(v("x"), num(1)) })
+    expect(line).toEqual({ id: "a", label: "x=1", box: box(10, 20), strokes: [], expression: eq(v("x"), num(1)) })
+  })
+
+  test("should list the strokes of a line from every level of its expression, sorted", () => {
+    // JIIX renames its element ids when it regroups lines: the strokes say which ink a line is
+    const stroke = (id: string) => ({ type: "stroke", id: `short-${id}`, "full-id": id })
+    const expression = {
+      ...eq(v("x"), num(1)),
+      items: [stroke("s3")],
+      operands: [
+        { ...v("x"), items: [stroke("s2")] },
+        { ...num(1), items: [stroke("s1"), { type: "glyph" }] },
+      ],
+    }
+    const [line] = linesFromJiix({
+      elements: [{ type: "Math", id: "a", label: "x=1", "bounding-box": box(10, 20), expressions: [expression] }],
+    })
+    expect(line.strokes).toEqual(["s1", "s2", "s3"])
   })
 
   test("should skip shapes, text and Math elements without an expression", () => {

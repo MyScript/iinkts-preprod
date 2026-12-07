@@ -6,7 +6,7 @@
 
 import { connectionView } from "../../assets/js/connection.js"
 import { LEVELS } from "./exercises.js"
-import { judge } from "./judge.js"
+import { judge, lineKey } from "./judge.js"
 import { linesFromJiix } from "../../assets/js/math/lines.js"
 import { nextExercise } from "./playlist.js"
 import { shapeSvg } from "./shapes.js"
@@ -76,6 +76,11 @@ export class Tutor {
   /** @type {TLine[]} */
   #lines = []
   #finished = false
+  /**
+   * `lineKey` of the lines as they were at the last pause or Check: the others are still being written
+   * @type {ReadonlySet<string>}
+   */
+  #settled = new Set()
   #penDown = false
   /** No connection: what the sheet shows was recognized before it dropped, so nothing is judged */
   #hold = false
@@ -174,8 +179,9 @@ export class Tutor {
   #judge() {
     const exercise = this.#exercise
     if (!exercise) return
-    const options = { finished: this.#finished }
-    const { marks, solved } = judge(this.#lines, exercise, options)
+    // Pen resting: what the sheet shows now is what the student wrote, read again or not
+    if (this.#finished) this.#settled = new Set(this.#lines.map(lineKey))
+    const { marks, solved } = judge(this.#lines, exercise, { settled: this.#settled })
     this.overlay.render(marks)
     if (solved && !this.#solved) this.#onSolved()
   }
@@ -201,6 +207,7 @@ export class Tutor {
     this.#exercise = exercise
     this.#solved = false
     this.#finished = false
+    this.#settled = new Set()
     this.#lines = []
     this.overlay.clear()
     this.elements.banner.hidden = true
