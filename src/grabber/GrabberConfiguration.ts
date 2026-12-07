@@ -33,6 +33,13 @@ export type TGrabberConfiguration = {
   timestampFloatPrecision: number
   delayLongTouch: number
   inputMode: TGrabberInputMode
+  /**
+   * Draws the stroke being written ahead of the pointer, through the positions the browser predicts
+   * (`PointerEvent.getPredictedEvents`, Chrome). Off by default: on desktop Chrome the prediction
+   * overshoots every turn, with a mouse as with a graphics tablet pen, so the ink runs on past the
+   * pointer and flicks round at each change of direction. Never stored nor sent.
+   */
+  predictInk: boolean
 }
 
 /**
@@ -48,4 +55,5 @@ export const DefaultGrabberConfiguration: TGrabberConfiguration = {
   timestampFloatPrecision: -1,
   delayLongTouch: 500,
   inputMode: "any",
+  predictInk: false,
 }

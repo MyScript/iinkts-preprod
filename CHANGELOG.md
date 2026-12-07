@@ -11,7 +11,7 @@ Full record: [changelog/5.1.0.md](changelog/5.1.0.md)
 ## ✨ What's new
 
 **Writing**
-- **Low-latency ink**: the stroke being written is drawn on a `desynchronized` canvas, traced again only where it changed (600+ points: 4.6 ms → 1.2 ms per frame), and runs ahead through the positions the browser predicts (`getPredictedEvents`, Chrome); INK_V2 redraws it once per frame instead of once per pen sample · [details](changelog/5.1.0.md#low-latency-ink-interactive_ink-ink_v2)
+- **Low-latency ink**: the stroke being written is drawn on a `desynchronized` canvas, traced again only where it changed (600+ points: 4.6 ms → 1.2 ms per frame), and, with `grabber.predictInk` (off by default, or Pen › Predicted ink in the action menu), runs ahead through the positions the browser predicts (`getPredictedEvents`, Chrome); INK_V2 redraws it once per frame instead of once per pen sample · [details](changelog/5.1.0.md#low-latency-ink-interactive_ink-ink_v2)
 - **Writing metrics**: `canvas.metrics(symbolIds?)` gives how the strokes were written — speed, pauses, stroke order — computed locally from their timing, nothing sent to the server · [details](changelog/5.1.0.md#writing-metrics-interactive_ink-ink_v2)
 
 **Saving**
