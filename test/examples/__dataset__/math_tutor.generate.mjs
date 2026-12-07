@@ -28,6 +28,12 @@ const G = {
   A: [[[0, 40], [13, 0], [26, 40]], [[6, 24], [20, 24]]],
   "6": [[[22, 0], [10, 6], [3, 18], [2, 30], [8, 39], [18, 40], [25, 33], [24, 25], [15, 21], [6, 25], [3, 30]]],
   "×": [[[4, 16], [22, 34]], [[22, 16], [4, 34]]],
+  // A student's own tick, and a wobbly `=` the recognizer reads `≈`
+  "✓": [[[0, 22], [12, 38], [40, 0]]],
+  "≈": [
+    [[0, 20], [6, 16], [13, 22], [20, 16], [26, 20]],
+    [[0, 34], [6, 30], [13, 36], [20, 30], [26, 34]],
+  ],
 }
 
 let clock = 1000
@@ -69,6 +75,11 @@ const datasets = {
   // An equality that holds and one that does not, for the expression check
   "math_check_true.json": write("2+3=5", 150, 80),
   "math_check_false.json": write("2+3=6", 150, 200),
+  // A `1` added at the end of `2x + 3 = 7`: the student went back to the first line
+  "math_tutor_level2_step1_edit.json": write("1", 150 + 6 * 42, 80),
+  // The answer with a wobbly `=`, and the student's own tick under the answer
+  "math_tutor_level2_wobbly_answer.json": write("x≈2", 150, 240),
+  "math_tutor_level2_answer_tick.json": write("✓", 160, 320),
 }
 for (const [name, strokes] of Object.entries(datasets)) writeFileSync(`${out}/${name}`, JSON.stringify(strokes))
 console.log(Object.keys(datasets).join("\n"))

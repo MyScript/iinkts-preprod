@@ -10,6 +10,9 @@ import geometry1Unfinished from "./json/math_tutor_geometry1_unfinished.json" wi
 import geometry2Answer from "./json/math_tutor_geometry2_answer.json" with { type: "json" }
 import geometry2Step from "./json/math_tutor_geometry2_step.json" with { type: "json" }
 import geometry2Continued from "./json/math_tutor_geometry2_continued.json" with { type: "json" }
+import level2Step1Edit from "./json/math_tutor_level2_step1_edit.json" with { type: "json" }
+import level2WobblyAnswer from "./json/math_tutor_level2_wobbly_answer.json" with { type: "json" }
+import level2AnswerTick from "./json/math_tutor_level2_answer_tick.json" with { type: "json" }
 
 export default {
   /** `x = 7`, the answer to the first demo exercise `x + 5 = 12` */
@@ -19,6 +22,12 @@ export default {
   level2Step2,
   level2WrongStep2,
   level2Answer,
+  /** A `1` added at the end of `2x + 3 = 7`, read `2x + 3 = 71` */
+  level2Step1Edit,
+  /** `x = 2` written with a wobbly `=`, read `x ≈ 2` */
+  level2WobblyAnswer,
+  /** The student's own tick under `x = 2`, read `v` */
+  level2AnswerTick,
   /** The perimeter of the first demo rectangle, 6 by 4: `P = 10 + 10`, then `P = 20` */
   geometry1Unfinished,
   geometry1Answer,
