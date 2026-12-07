@@ -6,7 +6,7 @@
 
 import { connectionView } from "../../assets/js/connection.js"
 import { LEVELS } from "./exercises.js"
-import { judge, lineKey } from "./judge.js"
+import { answerWritten, judge, lineKey } from "./judge.js"
 import { linesFromJiix } from "../../assets/js/math/lines.js"
 import { nextExercise } from "./playlist.js"
 import { shapeSvg } from "./shapes.js"
@@ -34,6 +34,7 @@ import { UI } from "./strings.js"
  *   stars: HTMLElement,
  *   banner: HTMLElement,
  *   checkButton: HTMLButtonElement,
+ *   checkAtEnd: HTMLInputElement,
  *   nextButton: HTMLButtonElement,
  *   restartButton: HTMLButtonElement,
  *   connection: HTMLElement,
@@ -81,6 +82,14 @@ export class Tutor {
    * @type {ReadonlySet<string>}
    */
   #settled = new Set()
+  /**
+   * Checking at the end: `lineKey` of the lines the student asked to check, with Check or by pausing
+   * on the answer. The others show no mark.
+   * @type {ReadonlySet<string>}
+   */
+  #revealed = new Set()
+  /** Check was pressed since the pen last touched the sheet */
+  #checked = false
   #penDown = false
   /** No connection: what the sheet shows was recognized before it dropped, so nothing is judged */
   #hold = false
@@ -102,7 +111,8 @@ export class Tutor {
     elements.rootElement.addEventListener("pointerdown", () => this.#onPenDown(), { capture: true })
     elements.rootElement.addEventListener("pointerup", () => this.#onPenUp(), { capture: true })
     elements.rootElement.addEventListener("pointercancel", () => this.#onPenUp(), { capture: true })
-    elements.checkButton.addEventListener("click", () => this.#finish())
+    elements.checkButton.addEventListener("click", () => this.#finish({ checked: true }))
+    elements.checkAtEnd.addEventListener("change", () => this.#judge())
     elements.nextButton.addEventListener("click", () => this.#next())
     elements.restartButton.addEventListener("click", () => this.#load(this.#exercise))
     this.#renderLevels()
@@ -127,6 +137,7 @@ export class Tutor {
   #onPenDown() {
     this.#penDown = true
     this.#finished = false
+    this.#checked = false
     clearTimeout(this.#pauseTimer)
   }
 
@@ -155,10 +166,12 @@ export class Tutor {
     if (wasHeld && !view.hold) this.#schedulePause()
   }
 
-  #finish() {
+  /** @param {{ checked?: boolean }} [options] `checked`: the student pressed Check */
+  #finish({ checked = false } = {}) {
     clearTimeout(this.#pauseTimer)
     if (this.#hold) return
     this.#finished = true
+    this.#checked ||= checked
     this.#judge()
   }
 
@@ -181,7 +194,9 @@ export class Tutor {
     if (!exercise) return
     // Pen resting: what the sheet shows now is what the student wrote, read again or not
     if (this.#finished) this.#settled = new Set(this.#lines.map(lineKey))
-    const { marks, solved } = judge(this.#lines, exercise, { settled: this.#settled })
+    if (this.#finished && (this.#checked || answerWritten(this.#lines, exercise))) this.#revealed = this.#settled
+    const revealed = this.elements.checkAtEnd.checked ? this.#revealed : undefined
+    const { marks, solved } = judge(this.#lines, exercise, { settled: this.#settled, revealed })
     this.overlay.render(marks)
     if (solved && !this.#solved) this.#onSolved()
   }
@@ -208,6 +223,8 @@ export class Tutor {
     this.#solved = false
     this.#finished = false
     this.#settled = new Set()
+    this.#revealed = new Set()
+    this.#checked = false
     this.#lines = []
     this.overlay.clear()
     this.elements.banner.hidden = true

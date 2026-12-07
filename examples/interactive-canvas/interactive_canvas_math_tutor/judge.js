@@ -13,7 +13,7 @@
  * line keeps its check mark and asks for the calculation to be finished.
  */
 
-import { checkLines, isReadable } from "../../assets/js/math/evaluator.js"
+import { checkLines, isReadable, parseAnswer } from "../../assets/js/math/evaluator.js"
 import { isSolved } from "./exercises.js"
 import { diagnose, hintFor } from "./hints.js"
 import { DOUBTFUL, UNFINISHED } from "./strings.js"
@@ -22,7 +22,7 @@ import { DOUBTFUL, UNFINISHED } from "./strings.js"
  * @typedef {import("../../assets/js/math/evaluator.js").TExpression} TExpression
  * @typedef {import("../../assets/js/math/lines.js").TLine} TLine
  * @typedef {import("./exercises.js").TExercise} TExercise
- * @typedef {"correct" | "wrong" | "pending" | "unchecked" | "after-error"} TMarkStatus
+ * @typedef {"correct" | "wrong" | "pending" | "unchecked" | "after-error" | "quiet"} TMarkStatus
  * @typedef {{ line: TLine, status: TMarkStatus, hint?: string }} TMark
  * @typedef {{ marks: TMark[], solved: boolean }} TJudgement
  */
@@ -84,17 +84,40 @@ export function lineKey(line) {
 }
 
 /**
- * @param {TLine[]} lines in reading order
- * @param {TExercise} exercise
- * @param {{ settled: ReadonlySet<string> }} options `settled`: the `lineKey` of the lines as they
- *   were when the student last paused or pressed Check; any other line is still being written
- * @returns {TJudgement}
+ * The lines that are maths work, each with its expression the unknown spelled as the exercise does
+ * @param {TLine[]} lines
+ * @param {string} variable
  */
-export function judge(lines, exercise, { settled }) {
-  const { variable } = exercise.answer
-  const work = lines
+function workOf(lines, variable) {
+  return lines
     .map((line) => ({ line, expression: spelledAs(line.expression, variable) }))
     .filter(({ expression }) => isWork(expression, variable))
+}
+
+/**
+ * The last line of work gives the unknown a value, `x = 2`: the student gave an answer, right or not.
+ * @param {TLine[]} lines in reading order
+ * @param {TExercise} exercise
+ */
+export function answerWritten(lines, exercise) {
+  const { variable } = exercise.answer
+  const last = workOf(lines, variable).at(-1)
+  return last !== undefined && parseAnswer(last.expression)?.variable === variable
+}
+
+/**
+ * @param {TLine[]} lines in reading order
+ * @param {TExercise} exercise
+ * @param {{ settled: ReadonlySet<string>, revealed?: ReadonlySet<string> }} options
+ *   `settled`: the `lineKey` of the lines as they were when the student last paused or pressed Check;
+ *   any other line is still being written.
+ *   `revealed`, checking at the end: the `lineKey` of the lines the student asked to check; the
+ *   others keep quiet. Absent when checking as you go.
+ * @returns {TJudgement}
+ */
+export function judge(lines, exercise, { settled, revealed }) {
+  const { variable } = exercise.answer
+  const work = workOf(lines, variable)
   const expressions = work.map(({ expression }) => expression)
   const check = checkLines(expressions, exercise.solution)
   const pending = work.map(({ line }) => !settled.has(lineKey(line)))
@@ -114,5 +137,17 @@ export function judge(lines, exercise, { settled }) {
   if (!solved && last?.status === "correct" && isAbout(expressions[expressions.length - 1], variable)) {
     marks[marks.length - 1] = markOf(last.line, "correct", UNFINISHED(variable))
   }
-  return { marks, solved }
+  return revealed ? quietUnless(revealed, { marks, solved }) : { marks, solved }
+}
+
+/**
+ * Checking at the end: the lines not checked yet show nothing, and the exercise is not solved before
+ * all of them are.
+ * @param {ReadonlySet<string>} revealed
+ * @param {TJudgement} judgement
+ * @returns {TJudgement}
+ */
+function quietUnless(revealed, { marks, solved }) {
+  const shown = marks.map((mark) => (revealed.has(lineKey(mark.line)) ? mark : markOf(mark.line, "quiet")))
+  return { marks: shown, solved: solved && shown.every((mark) => mark.status !== "quiet") }
 }

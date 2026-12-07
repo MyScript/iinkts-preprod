@@ -1,7 +1,11 @@
 import type { TExpression } from "../../../../../examples/assets/js/math/evaluator.js"
 import { DEMO_EXERCISES } from "../../../../../examples/interactive-canvas/interactive_canvas_math_tutor/demo-exercises.js"
 import { measureExercise } from "../../../../../examples/interactive-canvas/interactive_canvas_math_tutor/exercises.js"
-import { judge, lineKey } from "../../../../../examples/interactive-canvas/interactive_canvas_math_tutor/judge.js"
+import {
+  answerWritten,
+  judge,
+  lineKey,
+} from "../../../../../examples/interactive-canvas/interactive_canvas_math_tutor/judge.js"
 import {
   DOUBTFUL,
   HINTS,
@@ -134,6 +138,45 @@ describe("interactive_canvas_math_tutor/judge", () => {
 
     test("should keep the unknown alone, it starts a line", () => {
       expect(statuses(judgeLines(toLines(v("x")), exercise, { finished: true }))).toEqual(["unchecked"])
+    })
+  })
+
+  describe("check at the end", () => {
+    // Marks show only on the lines the student asked to check: Check, or a pause on the answer
+    const lines = toLines(twoXPlusThreeEqualsSeven, twoXEqualsTen, eq(v("x"), num(5)))
+    const settled = settledOf(lines)
+
+    test("should keep quiet on lines not checked yet, and not call the exercise solved", () => {
+      const solvedLines = toLines(twoXPlusThreeEqualsSeven, twoXEqualsFour, eq(v("x"), num(2)))
+      const result = judge(solvedLines, exercise, { settled: settledOf(solvedLines), revealed: new Set() })
+      expect(statuses(result)).toEqual(["quiet", "quiet", "quiet"])
+      expect(result.marks.map((mark) => mark.hint)).toEqual([undefined, undefined, undefined])
+      expect(result.solved).toBe(false)
+    })
+
+    test("should mark the lines once checked, as when checking as you go", () => {
+      const result = judge(lines, exercise, { settled, revealed: settled })
+      expect(result).toEqual(judge(lines, exercise, { settled }))
+      expect(statuses(result)).toEqual(["correct", "wrong", "after-error"])
+    })
+
+    test("should keep quiet on a line written after the check", () => {
+      const result = judge(lines, exercise, { settled, revealed: settledOf(lines.slice(0, 2)) })
+      expect(statuses(result)).toEqual(["correct", "wrong", "quiet"])
+    })
+  })
+
+  describe("answerWritten", () => {
+    test("should see the unknown given a value on the last line of work", () => {
+      expect(answerWritten(toLines(twoXPlusThreeEqualsSeven, eq(v("x"), num(2))), exercise)).toBe(true)
+      expect(answerWritten(toLines(eq(v("X"), num(9)), v("v")), exercise)).toBe(true)
+    })
+
+    test("should not see an answer in a step, an unfinished line or another letter", () => {
+      expect(answerWritten(toLines(twoXPlusThreeEqualsSeven, twoXEqualsFour), exercise)).toBe(false)
+      expect(answerWritten(toLines(eq(v("x"), missing)), exercise)).toBe(false)
+      expect(answerWritten(toLines(eq(v("y"), num(2))), exercise)).toBe(false)
+      expect(answerWritten([], exercise)).toBe(false)
     })
   })
 

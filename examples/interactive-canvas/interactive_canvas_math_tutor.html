@@ -102,6 +102,7 @@
 
       .tutor-actions { display: flex; align-items: center; gap: var(--ex-space-sm); }
       .tutor-stars { font-weight: 600; color: var(--ex-accent-orange); white-space: nowrap; }
+      .tutor-check-mode { display: flex; align-items: center; gap: 4px; font-size: 13px; white-space: nowrap; cursor: pointer; }
       .tutor-actions button {
         height: 36px;
         padding: 0 var(--ex-space-md);
@@ -275,7 +276,7 @@
           <div class="ex-panel-item-desc">The right margin shows what the machine reads on each line: if a line turns amber or gets a question mark, check there first whether it read you right.</div>
         </div>
         <div class="ex-panel-item">
-          <div class="ex-panel-item-desc">A line is judged when you pause, or press <strong>Check</strong>: never while you are writing it, even when you go back to an earlier line.</div>
+          <div class="ex-panel-item-desc">A line is judged when you pause, or press <strong>Check</strong>: never while you are writing it, even when you go back to an earlier line. With <strong>Check at the end</strong>, marks wait for <strong>Check</strong> or a pause on your answer.</div>
         </div>
         <div class="ex-panel-item">
           <div class="ex-panel-item-desc">With a pen, your palm is ignored (<code>grabber.inputMode: "auto"</code>).</div>
@@ -293,6 +294,7 @@
             <span id="connection" class="tutor-connection"></span>
             <span id="stars" class="tutor-stars"></span>
             <button id="restartBtn">Start over</button>
+            <label class="tutor-check-mode"><input type="checkbox" id="checkAtEnd" /> <span id="checkAtEndLabel"></span></label>
             <button id="checkBtn">Check</button>
             <button id="nextBtn">Next exercise</button>
           </div>
@@ -328,6 +330,7 @@
       document.getElementById("rotate").textContent = UI.rotate
       document.getElementById("restartBtn").textContent = UI.restart
       document.getElementById("checkBtn").textContent = UI.check
+      document.getElementById("checkAtEndLabel").textContent = UI.checkAtEnd
       document.getElementById("nextBtn").textContent = UI.next
 
       const overlay = new TutorOverlay(document.getElementById("overlay"), rootElement, window.katex)
@@ -340,6 +343,7 @@
           stars: document.getElementById("stars"),
           banner: document.getElementById("banner"),
           checkButton: document.getElementById("checkBtn"),
+          checkAtEnd: document.getElementById("checkAtEnd"),
           nextButton: document.getElementById("nextBtn"),
           restartButton: document.getElementById("restartBtn"),
           connection: document.getElementById("connection"),

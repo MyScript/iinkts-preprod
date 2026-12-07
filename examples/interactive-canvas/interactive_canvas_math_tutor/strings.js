@@ -107,7 +107,8 @@ export const UI = {
   stars: (count) => `${count} solved`,
   rotate: "Turn your tablet to landscape to start.",
   /** A slip gets a dot, not a cross: where to look again, the hint says what */
-  marks: { correct: "✓", wrong: "•", unchecked: "?", pending: "…", "after-error": "" },
+  marks: { correct: "✓", wrong: "•", unchecked: "?", pending: "…", "after-error": "", quiet: "" },
+  checkAtEnd: "Check at the end",
 }
 
 /** Text of the figures */
