@@ -8,6 +8,7 @@ import type {
   TSavedSessionInfo,
   TSessionStorageUnavailableReason,
 } from "@/manager"
+import type { TView } from "@/renderer"
 import type { TStyle } from "@/style"
 import type { TBaseSymbol, TStroke, TSymbol } from "@/symbol"
 /**
@@ -83,6 +84,11 @@ export enum CanvasEventName {
    * pinch, `zoomToFit`); the detail is the new zoom
    */
   ZOOM_CHANGED = "zoom-changed",
+  /**
+   * @remarks event emitted after the view moved (zoom, pan, view box, resize), with the new view,
+   * see {@link TView}. INTERACTIVE_INK only.
+   */
+  VIEW_CHANGED = "view-changed",
   /**
    * @remarks event emitted after mode change
    */
@@ -320,6 +326,19 @@ export class CanvasEvent extends EventTarget {
     this.addEventListener(
       CanvasEventName.CHANGES_COMMITTED,
       (evt: unknown) => callback((evt as CustomEvent).detail as TIIChangesCommitted),
+      { signal: this.abortController.signal }
+    )
+  }
+
+  emitViewChanged(view: TView): void {
+    this.#logger.debug("emitViewChanged", { view })
+    this.emit(CanvasEventName.VIEW_CHANGED, view)
+  }
+  addViewChangedListener(callback: (view: TView) => void): void {
+    this.#logger.info("addViewChangedListener", { callback })
+    this.addEventListener(
+      CanvasEventName.VIEW_CHANGED,
+      (evt: unknown) => callback((evt as CustomEvent).detail as TView),
       { signal: this.abortController.signal }
     )
   }

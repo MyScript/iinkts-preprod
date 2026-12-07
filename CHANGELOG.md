@@ -39,6 +39,7 @@ Full record: [changelog/5.1.0.md](changelog/5.1.0.md)
 - **Migration codemod**: `npx -p typescript -p iink-ts iink-ts-migrate src/` upgrades code written for 3.x or 4.x: renames, `*Ops` moved to their util, export methods, CSS classes; marks with `// TODO(iink-ts-migrate):` what needs a person · [details](changelog/5.1.0.md#migration-codemod-iink-ts-migrate) · [migration](MIGRATION.md#migrate-automatically-iink-ts-migrate)
 
 **Interface**
+- **Overlay your own elements on the canvas**: `canvas.documentToClient(point)` / `clientToDocument(point)` convert between document and page coordinates whatever the zoom and pan, and the `view-changed` event (`{ viewBox, zoom }`) fires on every zoom, pan or resize, whoever moved the view. `addViewChangedListener`, `CanvasEventName.VIEW_CHANGED`, `TView`, `SVGRenderer.onViewChanged` · [details](changelog/5.1.0.md#view-coordinates-and-view-changed-event-interactive_ink)
 - **UI translations**: every label follows the recognition language, English and French built in, any other supplied by the integrator. `canvas.i18n`, `configuration.translations` · [details](changelog/5.1.0.md#ui-translations-interactive_ink-ink_v2)
 - **Pen style and zoom events**: `PEN_STYLE_CHANGED` and `ZOOM_CHANGED`, the latter whatever changed the zoom (menu, keyboard, wheel, pinch, `zoomToFit`) · [details](changelog/5.1.0.md#pen-style-and-zoom-events-interactive_ink)
 

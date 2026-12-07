@@ -226,6 +226,7 @@ export class InteractiveInkCanvas extends AbstractCanvas {
     )
 
     this.renderer = new SVGRenderer(this.#configuration.rendering, (zoom) => this.event.emitZoomChanged(zoom))
+    this.renderer.onViewChanged = (view) => this.event.emitViewChanged(view)
 
     this.#model = new IIModel()
 
@@ -1515,14 +1516,34 @@ export class InteractiveInkCanvas extends AbstractCanvas {
       return
     }
     event.preventDefault()
-    const center = this.#clientToDocument(event.clientX, event.clientY)
+    const center = this.clientToDocument({ x: event.clientX, y: event.clientY })
     this.importImage(file, center ? { center } : undefined).catch(() => undefined)
   }
 
-  /** A point of the page, in document coordinates: through the inverse of the layer's screen matrix */
-  #clientToDocument(clientX: number, clientY: number): TPoint | undefined {
+  /**
+   * A point of the page — the `clientX` / `clientY` of a pointer event — in document coordinates,
+   * where symbols live, whatever the zoom and pan.
+   * @returns undefined while the canvas is not laid out (detached or hidden)
+   */
+  clientToDocument(point: TPoint): TPoint | undefined {
     const m = this.renderer.layer.getScreenCTM?.()?.inverse()
-    return m ? { x: m.a * clientX + m.c * clientY + m.e, y: m.b * clientX + m.d * clientY + m.f } : undefined
+    return m ? this.#throughScreenMatrix(m, point) : undefined
+  }
+
+  /**
+   * A point of the document in page coordinates, to place your own element over the canvas
+   * (`position: fixed` at that point, or subtract the container's `getBoundingClientRect()`).
+   * Moves with the view: listen to `view-changed` to follow it.
+   * @returns undefined while the canvas is not laid out (detached or hidden)
+   */
+  documentToClient(point: TPoint): TPoint | undefined {
+    const m = this.renderer.layer.getScreenCTM?.()
+    return m ? this.#throughScreenMatrix(m, point) : undefined
+  }
+
+  /** `getScreenCTM()` hands a DOMMatrix, or an SVGMatrix in WebKit, which has no point method: apply it by hand */
+  #throughScreenMatrix(m: DOMMatrixReadOnly | SVGMatrix, { x, y }: TPoint): TPoint {
+    return { x: m.a * x + m.c * y + m.e, y: m.b * x + m.d * y + m.f }
   }
 
   protected handleWheel = (event: WheelEvent): void => {
