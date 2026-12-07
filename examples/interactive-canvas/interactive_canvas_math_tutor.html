@@ -24,7 +24,9 @@
       :root {
         --tutor-margin-width: 260px;
         --tutor-correct: var(--ex-success);
-        --tutor-wrong: var(--ex-error);
+        /* A slip is shown in amber, not red: a student afraid of red marks stops writing intermediate steps.
+           A dark amber, so the white hint text stays readable. */
+        --tutor-wrong: #b45309;
         --tutor-muted: var(--ex-text-muted);
         /* The canvas stacks its own layers: everything drawn over the ink sits above them */
         --tutor-over-ink: 50;
@@ -100,6 +102,7 @@
 
       .tutor-actions { display: flex; align-items: center; gap: var(--ex-space-sm); }
       .tutor-stars { font-weight: 600; color: var(--ex-accent-orange); white-space: nowrap; }
+      .tutor-check-mode { display: flex; align-items: center; gap: 4px; font-size: 13px; white-space: nowrap; cursor: pointer; }
       .tutor-actions button {
         height: 36px;
         padding: 0 var(--ex-space-md);
@@ -152,7 +155,7 @@
         color: var(--tutor-muted);
       }
       .tutor-mark.is-correct { color: var(--tutor-correct); }
-      .tutor-mark.is-wrong { color: var(--tutor-wrong); }
+      .tutor-mark.is-wrong { color: var(--tutor-wrong); font-size: 30px; }
       .tutor-highlight {
         border-radius: var(--ex-radius-sm);
         background: color-mix(in srgb, var(--tutor-wrong) 14%, transparent);
@@ -171,6 +174,8 @@
       }
       /* On a line that holds but is not finished: a nudge, not an error */
       .tutor-hint.is-correct { background: var(--ex-primary); }
+      /* On a line likely misread: a question, not an error */
+      .tutor-hint.is-unchecked { background: var(--tutor-muted); }
       .tutor-reading {
         right: var(--ex-space-sm);
         width: calc(var(--tutor-margin-width) - 2 * var(--ex-space-sm));
@@ -268,10 +273,10 @@
         </div>
         <div class="ex-panel-divider"></div>
         <div class="ex-panel-item">
-          <div class="ex-panel-item-desc">The right margin shows what the machine reads on each line: if a line turns red, check there first whether it read you right.</div>
+          <div class="ex-panel-item-desc">The right margin shows what the machine reads on each line: if a line turns amber or gets a question mark, check there first whether it read you right.</div>
         </div>
         <div class="ex-panel-item">
-          <div class="ex-panel-item-desc">A line is judged once you start the next one. The last line is judged when you pause, or press <strong>Check</strong>.</div>
+          <div class="ex-panel-item-desc">A line is judged when you pause, or press <strong>Check</strong>: never while you are writing it, even when you go back to an earlier line. With <strong>Check at the end</strong>, marks wait for <strong>Check</strong> or a pause on your answer.</div>
         </div>
         <div class="ex-panel-item">
           <div class="ex-panel-item-desc">With a pen, your palm is ignored (<code>grabber.inputMode: "auto"</code>).</div>
@@ -289,6 +294,7 @@
             <span id="connection" class="tutor-connection"></span>
             <span id="stars" class="tutor-stars"></span>
             <button id="restartBtn">Start over</button>
+            <label class="tutor-check-mode"><input type="checkbox" id="checkAtEnd" /> <span id="checkAtEndLabel"></span></label>
             <button id="checkBtn">Check</button>
             <button id="nextBtn">Next exercise</button>
           </div>
@@ -324,6 +330,7 @@
       document.getElementById("rotate").textContent = UI.rotate
       document.getElementById("restartBtn").textContent = UI.restart
       document.getElementById("checkBtn").textContent = UI.check
+      document.getElementById("checkAtEndLabel").textContent = UI.checkAtEnd
       document.getElementById("nextBtn").textContent = UI.next
 
       const overlay = new TutorOverlay(document.getElementById("overlay"), rootElement, window.katex)
@@ -336,6 +343,7 @@
           stars: document.getElementById("stars"),
           banner: document.getElementById("banner"),
           checkButton: document.getElementById("checkBtn"),
+          checkAtEnd: document.getElementById("checkAtEnd"),
           nextButton: document.getElementById("nextBtn"),
           restartButton: document.getElementById("restartBtn"),
           connection: document.getElementById("connection"),

@@ -32,6 +32,9 @@ export const HINTS = {
 export const UNFINISHED = (variable) =>
   `Right so far. Now finish the calculation: ${variable} = one number (π can stay, as in 8π).`
 
+/** A line read with what it cannot hold (`≈`, another letter than the unknown): likely misread, never marked wrong */
+export const DOUBTFUL = "I can't check this line. If the reading in the margin is not what you wrote, write it again."
+
 /** The shape names, as the prompts use them */
 const SHAPE_NAMES = {
   square: "square",
@@ -103,7 +106,9 @@ export const UI = {
   /** @param {number} count */
   stars: (count) => `${count} solved`,
   rotate: "Turn your tablet to landscape to start.",
-  marks: { correct: "✓", wrong: "✗", unchecked: "?", pending: "…", "after-error": "" },
+  /** A slip gets a dot, not a cross: where to look again, the hint says what */
+  marks: { correct: "✓", wrong: "•", unchecked: "?", pending: "…", "after-error": "", quiet: "" },
+  checkAtEnd: "Check at the end",
 }
 
 /** Text of the figures */

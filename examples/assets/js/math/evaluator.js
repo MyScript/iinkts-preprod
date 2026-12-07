@@ -69,6 +69,22 @@ const OPERATIONS = {
 }
 
 /**
+ * Whether every part of the expression is something it can compute: numbers, π and e, the given
+ * variables, its operations, and a side not written yet. A tick read `v`, a wobbly `=` read `≈`
+ * or a pen tap read `.` is not: such a line was likely misread.
+ * @param {TExpression} expression
+ * @param {string[]} variables
+ * @returns {boolean}
+ */
+export function isReadable(expression, variables) {
+  if (isPi(expression) || expression.type === "number" || expression.type === "missing") return true
+  if (expression.type === "variable") return expression.label !== undefined && variables.includes(expression.label)
+  if (expression.type === "symbol") return expression.label !== undefined && expression.label in SYMBOLS
+  const known = expression.type === "=" || expression.type in OPERATIONS
+  return known && (expression.operands ?? []).every((operand) => isReadable(operand, variables))
+}
+
+/**
  * The numeric value of an expression, or undefined when it cannot be computed (unknown
  * variable, unsupported operation, division by zero…).
  * @param {TExpression} expression

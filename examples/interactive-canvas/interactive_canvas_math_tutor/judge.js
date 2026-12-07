@@ -3,24 +3,26 @@
  * Turns the lines a student wrote into what the page shows: a mark per line, a hint on the first
  * wrong one, and whether the exercise is solved.
  *
- * The last line is only judged once the student paused or pressed Check. Judging it while it is
- * being written flashes a red mark on `2x =` before the right side exists, and even a line that
- * already reads as a final answer may not be: `x = 12` reads `x = 1` until the 2 is drawn.
+ * A line is only judged once the student paused or pressed Check with it as it is now. Judging a
+ * line while it is being written flashes a red mark on `2x =` before the right side exists, and
+ * even a line that already reads as a final answer may not be: `x = 12` reads `x = 1` until the 2
+ * is drawn. That holds for any line, not only the last one: the student may go back to an earlier
+ * line, and writing below a line can change how the recognizer reads it.
  *
  * A reasoning that holds but stops before the result (`P = (4 + 6) × 2`) is not solved: its last
  * line keeps its check mark and asks for the calculation to be finished.
  */
 
-import { checkLines } from "../../assets/js/math/evaluator.js"
+import { checkLines, isReadable, parseAnswer } from "../../assets/js/math/evaluator.js"
 import { isSolved } from "./exercises.js"
 import { diagnose, hintFor } from "./hints.js"
-import { UNFINISHED } from "./strings.js"
+import { DOUBTFUL, UNFINISHED } from "./strings.js"
 
 /**
  * @typedef {import("../../assets/js/math/evaluator.js").TExpression} TExpression
  * @typedef {import("../../assets/js/math/lines.js").TLine} TLine
  * @typedef {import("./exercises.js").TExercise} TExercise
- * @typedef {"correct" | "wrong" | "pending" | "unchecked" | "after-error"} TMarkStatus
+ * @typedef {"correct" | "wrong" | "pending" | "unchecked" | "after-error" | "quiet"} TMarkStatus
  * @typedef {{ line: TLine, status: TMarkStatus, hint?: string }} TMark
  * @typedef {{ marks: TMark[], solved: boolean }} TJudgement
  */
@@ -51,6 +53,18 @@ function isAbout(expression, variable) {
 }
 
 /**
+ * The line holds a number or the unknown: it is maths the student works with. A tick (read `v`),
+ * a pen tap (read `.`) or a lone sign is not, and gets no mark.
+ * @param {TExpression} expression
+ * @param {string} variable
+ * @returns {boolean}
+ */
+function isWork(expression, variable) {
+  if (expression.type === "number" || (expression.type === "variable" && expression.label === variable)) return true
+  return (expression.operands ?? []).some((operand) => isWork(operand, variable))
+}
+
+/**
  * @param {TLine} line
  * @param {TMarkStatus} status
  * @param {string} [hint]
@@ -61,30 +75,79 @@ function markOf(line, status, hint) {
 }
 
 /**
+ * What a line is, ink and reading: it changes whenever the student writes in it or the
+ * recognizer reads it differently.
+ * @param {TLine} line
+ */
+export function lineKey(line) {
+  return `${line.strokes.join(",")}|${line.label}`
+}
+
+/**
+ * The lines that are maths work, each with its expression the unknown spelled as the exercise does
+ * @param {TLine[]} lines
+ * @param {string} variable
+ */
+function workOf(lines, variable) {
+  return lines
+    .map((line) => ({ line, expression: spelledAs(line.expression, variable) }))
+    .filter(({ expression }) => isWork(expression, variable))
+}
+
+/**
+ * The last line of work gives the unknown a value, `x = 2`: the student gave an answer, right or not.
  * @param {TLine[]} lines in reading order
  * @param {TExercise} exercise
- * @param {{ finished: boolean }} options `finished`: the student is done with the last line
+ */
+export function answerWritten(lines, exercise) {
+  const { variable } = exercise.answer
+  const last = workOf(lines, variable).at(-1)
+  return last !== undefined && parseAnswer(last.expression)?.variable === variable
+}
+
+/**
+ * @param {TLine[]} lines in reading order
+ * @param {TExercise} exercise
+ * @param {{ settled: ReadonlySet<string>, revealed?: ReadonlySet<string> }} options
+ *   `settled`: the `lineKey` of the lines as they were when the student last paused or pressed Check;
+ *   any other line is still being written.
+ *   `revealed`, checking at the end: the `lineKey` of the lines the student asked to check; the
+ *   others keep quiet. Absent when checking as you go.
  * @returns {TJudgement}
  */
-export function judge(lines, exercise, { finished }) {
+export function judge(lines, exercise, { settled, revealed }) {
   const { variable } = exercise.answer
-  const expressions = lines.map((line) => spelledAs(line.expression, variable))
+  const work = workOf(lines, variable)
+  const expressions = work.map(({ expression }) => expression)
   const check = checkLines(expressions, exercise.solution)
-  const lastPending = !finished
+  const pending = work.map(({ line }) => !settled.has(lineKey(line)))
   let errorSeen = false
-  const marks = lines.map((line, index) => {
+  const marks = work.map(({ line, expression }, index) => {
     if (errorSeen) return markOf(line, "after-error")
-    if (lastPending && index === lines.length - 1) return markOf(line, "pending")
+    if (pending[index]) return markOf(line, "pending")
     const { verdict } = check.verdicts[index]
+    if (verdict === "unchecked") return markOf(line, verdict, isReadable(expression, [variable]) ? undefined : DOUBTFUL)
     if (verdict !== "wrong") return markOf(line, verdict)
     errorSeen = true
     const mistake = diagnose(expressions[index], expressions[index - 1], exercise.solution, exercise.traps)
     return markOf(line, "wrong", hintFor(mistake, exercise.hint))
   })
-  const solved = !lastPending && isSolved(exercise, check)
+  const solved = !pending.includes(true) && isSolved(exercise, check)
   const last = marks[marks.length - 1]
   if (!solved && last?.status === "correct" && isAbout(expressions[expressions.length - 1], variable)) {
     marks[marks.length - 1] = markOf(last.line, "correct", UNFINISHED(variable))
   }
-  return { marks, solved }
+  return revealed ? quietUnless(revealed, { marks, solved }) : { marks, solved }
+}
+
+/**
+ * Checking at the end: the lines not checked yet show nothing, and the exercise is not solved before
+ * all of them are.
+ * @param {ReadonlySet<string>} revealed
+ * @param {TJudgement} judgement
+ * @returns {TJudgement}
+ */
+function quietUnless(revealed, { marks, solved }) {
+  const shown = marks.map((mark) => (revealed.has(lineKey(mark.line)) ? mark : markOf(mark.line, "quiet")))
+  return { marks: shown, solved: solved && shown.every((mark) => mark.status !== "quiet") }
 }

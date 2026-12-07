@@ -8,15 +8,19 @@
  *
  * A side not written yet comes as an empty slot: `A =` before its result. A line written without
  * its left side, `= 24` under `A = 6 × 4`, goes on from the line above and reads `A = 24`.
+ *
+ * A line keeps the ids of its strokes: JIIX renames its elements when it regroups lines, the
+ * strokes say which ink a line is.
  */
 
 /**
  * @typedef {import("./evaluator.js").TBox} TBox
  * @typedef {import("./evaluator.js").TExpression} TExpression
- * @typedef {Omit<TExpression, "operands"> & { operands?: (TJiixExpression | null)[] }} TJiixExpression
+ * @typedef {{ type: string, "full-id"?: string }} TJiixItem
+ * @typedef {Omit<TExpression, "operands"> & { operands?: (TJiixExpression | null)[], items?: TJiixItem[] }} TJiixExpression
  * @typedef {{ type: string, id: string, label?: string, "bounding-box"?: TBox, expressions?: TJiixExpression[] }} TJiixElement
  * @typedef {{ elements?: TJiixElement[] }} TJiix
- * @typedef {{ id: string, label: string, box: TBox, expression: TExpression }} TLine
+ * @typedef {{ id: string, label: string, box: TBox, strokes: string[], expression: TExpression }} TLine
  * @typedef {Omit<TLine, "expression"> & { expression: TJiixExpression }} TWrittenLine
  */
 
@@ -62,6 +66,18 @@ function continued(expression, above) {
 }
 
 /**
+ * @param {TJiixExpression | null | undefined} expression
+ * @returns {string[]}
+ */
+function strokesOf(expression) {
+  if (!expression) return []
+  const own = (expression.items ?? []).flatMap((item) =>
+    item.type === "stroke" && item["full-id"] ? [item["full-id"]] : []
+  )
+  return [...own, ...(expression.operands ?? []).flatMap(strokesOf)]
+}
+
+/**
  * @param {TJiixElement} element
  * @returns {TWrittenLine | undefined}
  */
@@ -69,7 +85,8 @@ function toLine(element) {
   const expression = element.expressions?.[0]
   const box = element["bounding-box"]
   if (element.type !== "Math" || !expression || !box) return undefined
-  return { id: element.id, label: element.label ?? "", box, expression }
+  const strokes = strokesOf(expression).sort()
+  return { id: element.id, label: element.label ?? "", box, strokes, expression }
 }
 
 /**

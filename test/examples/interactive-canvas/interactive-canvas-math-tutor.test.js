@@ -41,11 +41,70 @@ test.describe("Interactive ink canvas Math Tutor", { tag: "@slow" }, () => {
 
     await expect(page.locator(".tutor-mark.is-wrong")).toHaveCount(1, { timeout: VERDICT_TIMEOUT })
     await expect(page.locator(".tutor-mark.is-correct")).toHaveCount(1)
+    // A slip is an amber dot, not a red cross
+    await expect(page.locator(".tutor-mark.is-wrong")).toHaveText("•")
     await expect(page.locator(".tutor-hint")).toHaveText(
       "Watch the sign: a term changes sign when it moves to the other side."
     )
     await expect(page.locator(".tutor-reading.is-wrong")).toContainText("10")
     await expect(page.locator("#banner")).toBeHidden()
+  })
+
+  test("should not judge an earlier line the student goes back to before the pen rests", async ({ page }) => {
+    test.setTimeout(120 * 1000)
+    await levelButton(page, "Algebra", 2).click()
+    await writeStrokes(page, tutor.level2Step1)
+    await writeStrokes(page, tutor.level2Step2)
+    await expect(page.locator(".tutor-mark.is-correct")).toHaveCount(2, { timeout: VERDICT_TIMEOUT })
+
+    // The new reading lands well before the pause (PAUSE_MS after the pen up): it shows unjudged
+    await writeStrokes(page, tutor.level2Step1Edit)
+    await expect(page.locator(".tutor-reading").first()).toContainText("71", { timeout: VERDICT_TIMEOUT })
+    await expect(page.locator(".tutor-mark").first()).toHaveClass(/is-pending/)
+    await expect(page.locator(".tutor-mark").nth(1)).toHaveClass(/is-correct/)
+
+    await expect(page.locator(".tutor-mark.is-wrong")).toHaveCount(1, { timeout: VERDICT_TIMEOUT })
+  })
+
+  test("should ask about a line read with a wobbly equals, never mark it wrong", async ({ page }) => {
+    test.setTimeout(120 * 1000)
+    await levelButton(page, "Algebra", 2).click()
+    await writeStrokes(page, tutor.level2Step1)
+    await writeStrokes(page, tutor.level2Step2)
+    await writeStrokes(page, tutor.level2WobblyAnswer)
+
+    await expect(page.locator(".tutor-mark.is-unchecked")).toHaveCount(1, { timeout: VERDICT_TIMEOUT })
+    await expect(page.locator(".tutor-hint.is-unchecked")).toHaveText(
+      "I can't check this line. If the reading in the margin is not what you wrote, write it again."
+    )
+    await expect(page.locator(".tutor-mark.is-wrong")).toHaveCount(0)
+    await expect(page.locator("#banner")).toBeHidden()
+  })
+
+  test("should solve the exercise with the student's own tick under the answer", async ({ page }) => {
+    test.setTimeout(120 * 1000)
+    await levelButton(page, "Algebra", 2).click()
+    await writeStrokes(page, tutor.level2Step1)
+    await writeStrokes(page, tutor.level2Step2)
+    await writeStrokes(page, tutor.level2Answer)
+    await writeStrokes(page, tutor.level2AnswerTick)
+
+    await expect(page.locator("#banner")).toBeVisible({ timeout: VERDICT_TIMEOUT })
+    await expect(page.locator(".tutor-mark")).toHaveCount(3)
+    await expect(page.locator(".tutor-mark.is-correct")).toHaveCount(3)
+  })
+
+  test("should keep the marks for Check when checking at the end", async ({ page }) => {
+    await levelButton(page, "Algebra", 2).click()
+    await page.getByLabel("Check at the end").check()
+    await writeStrokes(page, tutor.level2Step1)
+    await writeStrokes(page, tutor.level2WrongStep2)
+    await expect(page.locator(".tutor-mark.is-quiet")).toHaveCount(2, { timeout: VERDICT_TIMEOUT })
+    await expect(page.locator(".tutor-hint")).toHaveCount(0)
+
+    await page.getByRole("button", { name: "Check", exact: true }).click()
+    await expect(page.locator(".tutor-mark.is-wrong")).toHaveCount(1)
+    await expect(page.locator(".tutor-mark.is-correct")).toHaveCount(1)
   })
 
   test("should start over, solve the exercise and move on to the next one", async ({ page }) => {
