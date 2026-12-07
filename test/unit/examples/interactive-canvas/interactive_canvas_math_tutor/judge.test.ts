@@ -2,7 +2,11 @@ import type { TExpression } from "../../../../../examples/assets/js/math/evaluat
 import { DEMO_EXERCISES } from "../../../../../examples/interactive-canvas/interactive_canvas_math_tutor/demo-exercises.js"
 import { measureExercise } from "../../../../../examples/interactive-canvas/interactive_canvas_math_tutor/exercises.js"
 import { judge, lineKey } from "../../../../../examples/interactive-canvas/interactive_canvas_math_tutor/judge.js"
-import { HINTS, UNFINISHED } from "../../../../../examples/interactive-canvas/interactive_canvas_math_tutor/strings.js"
+import {
+  DOUBTFUL,
+  HINTS,
+  UNFINISHED,
+} from "../../../../../examples/interactive-canvas/interactive_canvas_math_tutor/strings.js"
 import { add, eq, missing, mul, num, pi, twoXPlusThreeEqualsSeven, v } from "../../assets/js/math/fixtures"
 
 describe("interactive_canvas_math_tutor/judge", () => {
@@ -107,6 +111,49 @@ describe("interactive_canvas_math_tutor/judge", () => {
 
   test("should not be solved without any line", () => {
     expect(judgeLines([], exercise, { finished: true })).toEqual({ marks: [], solved: false })
+  })
+
+  describe("marks that are no maths", () => {
+    // What the recognizer makes of them, on preprod: a tick `v`, a pen tap `.`, a lone `=` with no sides
+    const tick = v("v")
+    const tap = { type: "symbol", label: "." }
+    const lonelyEquals = eq(missing, missing)
+
+    test("should give no mark to a tick, a tap or a lone sign", () => {
+      const lines = toLines(twoXPlusThreeEqualsSeven, tick, tap, lonelyEquals)
+      expect(judgeLines(lines, exercise, { finished: true }).marks.map((mark) => mark.line.id)).toEqual(["line-0"])
+    })
+
+    test("should solve the exercise with the student's own tick after the answer", () => {
+      const result = judgeLines(toLines(twoXPlusThreeEqualsSeven, twoXEqualsFour, eq(v("x"), num(2)), tick), exercise, {
+        finished: true,
+      })
+      expect(statuses(result)).toEqual(["correct", "correct", "correct"])
+      expect(result.solved).toBe(true)
+    })
+
+    test("should keep the unknown alone, it starts a line", () => {
+      expect(statuses(judgeLines(toLines(v("x")), exercise, { finished: true }))).toEqual(["unchecked"])
+    })
+  })
+
+  describe("doubtful read", () => {
+    test("should ask about a line read with what it cannot be, never mark it wrong", () => {
+      // A wobbly `=` comes back `≈`; another letter than the unknown is a misread
+      const wobbly = judgeLines(toLines({ type: "≈", operands: [v("x"), num(2)] }), exercise, { finished: true })
+      expect(wobbly.marks[0]).toMatchObject({ status: "unchecked", hint: DOUBTFUL })
+      const letter = judgeLines(toLines(eq(v("x"), add(num(1), v("z")))), exercise, { finished: true })
+      expect(letter.marks[0]).toMatchObject({ status: "unchecked", hint: DOUBTFUL })
+    })
+
+    test("should not ask about a line that is only unfinished", () => {
+      const lines = toLines(twoXPlusThreeEqualsSeven, eq(v("x"), missing), add(num(1), num(2)))
+      expect(judgeLines(lines, exercise, { finished: true }).marks.map((mark) => mark.hint)).toEqual([
+        undefined,
+        undefined,
+        undefined,
+      ])
+    })
   })
 
   describe("unfinished result", () => {

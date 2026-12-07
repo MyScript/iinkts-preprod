@@ -171,6 +171,8 @@
       }
       /* On a line that holds but is not finished: a nudge, not an error */
       .tutor-hint.is-correct { background: var(--ex-primary); }
+      /* On a line likely misread: a question, not an error */
+      .tutor-hint.is-unchecked { background: var(--tutor-muted); }
       .tutor-reading {
         right: var(--ex-space-sm);
         width: calc(var(--tutor-margin-width) - 2 * var(--ex-space-sm));

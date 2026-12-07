@@ -13,10 +13,10 @@
  * line keeps its check mark and asks for the calculation to be finished.
  */
 
-import { checkLines } from "../../assets/js/math/evaluator.js"
+import { checkLines, isReadable } from "../../assets/js/math/evaluator.js"
 import { isSolved } from "./exercises.js"
 import { diagnose, hintFor } from "./hints.js"
-import { UNFINISHED } from "./strings.js"
+import { DOUBTFUL, UNFINISHED } from "./strings.js"
 
 /**
  * @typedef {import("../../assets/js/math/evaluator.js").TExpression} TExpression
@@ -53,6 +53,18 @@ function isAbout(expression, variable) {
 }
 
 /**
+ * The line holds a number or the unknown: it is maths the student works with. A tick (read `v`),
+ * a pen tap (read `.`) or a lone sign is not, and gets no mark.
+ * @param {TExpression} expression
+ * @param {string} variable
+ * @returns {boolean}
+ */
+function isWork(expression, variable) {
+  if (expression.type === "number" || (expression.type === "variable" && expression.label === variable)) return true
+  return (expression.operands ?? []).some((operand) => isWork(operand, variable))
+}
+
+/**
  * @param {TLine} line
  * @param {TMarkStatus} status
  * @param {string} [hint]
@@ -80,14 +92,18 @@ export function lineKey(line) {
  */
 export function judge(lines, exercise, { settled }) {
   const { variable } = exercise.answer
-  const expressions = lines.map((line) => spelledAs(line.expression, variable))
+  const work = lines
+    .map((line) => ({ line, expression: spelledAs(line.expression, variable) }))
+    .filter(({ expression }) => isWork(expression, variable))
+  const expressions = work.map(({ expression }) => expression)
   const check = checkLines(expressions, exercise.solution)
-  const pending = lines.map((line) => !settled.has(lineKey(line)))
+  const pending = work.map(({ line }) => !settled.has(lineKey(line)))
   let errorSeen = false
-  const marks = lines.map((line, index) => {
+  const marks = work.map(({ line, expression }, index) => {
     if (errorSeen) return markOf(line, "after-error")
     if (pending[index]) return markOf(line, "pending")
     const { verdict } = check.verdicts[index]
+    if (verdict === "unchecked") return markOf(line, verdict, isReadable(expression, [variable]) ? undefined : DOUBTFUL)
     if (verdict !== "wrong") return markOf(line, verdict)
     errorSeen = true
     const mistake = diagnose(expressions[index], expressions[index - 1], exercise.solution, exercise.traps)

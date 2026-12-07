@@ -3,9 +3,26 @@ import {
   checkLines,
   evaluate,
   isFinalValue,
+  isReadable,
   parseAnswer,
 } from "../../../../../../examples/assets/js/math/evaluator.js"
-import { add, div, eq, frac, mul, neg, num, op, pi, sqrt, sub, sup, twoXPlusThreeEqualsSeven, v } from "./fixtures"
+import {
+  add,
+  div,
+  eq,
+  frac,
+  missing,
+  mul,
+  neg,
+  num,
+  op,
+  pi,
+  sqrt,
+  sub,
+  sup,
+  twoXPlusThreeEqualsSeven,
+  v,
+} from "./fixtures"
 
 describe("assets/js/math/evaluator", () => {
   describe("evaluate", () => {
@@ -67,6 +84,29 @@ describe("assets/js/math/evaluator", () => {
 
     test("should read a chain by its last member", () => {
       expect(parseAnswer(eq(v("P"), add(num(12), num(8)), num(20)))).toEqual({ variable: "P", value: 20 })
+    })
+  })
+
+  describe("isReadable", () => {
+    test("should read what it can compute: numbers, π, the given variables and its operations", () => {
+      expect(isReadable(twoXPlusThreeEqualsSeven, ["x"])).toBe(true)
+      expect(isReadable(eq(v("A"), mul(pi, sup(num(3), num(2)))), ["A"])).toBe(true)
+      expect(isReadable(eq(v("x"), frac(sqrt(num(16)), neg(num(2)))), ["x"])).toBe(true)
+    })
+
+    test("should read a side not written yet", () => {
+      expect(isReadable(eq(v("x"), missing), ["x"])).toBe(true)
+    })
+
+    test("should not read a variable it was not given", () => {
+      // A tick is read `v`, a quickly written 2 can come back `z`
+      expect(isReadable(eq(v("x"), add(num(1), v("z"))), ["x"])).toBe(false)
+    })
+
+    test("should not read an operation or a symbol it does not know", () => {
+      // A wobbly `=` is read `≈`, a pen tap `.`
+      expect(isReadable(op("≈", v("x"), num(7)), ["x"])).toBe(false)
+      expect(isReadable(eq(v("x"), { type: "symbol", label: "." }), ["x"])).toBe(false)
     })
   })
 
