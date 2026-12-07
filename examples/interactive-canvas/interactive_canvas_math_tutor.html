@@ -24,7 +24,9 @@
       :root {
         --tutor-margin-width: 260px;
         --tutor-correct: var(--ex-success);
-        --tutor-wrong: var(--ex-error);
+        /* A slip is shown in amber, not red: a student afraid of red marks stops writing intermediate steps.
+           A dark amber, so the white hint text stays readable. */
+        --tutor-wrong: #b45309;
         --tutor-muted: var(--ex-text-muted);
         /* The canvas stacks its own layers: everything drawn over the ink sits above them */
         --tutor-over-ink: 50;
@@ -152,7 +154,7 @@
         color: var(--tutor-muted);
       }
       .tutor-mark.is-correct { color: var(--tutor-correct); }
-      .tutor-mark.is-wrong { color: var(--tutor-wrong); }
+      .tutor-mark.is-wrong { color: var(--tutor-wrong); font-size: 30px; }
       .tutor-highlight {
         border-radius: var(--ex-radius-sm);
         background: color-mix(in srgb, var(--tutor-wrong) 14%, transparent);
@@ -270,7 +272,7 @@
         </div>
         <div class="ex-panel-divider"></div>
         <div class="ex-panel-item">
-          <div class="ex-panel-item-desc">The right margin shows what the machine reads on each line: if a line turns red, check there first whether it read you right.</div>
+          <div class="ex-panel-item-desc">The right margin shows what the machine reads on each line: if a line turns amber or gets a question mark, check there first whether it read you right.</div>
         </div>
         <div class="ex-panel-item">
           <div class="ex-panel-item-desc">A line is judged when you pause, or press <strong>Check</strong>: never while you are writing it, even when you go back to an earlier line.</div>
