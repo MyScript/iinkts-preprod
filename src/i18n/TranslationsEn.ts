@@ -177,6 +177,7 @@ export const TranslationsEn = {
   "menu.action.pen.smoothing": "Smoothing",
   "menu.action.pen.speedResponse": "Speed response",
   "menu.action.pen.none": "none",
+  "menu.action.pen.predictInk": "Predicted ink",
   "menu.action.gesture": "Gesture",
   "menu.action.gesture.detect": "Detect gesture",
   "menu.action.gesture.onDetection": "Action on detection",

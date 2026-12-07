@@ -9,6 +9,7 @@ export type TPenActionItemsConfig = {
   angle?: boolean
   smoothing?: boolean
   speed?: boolean
+  predict?: boolean
 }
 /** @group Menu */
 export type TPenActionConfig = boolean | TPenActionItemsConfig
@@ -38,6 +39,9 @@ const SPEEDS = [0, 0.5, 0.9, 1.6, 2.4]
  *
  * An item that the current nib does not read is disabled rather than hidden — which nib answers to
  * which setting is itself worth showing.
+ *
+ * Predicted ink is the exception: it is `configuration.grabber.predictInk`, how the stroke in
+ * progress is drawn, not a style the stroke keeps.
  */
 export class PenMenuAction extends SubMenuItem {
   constructor(canvas: TInteractiveInkCanvas, idPrefix = "ms-menu-action", itemsConfig?: TPenActionItemsConfig) {
@@ -105,6 +109,18 @@ export class PenMenuAction extends SubMenuItem {
         getValue: (c: TInteractiveInkCanvas) => String(readSetting(c, "penSpeed", PEN_NIBS[currentNib(c)].speed)),
         setValue: (c: TInteractiveInkCanvas, value: string) => {
           c.penStyle = { penSpeed: Number(value) }
+        },
+      })
+    }
+
+    if (enabled("predict")) {
+      config.items.push({
+        type: "checkbox",
+        id: `${idPrefix}-pen-predict`,
+        label: canvas.i18n.t("menu.action.pen.predictInk"),
+        getValue: (c: TInteractiveInkCanvas) => c.configuration.grabber.predictInk,
+        setValue: (c: TInteractiveInkCanvas, value: boolean) => {
+          c.configuration.grabber.predictInk = value
         },
       })
     }

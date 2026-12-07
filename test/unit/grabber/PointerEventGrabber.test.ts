@@ -232,7 +232,7 @@ describe("PointerEventGrabber.ts", () => {
     })
 
     test("should hand the browser's predicted samples to the last move of the batch only", () => {
-      const g = new PointerEventGrabber(DefaultGrabberConfiguration)
+      const g = new PointerEventGrabber({ ...DefaultGrabberConfiguration, predictInk: true })
       g.onPointerMove = jest.fn()
       g.attach(wrapperHTML)
       wrapperHTML.dispatchEvent(
@@ -258,6 +258,30 @@ describe("PointerEventGrabber.ts", () => {
         expect.objectContaining({ x: 15, y: 15 }),
         expect.objectContaining({ x: 20, y: 20 }),
       ])
+      g.detach()
+    })
+
+    test("should leave predictedPointers out unless predictInk is on", () => {
+      const g = new PointerEventGrabber(DefaultGrabberConfiguration)
+      g.onPointerMove = jest.fn()
+      g.attach(wrapperHTML)
+      wrapperHTML.dispatchEvent(
+        new LeftClickEventMock("pointerdown", { pointerType: "pen", clientX: 0, clientY: 0, pressure: 1 })
+      )
+      const sample = (x: number) =>
+        new LeftClickEventMock("pointermove", { pointerType: "pen", clientX: x, clientY: x, pressure: 1 })
+
+      wrapperHTML.dispatchEvent(
+        new LeftClickEventMock("pointermove", {
+          pointerType: "pen",
+          clientX: 10,
+          clientY: 10,
+          pressure: 1,
+          predictedEvents: [sample(15), sample(20)],
+        })
+      )
+
+      expect((g.onPointerMove as jest.Mock).mock.calls[0][0]).not.toHaveProperty("predictedPointers")
       g.detach()
     })
 

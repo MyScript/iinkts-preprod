@@ -292,8 +292,14 @@ export class PointerEventGrabber {
     })
   }
 
-  /** The browser's prediction belongs to the batch as a whole, so it rides on its last sample. */
+  /**
+   * The browser's prediction belongs to the batch as a whole, so it rides on its last sample. Only
+   * with {@link TGrabberConfiguration.predictInk}.
+   */
   protected attachPredictedPointers(pointerInfo: TPointerInfo, evt: PointerEvent): void {
+    if (!this.configuration.predictInk) {
+      return
+    }
     const predicted = typeof evt.getPredictedEvents === "function" ? evt.getPredictedEvents() : []
     if (predicted.length) {
       pointerInfo.predictedPointers = predicted.map((event) => this.getPointerInfos(event).pointer)

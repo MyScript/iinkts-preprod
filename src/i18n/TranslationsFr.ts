@@ -180,6 +180,7 @@ export const TranslationsFr = {
   "menu.action.pen.smoothing": "Lissage",
   "menu.action.pen.speedResponse": "Sensibilité à la vitesse",
   "menu.action.pen.none": "aucun",
+  "menu.action.pen.predictInk": "Encre prédite",
   "menu.action.gesture": "Gestes",
   "menu.action.gesture.detect": "Détecter les gestes",
   "menu.action.gesture.onDetection": "Action à la détection",
