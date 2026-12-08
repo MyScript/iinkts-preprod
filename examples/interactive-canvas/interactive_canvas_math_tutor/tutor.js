@@ -9,7 +9,7 @@ import { LEVELS } from "./exercises.js"
 import { answerWritten, judge, lineKey } from "./judge.js"
 import { linesFromJiix } from "../../assets/js/math/lines.js"
 import { nextExercise } from "./playlist.js"
-import { shapeSvg } from "./shapes.js"
+import { placeIllustration, shapeSvg } from "./shapes.js"
 import { UI } from "./strings.js"
 
 /**
@@ -22,6 +22,7 @@ import { UI } from "./strings.js"
  * @typedef {{
  *   exportAs: (format: "jiix") => Promise<TJiix>,
  *   clear: () => Promise<unknown>,
+ *   createSymbols: (symbols: unknown[]) => Promise<unknown>,
  *   connectionState: TConnectionState,
  *   event: EventTarget & { addConnectionStateChangedListener: (callback: (state: TConnectionState) => void) => void },
  * }} TTutorCanvas
@@ -62,6 +63,9 @@ export const MATH_RECOGNITION = {
   },
 }
 
+/** Where a hand-drawn illustration starts on the sheet, wherever it was originally drawn */
+const ILLUSTRATION_ORIGIN = { x: 40, y: 40 }
+
 export class Tutor {
   /** @type {TTutorCanvas | undefined} */
   #canvas
@@ -70,7 +74,7 @@ export class Tutor {
   /** @type {TLevel} */
   #level = "algebra-1"
   /** @type {Record<TLevel, number>} */
-  #played = { "algebra-1": 0, "algebra-2": 0, "geometry-1": 0, "geometry-2": 0 }
+  #played = { "algebra-1": 0, "algebra-2": 0, "geometry-1": 0, "geometry-2": 0, "geometry-3": 0 }
   /** Ids of the exercises solved this session: solving one again after Start over counts once */
   #solvedIds = new Set()
   #solved = false
@@ -98,6 +102,12 @@ export class Tutor {
   #renderQueue = Promise.resolve()
   /** Bumped on every new exercise: an export still in flight for the previous one is dropped */
   #generation = 0
+  /**
+   * Ids of the strokes of the exercise's own illustration, pre-drawn on the sheet: given data,
+   * never the student's own work, so judging leaves them out.
+   * @type {ReadonlySet<string>}
+   */
+  #illustrationStrokeIds = new Set()
 
   /**
    * @param {TTutorElements} elements
@@ -181,7 +191,7 @@ export class Tutor {
       .then(async () => {
         const jiix = await this.#canvas?.exportAs("jiix")
         if (generation !== this.#generation) return
-        this.#lines = linesFromJiix(jiix)
+        this.#lines = linesFromJiix(jiix).filter((line) => !this.#isIllustrationLine(line))
         // No pause re-armed here: it counts from the last pen up, not from when the server
         // answered. An export landing after the pause is judged as finished right away.
         this.#judge()
@@ -199,6 +209,14 @@ export class Tutor {
     const { marks, solved } = judge(this.#lines, exercise, { settled: this.#settled, revealed })
     this.overlay.render(marks)
     if (solved && !this.#solved) this.#onSolved()
+  }
+
+  /**
+   * A line made only of the illustration's own strokes: the given data, not the student's work.
+   * @param {TLine} line
+   */
+  #isIllustrationLine(line) {
+    return line.strokes.length > 0 && line.strokes.every((id) => this.#illustrationStrokeIds.has(id))
   }
 
   #onSolved() {
@@ -231,6 +249,7 @@ export class Tutor {
     this.elements.nextButton.classList.remove("is-ready")
     this.#renderStatement(exercise)
     await this.#canvas?.clear()
+    await this.#loadIllustration(exercise)
   }
 
   /** @param {TExercise} exercise */
@@ -245,6 +264,21 @@ export class Tutor {
     } catch {
       this.elements.statement.textContent = exercise.tex
     }
+  }
+
+  /**
+   * An exercise with its own illustration gets it pre-drawn as real ink on the sheet, in place of
+   * the usual blank page: a right triangle with its legs already written, say, Pythagoras left to
+   * find. Its strokes are excluded from judging — they are the exercise's own data, not the
+   * student's reasoning.
+   * @param {TExercise} exercise
+   */
+  async #loadIllustration(exercise) {
+    const illustration = exercise.kind === "measure" ? exercise.illustration : undefined
+    this.#illustrationStrokeIds = new Set(
+      (illustration ?? []).flatMap((symbol) => ("pointers" in symbol && symbol.id ? [symbol.id] : []))
+    )
+    if (illustration) await this.#canvas?.createSymbols(placeIllustration(illustration, ILLUSTRATION_ORIGIN))
   }
 
   /** One group per track, its levels numbered from 1 */

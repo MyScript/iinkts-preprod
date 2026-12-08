@@ -4,6 +4,7 @@
  * generated exercises.
  */
 
+import pythagoreIllustration from "../../assets/datas/pythagore.json" with { type: "json" }
 import { linearExercise, measureExercise } from "./exercises.js"
 
 /** @type {import("./exercises.js").TExercise[]} */
@@ -26,4 +27,17 @@ export const DEMO_EXERCISES = [
   measureExercise("demo-geometry-2-2", { type: "square", side: 5 }, "area"),
   measureExercise("demo-geometry-2-3", { type: "right-triangle", legs: [6, 8] }, "area"),
   measureExercise("demo-geometry-2-4", { type: "circle", radius: 3 }, "area", "A = πr² = π × 3²: finish with A = 9π."),
+  {
+    ...measureExercise(
+      "demo-geometry-3-1",
+      { type: "right-triangle", legs: [3, 4] },
+      "hypotenuse",
+      "c² = 3² + 4² = 9 + 16 = 25, so c = 5."
+    ),
+    // Pre-drawn on the sheet itself, as real ink: a right triangle with its two legs written
+    // by hand, the hypotenuse left blank for the student to find
+    illustration: pythagoreIllustration,
+  },
+  measureExercise("demo-geometry-3-2", { type: "right-triangle", legs: [6, 8] }, "hypotenuse"),
+  measureExercise("demo-geometry-3-3", { type: "right-triangle", legs: [5, 12] }, "hypotenuse"),
 ]

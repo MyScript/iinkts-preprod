@@ -1,5 +1,7 @@
+import type { TInkSymbol } from "../../../../../examples/interactive-canvas/interactive_canvas_math_tutor/shapes.js"
 import {
   measure,
+  placeIllustration,
   shapeFigure,
   shapeSvg,
   triangleCorners,
@@ -17,6 +19,7 @@ describe("interactive_canvas_math_tutor/shapes", () => {
       expect(measure({ type: "circle", radius: 3 }, "area").value).toBeCloseTo(9 * Math.PI)
       expect(measure({ type: "right-triangle", legs: [3, 4] }, "perimeter").value).toBe(12)
       expect(measure({ type: "right-triangle", legs: [3, 4] }, "area").value).toBe(6)
+      expect(measure({ type: "right-triangle", legs: [3, 4] }, "hypotenuse").value).toBe(5)
       expect(measure({ type: "triangle", sides: [5, 6, 7] }, "perimeter").value).toBe(18)
     })
 
@@ -26,6 +29,9 @@ describe("interactive_canvas_math_tutor/shapes", () => {
         { mistake: "area", expected: 20, written: 24 },
       ])
       expect(measure({ type: "triangle", sides: [5, 6, 7] }, "perimeter").traps).toEqual([])
+      expect(measure({ type: "right-triangle", legs: [3, 4] }, "hypotenuse").traps).toEqual([
+        { mistake: "legs-sum", expected: 5, written: 7 },
+      ])
     })
   })
 
@@ -73,6 +79,51 @@ describe("interactive_canvas_math_tutor/shapes", () => {
     test("should draw the longest side at the same size, whatever the values", () => {
       const width = (svg: SVGElement) => Number(svg.getAttribute("width"))
       expect(width(shapeSvg({ type: "square", side: 2 }))).toBe(width(shapeSvg({ type: "square", side: 12 })))
+    })
+  })
+
+  describe("placeIllustration", () => {
+    const triangle = [
+      { id: "edge-1", start: { x: 700, y: 300 }, end: { x: 700, y: 550 } },
+      {
+        id: "shape-1",
+        points: [
+          { x: 700, y: 500 },
+          { x: 750, y: 500 },
+          { x: 750, y: 550 },
+          { x: 700, y: 550 },
+        ],
+      },
+      {
+        id: "stroke-1",
+        pointers: [
+          { x: 950, y: 580, dt: 0, p: 0.5 },
+          { x: 960, y: 590, dt: 10, p: 0.5 },
+        ],
+      },
+    ]
+
+    test("should move every symbol by the same amount, so the figure starts at the origin", () => {
+      const placed = placeIllustration<TInkSymbol>(triangle, { x: 10, y: 20 })
+      expect(placed[0]).toMatchObject({ start: { x: 10, y: 20 }, end: { x: 10, y: 270 } })
+      expect(placed[1].points).toEqual([
+        { x: 10, y: 220 },
+        { x: 60, y: 220 },
+        { x: 60, y: 270 },
+        { x: 10, y: 270 },
+      ])
+      expect(placed[2].pointers?.[0]).toMatchObject({ x: 260, y: 300 })
+    })
+
+    test("should keep every other field untouched", () => {
+      const placed = placeIllustration<TInkSymbol>(triangle, { x: 0, y: 0 })
+      expect(placed[0].id).toBe("edge-1")
+      expect(placed[2].pointers?.[0]).toMatchObject({ dt: 0, p: 0.5 })
+    })
+
+    test("should leave a symbol with no point untouched", () => {
+      const opaque: TInkSymbol = { id: "other-1" }
+      expect(placeIllustration([...triangle, opaque], { x: 0, y: 0 }).at(-1)).toEqual(opaque)
     })
   })
 })

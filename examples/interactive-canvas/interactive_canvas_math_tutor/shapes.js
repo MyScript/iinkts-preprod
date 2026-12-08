@@ -21,7 +21,7 @@ import { FIGURE_UI } from "./strings.js"
  *   | { type: "right-triangle", legs: [number, number] }
  *   | { type: "triangle", sides: [number, number, number] }
  * )} TShapeSpec
- * @typedef {"perimeter" | "area"} TQuantity
+ * @typedef {"perimeter" | "area" | "hypotenuse"} TQuantity
  * @typedef {import("./hints.js").TTrap} TTrap
  */
 
@@ -196,12 +196,14 @@ export function measure(shape, quantity) {
     }
     case "right-triangle": {
       const [a, b] = shape.legs
-      return quantity === "perimeter"
-        ? result(a + b + hypotenuse(shape), [["missing-side", a + b]])
-        : result((a * b) / 2, [
-            ["triangle-half", a * b],
-            ["perimeter-for-area", a + b + hypotenuse(shape)],
-          ])
+      if (quantity === "area") {
+        return result((a * b) / 2, [
+          ["triangle-half", a * b],
+          ["perimeter-for-area", a + b + hypotenuse(shape)],
+        ])
+      }
+      if (quantity === "hypotenuse") return result(hypotenuse(shape), [["legs-sum", a + b]])
+      return result(a + b + hypotenuse(shape), [["missing-side", a + b]])
     }
     case "triangle":
       return result(
@@ -285,6 +287,23 @@ function drawFigure(svg, figure, project) {
 }
 
 /**
+ * A projection fitting a set of points into the prompt box, the longest side always the same size.
+ * @param {TPoint[]} points
+ * @returns {{ width: number, height: number, project: (point: TPoint) => TPoint }}
+ */
+function fitToPrompt(points) {
+  const xs = points.map((point) => point.x)
+  const ys = points.map((point) => point.y)
+  const [left, top] = [Math.min(...xs), Math.min(...ys)]
+  const scale = PROMPT_SIZE / Math.max(Math.max(...xs) - left, Math.max(...ys) - top)
+  return {
+    width: (Math.max(...xs) - left) * scale + 2 * PROMPT_MARGIN,
+    height: (Math.max(...ys) - top) * scale + 2 * PROMPT_MARGIN,
+    project: (point) => ({ x: (point.x - left) * scale + PROMPT_MARGIN, y: (point.y - top) * scale + PROMPT_MARGIN }),
+  }
+}
+
+/**
  * The shape next to the prompt, its longest side always the same size.
  * @param {TShapeSpec} shape
  * @returns {SVGElement}
@@ -298,12 +317,7 @@ export function shapeSvg(shape) {
       { x: center.x + radius, y: center.y + radius },
     ]),
   ]
-  const xs = points.map((point) => point.x)
-  const ys = points.map((point) => point.y)
-  const [left, top] = [Math.min(...xs), Math.min(...ys)]
-  const scale = PROMPT_SIZE / Math.max(Math.max(...xs) - left, Math.max(...ys) - top)
-  const width = (Math.max(...xs) - left) * scale + 2 * PROMPT_MARGIN
-  const height = (Math.max(...ys) - top) * scale + 2 * PROMPT_MARGIN
+  const { width, height, project } = fitToPrompt(points)
   const svg = svgElement("svg", {
     class: "tutor-given-figure",
     viewBox: `0 0 ${width} ${height}`,
@@ -312,9 +326,59 @@ export function shapeSvg(shape) {
     role: "img",
     "aria-label": FIGURE_UI.describe(shape),
   })
-  drawFigure(svg, figure, (point) => ({
-    x: (point.x - left) * scale + PROMPT_MARGIN,
-    y: (point.y - top) * scale + PROMPT_MARGIN,
-  }))
+  drawFigure(svg, figure, project)
   return svg
+}
+
+/**
+ * @typedef {{ id?: string, start?: TPoint, end?: TPoint, points?: TPoint[], pointers?: TPoint[] }} TInkSymbol
+ *   the parts of a symbol a hand-drawn illustration needs, as `canvas.exportAs("json")` returns
+ *   it — whatever else it carries (style, timing…) travels along untouched
+ */
+
+/**
+ * @param {TPoint} point
+ * @param {TPoint} by
+ * @returns {TPoint}
+ */
+function shiftPoint(point, by) {
+  return { ...point, x: point.x + by.x, y: point.y + by.y }
+}
+
+/**
+ * Moves every point a symbol holds by the same amount — an edge's ends, a shape's corners, or a
+ * stroke's pointers — leaving everything else (id, style, timing) untouched.
+ * @template {TInkSymbol} T
+ * @param {T} symbol
+ * @param {TPoint} by
+ * @returns {T}
+ */
+function shiftSymbol(symbol, by) {
+  if (symbol.start && symbol.end) return { ...symbol, start: shiftPoint(symbol.start, by), end: shiftPoint(symbol.end, by) }
+  if (symbol.points) return { ...symbol, points: symbol.points.map((point) => shiftPoint(point, by)) }
+  if (symbol.pointers) return { ...symbol, pointers: symbol.pointers.map((point) => shiftPoint(point, by)) }
+  return symbol
+}
+
+/**
+ * Moves a hand-drawn illustration so it starts at `origin`: `canvas.exportAs("json")` keeps the
+ * absolute position it was drawn at, which has no reason to fit the sheet it is replayed onto.
+ * @template {TInkSymbol} T
+ * @param {T[]} symbols
+ * @param {TPoint} origin
+ * @returns {T[]}
+ */
+export function placeIllustration(symbols, origin) {
+  const points = symbols.flatMap((symbol) => [
+    symbol.start,
+    symbol.end,
+    ...(symbol.points ?? []),
+    ...(symbol.pointers ?? []),
+  ])
+  const real = /** @type {TPoint[]} */ (points.filter((point) => point !== undefined))
+  const by = {
+    x: origin.x - Math.min(...real.map((point) => point.x)),
+    y: origin.y - Math.min(...real.map((point) => point.y)),
+  }
+  return symbols.map((symbol) => shiftSymbol(symbol, by))
 }

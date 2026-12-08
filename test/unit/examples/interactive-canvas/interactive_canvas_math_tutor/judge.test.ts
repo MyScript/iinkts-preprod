@@ -256,7 +256,7 @@ describe("interactive_canvas_math_tutor/judge", () => {
   describe("typical mistakes of a shape", () => {
     const hintOf = (
       shape: Parameters<typeof measureExercise>[1],
-      quantity: "perimeter" | "area",
+      quantity: "perimeter" | "area" | "hypotenuse",
       written: TExpression
     ) => judgeLines(toLines(written), measureExercise("m", shape, quantity), { finished: true }).marks[0].hint
     const rectangle = { type: "rectangle", width: 3, height: 4 } as const
@@ -285,6 +285,11 @@ describe("interactive_canvas_math_tutor/judge", () => {
       expect(hintOf({ type: "circle", radius: 3 }, "perimeter", eq(v("P"), mul(num(3), pi)))).toBe(
         HINTS["radius-for-diameter"]
       )
+    })
+
+    test("should spot a hypotenuse that is just the sum of the two legs", () => {
+      const triangle: Parameters<typeof measureExercise>[1] = { type: "right-triangle", legs: [3, 4] }
+      expect(hintOf(triangle, "hypotenuse", eq(v("c"), num(7)))).toBe(HINTS["legs-sum"])
     })
   })
 })

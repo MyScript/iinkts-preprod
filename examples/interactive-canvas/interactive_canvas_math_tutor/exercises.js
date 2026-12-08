@@ -6,6 +6,7 @@
  * Algebra 2: two-step equation (`ax + b = c`), solved over several lines.
  * Geometry 1: a shape next to the prompt, its perimeter to find.
  * Geometry 2: a shape next to the prompt, its area to find.
+ * Geometry 3: a right triangle with its two legs given, its hypotenuse to find with Pythagoras.
  *
  * Every exercise ends on its result: `P = 20`, not `P = (4 + 6) × 2`.
  */
@@ -20,11 +21,16 @@ import { EXERCISE_HINTS, FORMULA_HINTS, PROMPTS } from "./strings.js"
  * @typedef {import("./hints.js").TTrap} TTrap
  * @typedef {import("./shapes.js").TShapeSpec} TShapeSpec
  * @typedef {import("./shapes.js").TQuantity} TQuantity
+ * @typedef {import("./shapes.js").TInkSymbol} TInkSymbol
  * @typedef {"algebra" | "geometry"} TTrack
- * @typedef {"algebra-1" | "algebra-2" | "geometry-1" | "geometry-2"} TLevel
+ * @typedef {"algebra-1" | "algebra-2" | "geometry-1" | "geometry-2" | "geometry-3"} TLevel
  * @typedef {{ id: string, level: TLevel, prompt: string, hint: string, solution: TScope, answer: TAnswer, traps?: TTrap[] }} TExerciseBase
  * @typedef {TExerciseBase & { kind: "equation", tex: string, params: { a: number, b: number, c: number } }} TEquationExercise
- * @typedef {TExerciseBase & { kind: "measure", shape: TShapeSpec, quantity: TQuantity }} TMeasureExercise
+ * @typedef {TExerciseBase & {
+ *   kind: "measure", shape: TShapeSpec, quantity: TQuantity,
+ *   illustration?: TInkSymbol[],
+ * }} TMeasureExercise an `illustration`, when present, is drawn as real ink on the sheet itself —
+ *   not next to the prompt — before the student writes
  * @typedef {TEquationExercise | TMeasureExercise} TExercise
  */
 
@@ -34,6 +40,7 @@ export const LEVELS = /** @type {const} */ ([
   { level: "algebra-2", track: "algebra", number: 2 },
   { level: "geometry-1", track: "geometry", number: 1 },
   { level: "geometry-2", track: "geometry", number: 2 },
+  { level: "geometry-3", track: "geometry", number: 3 },
 ])
 
 /** Integer-sided right triangles, small enough to compute by hand */
@@ -96,8 +103,8 @@ export function linearExercise(id, level, a, b, x, hint) {
 }
 
 /**
- * The perimeter is `P` on Geometry 1, the area `A` on Geometry 2: the student writes no other
- * letter, so `a` and `A` never have to be told apart in handwriting.
+ * The perimeter is `P` on Geometry 1, the area `A` on Geometry 2, the hypotenuse `c` on Geometry 3:
+ * the student writes no other letter, so `a`/`A` and `c` never have to be told apart in handwriting.
  * @param {string} id
  * @param {TShapeSpec} shape
  * @param {TQuantity} quantity
@@ -105,11 +112,12 @@ export function linearExercise(id, level, a, b, x, hint) {
  * @returns {TMeasureExercise}
  */
 export function measureExercise(id, shape, quantity, hint) {
-  const variable = quantity === "area" ? "A" : "P"
+  const variable = quantity === "area" ? "A" : quantity === "hypotenuse" ? "c" : "P"
   const { value, traps } = measure(shape, quantity)
+  const level = quantity === "perimeter" ? "geometry-1" : quantity === "area" ? "geometry-2" : "geometry-3"
   return {
     id,
-    level: quantity === "perimeter" ? "geometry-1" : "geometry-2",
+    level,
     kind: "measure",
     prompt: PROMPTS.measure(shape.type, quantity),
     shape,
@@ -201,6 +209,8 @@ function randomShape(types, random) {
 const PERIMETER_SHAPES = /** @type {const} */ (["square", "rectangle", "circle", "right-triangle", "triangle"])
 /** A triangle that is not right gives no height: its area cannot be found from its sides alone */
 const AREA_SHAPES = /** @type {const} */ (["square", "rectangle", "circle", "right-triangle"])
+/** Only a right triangle has a hypotenuse to find with Pythagoras */
+const HYPOTENUSE_SHAPES = /** @type {const} */ (["right-triangle"])
 
 /**
  * @param {TLevel} level
@@ -210,9 +220,9 @@ const AREA_SHAPES = /** @type {const} */ (["square", "rectangle", "circle", "rig
 export function generateExercise(level, random = Math.random) {
   if (level === "algebra-1" || level === "algebra-2") return generateLinear(level, random)
   const id = `generated-${++generatedCount}`
-  return level === "geometry-1"
-    ? measureExercise(id, randomShape(PERIMETER_SHAPES, random), "perimeter")
-    : measureExercise(id, randomShape(AREA_SHAPES, random), "area")
+  if (level === "geometry-1") return measureExercise(id, randomShape(PERIMETER_SHAPES, random), "perimeter")
+  if (level === "geometry-2") return measureExercise(id, randomShape(AREA_SHAPES, random), "area")
+  return measureExercise(id, randomShape(HYPOTENUSE_SHAPES, random), "hypotenuse")
 }
 
 /**
