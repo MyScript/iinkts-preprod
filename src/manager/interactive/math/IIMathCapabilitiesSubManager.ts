@@ -5,6 +5,7 @@ import { IIAbstractManager } from "../IIAbstractManager"
 import type { IIMathComputationSubManager } from "./IIMathComputationSubManager"
 import type { IIMathFunctionEvaluationSubManager } from "./IIMathFunctionEvaluationSubManager"
 import type { IIMathVariableSubManager } from "./IIMathVariableSubManager"
+import type { IIMathVerificationSubManager } from "./IIMathVerificationSubManager"
 
 /**
  * @group Manager
@@ -16,9 +17,9 @@ export type TMathBlockCapabilities = {
   /** The server offers `verification` for the block: {@link IIMathManager.checkExpression} can decide whether it holds */
   canCheckExpression: boolean
   hasDrawSolverOutputs: boolean
+  /** A badge shows the verdict of a check: {@link IIMathManager.clearCheck} removes it */
+  hasCheckBadge: boolean
 }
-
-type TMathBlockVariableCapabilities = Pick<TMathBlockCapabilities, "canEditVariables">
 
 /**
  * @group Manager
@@ -30,18 +31,21 @@ export class IIMathCapabilitiesSubManager extends IIAbstractManager {
   #variables: IIMathVariableSubManager
   #computation: IIMathComputationSubManager
   #evaluation: IIMathFunctionEvaluationSubManager
-  #cache: Map<string, TMathBlockVariableCapabilities> = new Map()
+  #verification: IIMathVerificationSubManager
+  #cache: Map<string, Pick<TMathBlockCapabilities, "canEditVariables">> = new Map()
 
   constructor(
     canvas: TInteractiveInkCanvas,
     variables: IIMathVariableSubManager,
     computation: IIMathComputationSubManager,
-    evaluation: IIMathFunctionEvaluationSubManager
+    evaluation: IIMathFunctionEvaluationSubManager,
+    verification: IIMathVerificationSubManager
   ) {
     super(canvas, LoggerCategory.MATH)
     this.#variables = variables
     this.#computation = computation
     this.#evaluation = evaluation
+    this.#verification = verification
   }
 
   /**
@@ -61,10 +65,11 @@ export class IIMathCapabilitiesSubManager extends IIAbstractManager {
       canCompute: actions?.includes("numerical-computation") ?? false,
       canCheckExpression: actions?.includes("verification") ?? false,
       hasDrawSolverOutputs: this.#computation.hasDrawSolverOutputs(jiixBlockId),
+      hasCheckBadge: this.#verification.hasBadge(jiixBlockId),
     }
   }
 
-  async #getVariableCapabilities(jiixBlockId: string): Promise<TMathBlockVariableCapabilities> {
+  async #getVariableCapabilities(jiixBlockId: string): Promise<Pick<TMathBlockCapabilities, "canEditVariables">> {
     const cached = this.#cache.get(jiixBlockId)
     if (cached) {
       this.logger.debug("getBlockCapabilities", { jiixBlockId, source: "cache" })

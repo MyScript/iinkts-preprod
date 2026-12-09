@@ -229,6 +229,7 @@ describe("IIMathManager.ts", () => {
         canEvaluate: true,
         canCheckExpression: false,
         hasDrawSolverOutputs: false,
+        hasCheckBadge: false,
       })
     })
 
@@ -268,6 +269,46 @@ describe("IIMathManager.ts", () => {
       await expect(manager.checkExpression("block-1")).rejects.toBe(error)
 
       expect(canvas.manageError).toHaveBeenCalledWith(error)
+    })
+  })
+
+  describe("clearCheck", () => {
+    const checkedManager = async () => {
+      const canvas = createCanvasMock()
+      const manager = new IIMathManager(asCanvas(canvas))
+      canvas.client.getAvailableActions = jest.fn().mockResolvedValue(["verification"])
+      canvas.client.getVariables = jest.fn().mockResolvedValue([])
+      canvas.client.getEvaluables = jest.fn().mockResolvedValue([])
+      canvas.client.getDiagnostic = jest.fn().mockResolvedValue("IS_TRUE")
+      await manager.checkExpression("block-1")
+      await manager.checkExpression("block-2")
+      return manager
+    }
+    const hasCheckBadge = async (manager: IIMathManager, blockId: string) =>
+      (await manager.getBlockCapabilities(blockId)).hasCheckBadge
+
+    test("a checked block has a badge to clear", async () => {
+      const manager = await checkedManager()
+
+      expect(await hasCheckBadge(manager, "block-1")).toBe(true)
+    })
+
+    test("clears the badge of the given blocks only", async () => {
+      const manager = await checkedManager()
+
+      manager.clearCheck(["block-1"])
+
+      expect(await hasCheckBadge(manager, "block-1")).toBe(false)
+      expect(await hasCheckBadge(manager, "block-2")).toBe(true)
+    })
+
+    test("clears every badge without blocks", async () => {
+      const manager = await checkedManager()
+
+      manager.clearCheck()
+
+      expect(await hasCheckBadge(manager, "block-1")).toBe(false)
+      expect(await hasCheckBadge(manager, "block-2")).toBe(false)
     })
   })
 

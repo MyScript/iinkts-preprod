@@ -216,6 +216,7 @@ export const TranslationsFr = {
   "menu.action.math.autoCompute": "Calcul automatique",
   "menu.action.math.autoCheck": "Vérification automatique",
   "menu.action.math.forceComputeAll": "Tout recalculer",
+  "menu.action.math.clearCheckAll": "Effacer toutes les vérifications",
   "menu.action.math.resultMode": "Mode du résultat",
   "menu.action.math.drawResult": "Dessiner le résultat",
   "menu.action.math.showResult": "Afficher le résultat",
@@ -261,6 +262,7 @@ export const TranslationsFr = {
   "menu.context.math.computeResult": "Calculer le résultat numérique",
   "menu.context.math.evaluateFunction": "Évaluer la fonction",
   "menu.context.math.forceCompute": "Forcer le calcul",
+  "menu.context.math.clearCheck": "Effacer la vérification",
 
   // Menu: search bar
   "menu.search.placeholder": "Rechercher…",

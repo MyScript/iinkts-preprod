@@ -158,6 +158,7 @@ export class IIMenuContext extends IIAbstractMenu<Required<TMenuContextConfig> &
         canEvaluate: capabilities.every((c) => c.canEvaluate),
         canCheckExpression: capabilities.every((c) => c.canCheckExpression),
         hasDrawSolverOutputs: capabilities.every((c) => c.hasDrawSolverOutputs),
+        hasCheckBadge: capabilities.every((c) => c.hasCheckBadge),
       })
     } catch (error) {
       this.logger.warn("updateMathMenu", "Math capabilities unavailable, their items stay hidden", error)

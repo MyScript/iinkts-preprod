@@ -3,6 +3,7 @@ import {
   IIMathComputationSubManager,
   IIMathFunctionEvaluationSubManager,
   IIMathVariableSubManager,
+  IIMathVerificationSubManager,
 } from "@/iink"
 
 import { asCanvas, createCanvasMock } from "../../../__mocks__/createCanvasMock"
@@ -14,8 +15,9 @@ describe("IIMathCapabilitiesSubManager.ts", () => {
     const variables = new IIMathVariableSubManager(realCanvas)
     const computation = new IIMathComputationSubManager(realCanvas)
     const evaluation = new IIMathFunctionEvaluationSubManager(realCanvas)
-    const manager = new IIMathCapabilitiesSubManager(realCanvas, variables, computation, evaluation)
-    return { canvas, manager, variables, computation, evaluation }
+    const verification = new IIMathVerificationSubManager(realCanvas)
+    const manager = new IIMathCapabilitiesSubManager(realCanvas, variables, computation, evaluation, verification)
+    return { canvas, manager, variables, computation, evaluation, verification }
   }
 
   describe("getBlockCapabilities", () => {
@@ -33,6 +35,7 @@ describe("IIMathCapabilitiesSubManager.ts", () => {
         canEvaluate: true,
         canCheckExpression: false,
         hasDrawSolverOutputs: false,
+        hasCheckBadge: false,
       })
     })
 
@@ -74,8 +77,8 @@ describe("IIMathCapabilitiesSubManager.ts", () => {
         .mockResolvedValue([])
 
       await manager.getBlockCapabilities("block-1")
-      expect(canvas.client.getEvaluables).toHaveBeenCalledTimes(2)
       const capabilities = await manager.getBlockCapabilities("block-1")
+      expect(canvas.client.getEvaluables).toHaveBeenCalledTimes(2)
       expect(capabilities.canEvaluate).toBe(false)
 
       expect(canvas.client.getAvailableActions).toHaveBeenCalledTimes(2)

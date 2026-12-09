@@ -248,6 +248,46 @@ describe("MathContextMenu.ts", () => {
     })
   })
 
+  describe("clear check action", () => {
+    const button = () => mathMenu.getElement().querySelector(`#${mathMenu.idClearCheck}`) as HTMLButtonElement
+
+    beforeEach(() => {
+      document.body.appendChild(mathMenu.getElement())
+      canvas.math.clearCheck = jest.fn()
+    })
+
+    test("has its own id", () => {
+      expect(mathMenu.idClearCheck).toBe("ms-menu-context-math-clear-check")
+    })
+
+    test("clears the check of every selected Math block", () => {
+      canvas.jiix.getBlocksForSymbols = jest.fn().mockReturnValue([
+        { id: "block-1", type: "Math", expressions: [] },
+        { id: "block-2", type: "Text" },
+        { id: "block-3", type: "Math", expressions: [] },
+      ])
+
+      clickButton(button())
+
+      expect(canvas.math.clearCheck).toHaveBeenCalledWith(["block-1", "block-3"])
+    })
+
+    test("is shown only when every selected block has a badge", () => {
+      const none = { canEditVariables: false, canCompute: false, canEvaluate: false }
+      mathMenu.setMenuVisibility(true, { ...none, hasCheckBadge: true })
+      expect(button().style.display).toBe("inline-block")
+
+      mathMenu.setMenuVisibility(true, none)
+      expect(button().style.display).toBe("none")
+    })
+
+    test("is not built when disabled via config", () => {
+      const menu = new MathContextMenu(asCanvas(canvas), "ms-menu-context", { clearCheck: false })
+
+      expect(menu.getElement().querySelector(`#${menu.idClearCheck}`)).toBeNull()
+    })
+  })
+
   describe("force compute action - multi-block aggregation", () => {
     test("force compute recomputes every selected Math block", async () => {
       canvas.jiix.getBlocksForSymbols = jest.fn().mockReturnValue([

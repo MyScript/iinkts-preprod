@@ -82,7 +82,13 @@ export class IIMathManager extends IIAbstractManager {
     this.#variables = new IIMathVariableSubManager(canvas, config?.interaction)
     this.#evaluation = new IIMathFunctionEvaluationSubManager(canvas)
     this.#verification = new IIMathVerificationSubManager(canvas, config?.verification)
-    this.#capabilities = new IIMathCapabilitiesSubManager(canvas, this.#variables, this.#computation, this.#evaluation)
+    this.#capabilities = new IIMathCapabilitiesSubManager(
+      canvas,
+      this.#variables,
+      this.#computation,
+      this.#evaluation,
+      this.#verification
+    )
 
     canvas.event.addSynchronizedListener(() => {
       this.#onSynchronized()
@@ -515,6 +521,14 @@ export class IIMathManager extends IIAbstractManager {
       this.canvas.manageError(error as Error)
       throw error
     }
+  }
+
+  /**
+   * Remove the badge a check drew next to math blocks; a later check draws it again
+   * @param jiixBlockIds - The IDs of the math blocks, every checked block when omitted
+   */
+  clearCheck(jiixBlockIds?: string[]): void {
+    this.#verification.clear(jiixBlockIds)
   }
 
   /**

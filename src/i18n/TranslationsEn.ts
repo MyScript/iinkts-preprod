@@ -213,6 +213,7 @@ export const TranslationsEn = {
   "menu.action.math.autoCompute": "Auto-compute",
   "menu.action.math.autoCheck": "Auto-check",
   "menu.action.math.forceComputeAll": "Force Compute all",
+  "menu.action.math.clearCheckAll": "Clear all checks",
   "menu.action.math.resultMode": "Result mode",
   "menu.action.math.drawResult": "Draw result",
   "menu.action.math.showResult": "Show result",
@@ -258,6 +259,7 @@ export const TranslationsEn = {
   "menu.context.math.computeResult": "Compute numerical result",
   "menu.context.math.evaluateFunction": "Evaluate function",
   "menu.context.math.forceCompute": "Force compute",
+  "menu.context.math.clearCheck": "Clear check",
 
   // Menu: search bar
   "menu.search.placeholder": "Search…",
