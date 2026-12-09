@@ -68,6 +68,8 @@ Full record: [changelog/5.1.0.md](changelog/5.1.0.md)
 
 **Sessions**
 - A stroke read back from a `.iinkts` session, the browser storage or `createSymbols` lost its group and its lock (`groupId`, `locked`) · [details](changelog/5.1.0.md#bug-fixes)
+- A restored session converted nothing until something was written: its strokes lost their block type (`jiixBlockType`) · [details](changelog/5.1.0.md#bug-fixes)
+- A converted edge read back from a session lost its anchors: moving a shape no longer dragged the arrows connected to it · [details](changelog/5.1.0.md#bug-fixes)
 **Rendering**
 - A symbol scrolled out of view then back in came back on top of the others: a picture imported under the ink covered it after a pan · [details](changelog/5.1.0.md#bug-fixes)
 

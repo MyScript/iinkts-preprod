@@ -1,5 +1,5 @@
 import type { TPointer, TStyle } from "@/iink"
-import { DefaultStyle, MatrixTransform, OBBOps, PointSet2d, StrokeUtil } from "@/iink"
+import { DecoratorKind, DefaultStyle, MatrixTransform, OBBOps, PointSet2d, StrokeUtil } from "@/iink"
 
 describe("StrokeUtil statics", () => {
   describe("create", () => {
@@ -183,6 +183,32 @@ describe("StrokeUtil statics", () => {
       }
       const stroke = StrokeUtil.createFromPartial(partial)
       expect(stroke.id).toEqual("test-id-123")
+    })
+    test("should keep the block a saved stroke was recognized in, so a restored session converts at once", () => {
+      const stroke = StrokeUtil.createFromPartial({
+        pointers: [{ x: 10, y: 20, t: 1, p: 0.5 }],
+        jiixBlockId: "raw-content/2621",
+        jiixBlockType: "Math",
+      })
+      expect(stroke).toEqual(expect.objectContaining({ jiixBlockId: "raw-content/2621", jiixBlockType: "Math" }))
+    })
+    test("should keep the shapes an edge stroke is anchored to", () => {
+      const anchors = {
+        startAnchor: { symbolId: "raw-content/31", normalizedX: 0.5, normalizedY: 0.5 },
+        endAnchor: { symbolId: "raw-content/32", normalizedX: 0.5, normalizedY: 0.5, entryPoint: { x: 3, y: 4 } },
+      }
+      const stroke = StrokeUtil.createFromPartial({ pointers: [{ x: 10, y: 20, t: 1, p: 0.5 }], ...anchors })
+      expect(stroke).toEqual(expect.objectContaining(anchors))
+    })
+    test("should keep the kind of a decorator stroke", () => {
+      const stroke = StrokeUtil.createFromPartial({
+        pointers: [{ x: 10, y: 20, t: 1, p: 0.5 }],
+        jiixBlockType: "Decorator",
+        decoratorKind: DecoratorKind.Underline,
+      })
+      expect(stroke).toEqual(
+        expect.objectContaining({ jiixBlockType: "Decorator", decoratorKind: DecoratorKind.Underline })
+      )
     })
     test("should throw if no pointers", () => {
       expect(() => StrokeUtil.createFromPartial({})).toThrow("not pointers")

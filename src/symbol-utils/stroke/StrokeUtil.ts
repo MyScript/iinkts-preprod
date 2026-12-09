@@ -15,7 +15,7 @@ import {
 import type { TStyle } from "@/style"
 import { computeOutlinePointers, DefaultStyle, mergeSymbolStyle, readNibOverrides } from "@/style"
 import type { TStroke, TStrokeImport } from "@/symbol"
-import { SymbolType } from "@/symbol"
+import { anchorsFromPartial, SymbolType } from "@/symbol"
 
 import { PathSymbolUtil } from "../PathSymbolUtil"
 import { SymbolGeometry } from "../SymbolGeometry"
@@ -198,6 +198,11 @@ export class StrokeUtil extends PathSymbolUtil<TStroke> {
     stroke.transform = mergeSymbolTransform(partial.transform)
     stroke.isSolverOutput = partial.isSolverOutput
     stroke.jiixBlockId = partial.jiixBlockId
+    // Without its block type, a restored stroke is not known as math or text until the next sync:
+    // converting it did nothing
+    stroke.jiixBlockType = partial.jiixBlockType
+    stroke.decoratorKind = partial.decoratorKind
+    Object.assign(stroke, anchorsFromPartial(partial))
     const errors: string[] = []
     let flag = true
     const sourcePointers = partial.pointers ?? []
