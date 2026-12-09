@@ -1,4 +1,12 @@
-import { ClientError, type IIJiixQueryManager, IIMathDiagnosticChecker, MathSolverError, type Modal } from "@/iink"
+import {
+  ClientError,
+  type IIJiixQueryManager,
+  IIMathDiagnosticChecker,
+  MathSolverError,
+  type Modal,
+  TranslationsFr,
+  Translator,
+} from "@/iink"
 
 import { asCanvas, createCanvasMock } from "../__mocks__/createCanvasMock"
 
@@ -106,6 +114,28 @@ describe("IIMathDiagnosticChecker.ts", () => {
       expect(sections[2].textContent).toContain("math-solver.error")
       expect(sections[2].textContent).toContain(ClientError.SYMBOLIC_SOLVER_NOT_LICENSED)
       expect(canvas.manageError).not.toHaveBeenCalled()
+      checker.close()
+    })
+
+    test("should explain in the canvas language a task the certificate does not enable the symbolic solver for", async () => {
+      const frCanvas = createCanvasMock({ i18n: new Translator(undefined, "fr_FR") })
+      frCanvas.client.getDiagnostic = jest.fn().mockImplementation(async (id: string, task: string) => {
+        if (task === "verification") {
+          throw new MathSolverError("get-diagnostic", id, {
+            type: "error",
+            code: "math-solver.error",
+            message: "verification action is not supported by basic solver",
+          })
+        }
+        return "ALLOWED"
+      })
+      const checker = new IIMathDiagnosticChecker(asCanvas(frCanvas), ["block-1"])
+
+      await checker.show()
+
+      const sections = frCanvas.layers.ui.root.querySelectorAll(".ms-diagnostic-subsection")
+      expect(sections[2].textContent).toContain(TranslationsFr["math.diagnostic.symbolicSolverNotLicensed"])
+      expect(sections[2].textContent).not.toContain(ClientError.SYMBOLIC_SOLVER_NOT_LICENSED)
       checker.close()
     })
 

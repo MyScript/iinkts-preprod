@@ -317,6 +317,8 @@ export const TranslationsEn = {
   "math.diagnostic.evaluate": "Function Evaluation",
   "math.diagnostic.verify": "Expression Check",
   "math.diagnostic.failed.title": "Request Failed",
+  "math.diagnostic.symbolicSolverNotLicensed":
+    "This math feature needs the symbolic solver, which the certificate of the MyScript server does not enable. Contact MyScript to get a certificate that includes it.",
   "math.variables.target.global": "Global",
   "math.diagnostic.ALLOWED.title": "Task Allowed",
   "math.diagnostic.ALLOWED.message": "The mathematical task can be performed successfully.",

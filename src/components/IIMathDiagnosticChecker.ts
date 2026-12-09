@@ -1,5 +1,5 @@
 import type { TInteractiveInkCanvas } from "@/canvas"
-import { getMathDiagnosticMessage, MathSolverError, type TMathDiagnosticTask } from "@/client"
+import { ClientError, getMathDiagnosticMessage, MathSolverError, type TMathDiagnosticTask } from "@/client"
 import { DOMFactory } from "@/dom"
 import { LoggerCategory, LoggerManager } from "@/logger"
 import { Modal } from "@/ui"
@@ -106,12 +106,20 @@ export class IIMathDiagnosticChecker {
           this.logger.error("diagnose", { jiixBlockId, task, error })
           diagnostic.failures[task] = {
             code: error instanceof MathSolverError ? (error.code ?? "") : "",
-            message: (error as Error).message,
+            message: this.failureMessage(error as Error),
           }
         }
       })
     )
     return diagnostic
+  }
+
+  /** The message of a failed task, in the canvas language when the library knows the cause */
+  private failureMessage(error: Error): string {
+    if (error.message === ClientError.SYMBOLIC_SOLVER_NOT_LICENSED) {
+      return this.canvas.i18n.t("math.diagnostic.symbolicSolverNotLicensed")
+    }
+    return error.message
   }
 
   /**

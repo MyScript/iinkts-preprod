@@ -320,6 +320,8 @@ export const TranslationsFr = {
   "math.diagnostic.evaluate": "Évaluation de fonction",
   "math.diagnostic.verify": "Vérification de l'expression",
   "math.diagnostic.failed.title": "Échec de la requête",
+  "math.diagnostic.symbolicSolverNotLicensed":
+    "Cette fonction mathématique nécessite le solveur symbolique, que le certificat du serveur MyScript n'active pas. Contactez MyScript pour obtenir un certificat qui l'inclut.",
   "math.variables.target.global": "Globale",
   "math.diagnostic.ALLOWED.title": "Tâche autorisée",
   "math.diagnostic.ALLOWED.message": "La tâche mathématique peut être réalisée.",
