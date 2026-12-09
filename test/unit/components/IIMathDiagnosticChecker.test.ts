@@ -1,4 +1,4 @@
-import { type IIJiixQueryManager, IIMathDiagnosticChecker, MathSolverError, type Modal } from "@/iink"
+import { ClientError, type IIJiixQueryManager, IIMathDiagnosticChecker, MathSolverError, type Modal } from "@/iink"
 
 import { asCanvas, createCanvasMock } from "../__mocks__/createCanvasMock"
 
@@ -104,7 +104,7 @@ describe("IIMathDiagnosticChecker.ts", () => {
       expect(sections).toHaveLength(3)
       expect(sections[0].textContent).toContain("ALLOWED")
       expect(sections[2].textContent).toContain("math-solver.error")
-      expect(sections[2].textContent).toContain("verification action is not supported by basic solver")
+      expect(sections[2].textContent).toContain(ClientError.SYMBOLIC_SOLVER_NOT_LICENSED)
       expect(canvas.manageError).not.toHaveBeenCalled()
       checker.close()
     })

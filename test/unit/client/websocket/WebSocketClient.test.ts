@@ -2499,7 +2499,8 @@ describe("WebSocketClient.ts", () => {
       const error = await promise.catch((e: unknown) => e)
       expect(error).toBeInstanceOf(MathSolverError)
       expect(error).toMatchObject({
-        message: "getDiagnostic failed: verification action is not supported by basic solver",
+        message: ClientError.SYMBOLIC_SOLVER_NOT_LICENSED,
+        serverMessage: "getDiagnostic failed: verification action is not supported by basic solver",
         code: "math-solver.error",
         action: "get-diagnostic",
         blockId: "block-1",
