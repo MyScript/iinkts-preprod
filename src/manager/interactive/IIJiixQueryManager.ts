@@ -9,7 +9,7 @@ import type {
   TJIIXStrokeItem,
   TJIIXTextElement,
 } from "@/client"
-import { JIIXElementType, strokeIdsFromJIIXItems } from "@/client"
+import { JIIXElementType, mathExpressionChildren, mathExpressionScripts, strokeIdsFromJIIXItems } from "@/client"
 import type { TBox } from "@/core"
 import { BoxOps, convertBoundingBoxMillimeterToPixel, convertMillimeterToPixel, OBBOps } from "@/core"
 import { LoggerCategory } from "@/logger"
@@ -282,7 +282,7 @@ export class IIJiixQueryManager extends IIAbstractManager {
       }
     }
 
-    // Recurse into operands
+    // Recurse into operands, then the scripts written on the expression (`F_{z}`)
     if ("operands" in expression && expression.operands && Array.isArray(expression.operands)) {
       expression.operands.forEach((operand: TJIIXMathExpression, opIndex: number) => {
         if (operand) {
@@ -290,6 +290,9 @@ export class IIJiixQueryManager extends IIAbstractManager {
         }
       })
     }
+    mathExpressionScripts(expression).forEach(([key, script]) => {
+      this.indexMathExpression(script, element, index, elementStrokes, `${path}.${key}`)
+    })
   }
 
   /**
@@ -1003,9 +1006,7 @@ export class IIJiixQueryManager extends IIAbstractManager {
         }
       }
 
-      if ("operands" in expr && expr.operands && Array.isArray(expr.operands)) {
-        this.collectMathExpressionGroups(expr.operands, groups)
-      }
+      this.collectMathExpressionGroups(mathExpressionChildren(expr), groups)
     }
   }
 }

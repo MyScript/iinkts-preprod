@@ -5,6 +5,11 @@ describe("latexToUnicodeMath", () => {
     expect(latexToUnicodeMath("x=\\dfrac{1}{2}")).toBe("x=1/2")
   })
 
+  test("should drop \\limits and \\nolimits placement commands", () => {
+    expect(latexToUnicodeMath("\\int \\limits x")).toBe("∫x")
+    expect(latexToUnicodeMath("\\sum\\nolimits x")).toBe("∑x")
+  })
+
   test("should parenthesize fraction operands containing +/-", () => {
     expect(latexToUnicodeMath("\\frac{a+b}{c}")).toBe("(a+b)/c")
     expect(latexToUnicodeMath("\\frac{1}{c-d}")).toBe("1/(c-d)")

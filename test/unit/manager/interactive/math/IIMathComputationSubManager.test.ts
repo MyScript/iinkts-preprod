@@ -3,6 +3,7 @@ import type {
   TJIIXMathNumber,
   TJIIXMathOperator,
   TJIIXMathPower,
+  TJIIXMathVariable,
   TJIIXStrokeItem,
   TSymbol,
 } from "@/iink"
@@ -216,6 +217,25 @@ describe("IIMathComputationSubManager.ts", () => {
       const { addedStrokesCount } = await manager.computeNumericalResult("block-1", "draw")
 
       expect(addedStrokesCount).toBe(0)
+    })
+
+    test("takes the strokes of a script written on a solver-output variable", async () => {
+      const canvas = createCanvasMock()
+      const manager = new IIMathComputationSubManager(asCanvas(canvas))
+      const indexed: TJIIXMathVariable & { "solver-output": true } = {
+        id: "a",
+        type: JIIXMathExpressionType.Variable,
+        label: "a",
+        "solver-output": true,
+        items: [stroke("a")],
+        subscript: { id: "n", type: JIIXMathExpressionType.Symbol, label: "n", items: [stroke("n")] },
+      }
+      const result: TJIIXMathElement = { id: "block-1", type: JIIXElementType.Math, expressions: [indexed] }
+      canvas.client.getNumericalComputation = jest.fn().mockResolvedValue(result)
+
+      const { addedStrokesCount } = await manager.computeNumericalResult("block-1", "draw")
+
+      expect(addedStrokesCount).toBe(2)
     })
   })
 

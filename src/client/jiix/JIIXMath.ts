@@ -68,21 +68,33 @@ export type TJIIXMathNumber = TJIIXMathExpressionBase<JIIXMathExpressionType.Num
 
 /**
  * @group Client/Export
+ * @remarks Scripts written right on a variable or a symbol (`F_{z}`, `\\partial^{2}`), rather than as
+ * a `subscript` or `superscript` expression around it
+ */
+export type TJIIXMathScripts = {
+  subscript?: TJIIXMathExpression
+  superscript?: TJIIXMathExpression
+}
+
+/**
+ * @group Client/Export
  * @remarks Variable expression in math (e.g., x, y, z)
  */
-export type TJIIXMathVariable = TJIIXMathExpressionBase<JIIXMathExpressionType.Variable> & {
-  label: string
-  value?: number | string
-}
+export type TJIIXMathVariable = TJIIXMathExpressionBase<JIIXMathExpressionType.Variable> &
+  TJIIXMathScripts & {
+    label: string
+    value?: number | string
+  }
 
 /**
  * @group Client/Export
  * @remarks Symbol expression in math
  */
-export type TJIIXMathSymbolExpression = TJIIXMathExpressionBase<JIIXMathExpressionType.Symbol> & {
-  label: string
-  symbols?: TJIIXMathSymbol[]
-}
+export type TJIIXMathSymbolExpression = TJIIXMathExpressionBase<JIIXMathExpressionType.Symbol> &
+  TJIIXMathScripts & {
+    label: string
+    symbols?: TJIIXMathSymbol[]
+  }
 
 /**
  * @group Client/Export
@@ -194,4 +206,33 @@ export type TJIIXMathElement = TJIIXElementBase<JIIXElementType.Math> & {
   "bounding-box"?: TBox
   label?: string
   expressions?: TJIIXMathExpression[]
+}
+
+/**
+ * @group Client/Export
+ * @summary The scripts written right on a variable or a symbol, by their key, subscript first
+ */
+export function mathExpressionScripts(
+  expression: TJIIXMathExpression
+): Array<[keyof TJIIXMathScripts, TJIIXMathExpression]> {
+  if (!("subscript" in expression) && !("superscript" in expression)) {
+    return []
+  }
+  const scripts: Array<[keyof TJIIXMathScripts, TJIIXMathExpression | undefined]> = [
+    ["subscript", expression.subscript],
+    ["superscript", expression.superscript],
+  ]
+  return scripts.filter((s): s is [keyof TJIIXMathScripts, TJIIXMathExpression] => !!s[1])
+}
+
+/**
+ * @group Client/Export
+ * @summary The expressions nested in a math expression: its operands, then the scripts written on it
+ * @remarks JIIX sends `null` for a blank operand (`= 24`), left out here
+ */
+export function mathExpressionChildren(expression: TJIIXMathExpression): TJIIXMathExpression[] {
+  const operands: (TJIIXMathExpression | null)[] =
+    "operands" in expression && Array.isArray(expression.operands) ? expression.operands : []
+  const scripts = mathExpressionScripts(expression).map(([, script]) => script)
+  return [...operands, ...scripts].filter((e): e is TJIIXMathExpression => !!e)
 }

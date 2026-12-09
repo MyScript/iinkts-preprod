@@ -187,8 +187,14 @@ function cleanupBracesAndSpacing(latex: string): string {
   )
 }
 
+function stripLimitsPlacement(latex: string): string {
+  // \limits/\nolimits only choose where an operator's bounds go - no glyph of their own
+  return latex.replace(/\s*\\(?:no)?limits\s*/g, "")
+}
+
 function convertToUnicodeMath(latex: string): string {
-  let result = replaceGreekLetters(latex)
+  let result = stripLimitsPlacement(latex)
+  result = replaceGreekLetters(result)
   result = replaceSqrt(result)
   result = replaceMathOperators(result)
   result = replaceSuperscripts(result)

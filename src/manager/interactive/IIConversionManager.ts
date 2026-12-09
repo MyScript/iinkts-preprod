@@ -59,6 +59,8 @@ import { isDecorator, isRecognizedMath, resolveConnectionAnchors } from "@/symbo
 import {
   DecoratorUtil,
   EdgeUtil,
+  getMathTypesetter,
+  loadMathTypesetter,
   MathUtil,
   ShapeUtil,
   StrokeUtil,
@@ -521,7 +523,27 @@ export class IIConversionManager extends IIAbstractManager {
     }))
   }
 
+  /**
+   * The math block typeset from its LaTeX when the math typesetter is loaded and can lay it out,
+   * fitted to the height of the ink; its unicode elements alone otherwise.
+   */
   buildMath(mathElement: TJIIXMathElement, strokes: TStroke[], fontSize: number): TMath {
+    const latex = mathElement.label ?? ""
+    const typeset = latex ? getMathTypesetter()?.(latex) : undefined
+    if (!typeset) {
+      return this.buildUnicodeMath(mathElement, strokes, fontSize)
+    }
+    const ink = convertBoundingBoxMillimeterToPixel(mathElement["bounding-box"])
+    const typesetFontSize = ink.height / typeset.height
+    const math = this.buildUnicodeMath(mathElement, strokes, typesetFontSize)
+    math.latex = latex
+    math.point = { x: ink.x, y: ink.y + ink.height - typeset.depth * typesetFontSize }
+    math.bounds = OBBOps.fromBox(ink)
+    return math
+  }
+
+  /** The math block as unicode elements, laid out by `MathUtil` without a typesetter */
+  protected buildUnicodeMath(mathElement: TJIIXMathElement, strokes: TStroke[], fontSize: number): TMath {
     const boundingBox = BoxOps.createFromBoxes([convertBoundingBoxMillimeterToPixel(mathElement["bounding-box"])])
 
     // Get font family with comprehensive fallbacks for math symbols
@@ -537,9 +559,9 @@ export class IIConversionManager extends IIAbstractManager {
     const mathElements: TMathElement[] = []
 
     // Check for operators with bounds (like \sum ^{...}_{...} or \sum _{...}^{...})
-    // Support both orders: ^{...}_{...} and _{...}^{...}
-    const operatorWithBothBounds1 = /\\(sum|int|prod)\s*\^{([^}]+)}_{([^}]+)}/
-    const operatorWithBothBounds2 = /\\(sum|int|prod)\s*_{([^}]+)}\^{([^}]+)}/
+    // Support both orders: ^{...}_{...} and _{...}^{...}, with an optional \limits/\nolimits
+    const operatorWithBothBounds1 = /\\(sum|int|prod)\s*(?:\\(?:no)?limits\s*)?\^{([^}]+)}_{([^}]+)}/
+    const operatorWithBothBounds2 = /\\(sum|int|prod)\s*(?:\\(?:no)?limits\s*)?_{([^}]+)}\^{([^}]+)}/
 
     let match = label.match(operatorWithBothBounds1)
     let upperBound = ""
@@ -574,7 +596,7 @@ export class IIConversionManager extends IIAbstractManager {
       const operatorSymbol = operatorSymbols[operator] || operator
 
       // Create elements in order: operator, superscript (upper bound), subscript (lower bound), rest
-      const limitFontSize = fontSize * 0.5 // Smaller font for limits (50% of main size)
+      const limitFontSize = fontSize * MathUtil.LIMIT_FONT_RATIO
 
       // 1. Main operator symbol
       mathElements.push({
@@ -645,17 +667,15 @@ export class IIConversionManager extends IIAbstractManager {
     // Calculate adjusted bounding box for operators with superscript/subscript limits
     let adjustedBounds = boundingBox
     if (match) {
-      // When we have superscript/subscript, the renderer positions them vertically
-      // superscript: y = baselineY - fontSize * 1.5 (this is baseline position)
-      // subscript: y = baselineY + fontSize * 1.2 (this is baseline position)
+      // Limit baselines as MathUtil lays them out, relative to the main baseline
       const baselineY = boundingBox.y + boundingBox.height
-      const limitFontSize = fontSize * 0.5
+      const limitFontSize = fontSize * MathUtil.LIMIT_FONT_RATIO
 
       // Calculate vertical extent
       // Superscript: text extends above its baseline by ~fontSize
-      const superscriptTop = baselineY - limitFontSize * 1.5 - limitFontSize
+      const superscriptTop = baselineY - limitFontSize * MathUtil.LIMIT_ABOVE - limitFontSize
       // Subscript: text extends below its baseline by ~0.25 * fontSize (descenders)
-      const subscriptBottom = baselineY + limitFontSize * 1.2 + limitFontSize * 0.25
+      const subscriptBottom = baselineY + limitFontSize * MathUtil.LIMIT_BELOW + limitFontSize * 0.25
 
       // Calculate horizontal extent
       // The renderer positions normal elements horizontally with width = estimateLabelWidth(label, fontSize)
@@ -739,6 +759,9 @@ export class IIConversionManager extends IIAbstractManager {
 
   async #applyInternal(symbols: TSymbol[] = []): Promise<TSymbol[]> {
     this.logger.info("convert")
+    if ((symbols.length ? symbols : this.model.symbols).some(isRecognizedMath) && !(await loadMathTypesetter())) {
+      this.logger.warn("convert", "Math typesetter failed to load, math is converted to unicode text")
+    }
     if (!this.model.exports?.["application/vnd.myscript.jiix"]) {
       await this.canvas.export(["application/vnd.myscript.jiix"])
     }

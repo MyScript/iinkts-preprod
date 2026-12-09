@@ -9,7 +9,7 @@ import type {
   TJIIXStrokeItem,
   TJIIXTextElement,
 } from "@/client"
-import { extractEdgeEndpoints, JIIXEdgeKind, JIIXElementType } from "@/client"
+import { extractEdgeEndpoints, JIIXEdgeKind, JIIXElementType, mathExpressionChildren } from "@/client"
 import { BoxOps, isDeepEqual, OBBOps, type TDraft } from "@/core"
 import { LoggerCategory } from "@/logger"
 import type { TStroke } from "@/symbol"
@@ -325,11 +325,9 @@ export class IISynchronizerManager extends IIAbstractManager {
       items.push(...expr.items)
     }
 
-    if ("operands" in expr && expr.operands && Array.isArray(expr.operands)) {
-      expr.operands.forEach((operand: TJIIXMathExpression) => {
-        items.push(...this.#collectMathExpressionItems(operand))
-      })
-    }
+    mathExpressionChildren(expr).forEach((child) => {
+      items.push(...this.#collectMathExpressionItems(child))
+    })
 
     return items
   }

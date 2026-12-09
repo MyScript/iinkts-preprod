@@ -1,9 +1,10 @@
 import type { TInteractiveInkCanvas } from "@/canvas"
 import type { TIIHistoryChanges } from "@/history"
-import type { TStroke, TText } from "@/symbol"
+import type { TMath, TStroke, TText } from "@/symbol"
 import { SymbolType, type TSymbol } from "@/symbol"
-import { StrokeUtil, TextUtil } from "@/symbol-utils"
+import { MathUtil, StrokeUtil, TextUtil } from "@/symbol-utils"
 
+import { TypesetMathEraser } from "../../../base/TypesetMathEraser"
 import { GestureHandler } from "../GestureHandler"
 import type { GestureHelpers } from "../GestureHelpers"
 import type { TGesture } from "../GestureTypes"
@@ -15,9 +16,12 @@ import type { TGesture } from "../GestureTypes"
  */
 export class ScratchGestureHandler extends GestureHandler {
   readonly gestureType = "SCRATCH" as const
+  /** Finds and erases the parts of typeset math */
+  readonly typesetMath: TypesetMathEraser
 
   constructor(canvas: TInteractiveInkCanvas, helpers: GestureHelpers) {
     super(canvas, helpers)
+    this.typesetMath = new TypesetMathEraser(() => this.renderer.layer)
   }
 
   /**
@@ -71,13 +75,39 @@ export class ScratchGestureHandler extends GestureHandler {
   }
 
   /**
+   * Compute scratch on a typeset math by removing the parts of the formula it runs over
+   * @returns The math left, the math itself when the scratch reaches none of its parts, or undefined
+   * when nothing is left of it or it is not drawn typeset — it is then erased whole
+   */
+  computeScratchOnMath(gestureStroke: TStroke, math: TMath): TMath | undefined {
+    const radius = Math.max((gestureStroke.style.width ?? 0) / 2, 1)
+    const parts = this.typesetMath.partsUnder(math, gestureStroke.pointers, radius)
+    if (!this.typesetMath.rootOf(math)) {
+      return undefined
+    }
+    if (!parts.length) {
+      return math
+    }
+    const latex = this.typesetMath.latexWithout(math, parts)
+    if (latex === undefined) {
+      return undefined
+    }
+    // A copy, as for text: the committed record is frozen and is the "before" history keeps
+    const scratched = structuredClone(math)
+    MathUtil.setLatex(scratched, latex)
+    this.typeset.updateBounds(scratched)
+    return scratched
+  }
+
+  /**
    * Compute scratch on any symbol type
    * Handles different logic for each symbol type:
    * - Stroke: Uses computeScratchOnStrokes
    * - RecognizedText: Scratches child strokes, preserves decorators
    * - RecognizedMath/Diagram: Scratches child strokes, cleans solver outputs
    * - Text: Uses computeScratchOnText
-   * - Math/Shape/Edge: Complete erasure
+   * - Math: Uses computeScratchOnMath, whole erasure when not drawn typeset
+   * - Shape/Edge: Complete erasure
    *
    * @param gestureStroke - The gesture stroke
    * @param gesture - The gesture information
@@ -113,10 +143,11 @@ export class ScratchGestureHandler extends GestureHandler {
         }
       }
       case SymbolType.Math: {
-        // Math symbols should be erased entirely when scratched
-        return {
-          erased: true,
+        const scratched = this.computeScratchOnMath(gestureStroke, symbol)
+        if (scratched === symbol) {
+          return {}
         }
+        return scratched ? { replaced: [scratched] } : { erased: true }
       }
       case SymbolType.Shape:
       case SymbolType.Edge:

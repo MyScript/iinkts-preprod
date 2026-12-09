@@ -234,6 +234,7 @@ export const TranslationsEn = {
   // Menu: context
   "menu.context.edit": "Edit",
   "menu.context.edit.save": "Save",
+  "menu.context.edit.invalid": "This LaTeX cannot be typeset",
   "menu.context.decorator": "Decorator",
   "menu.context.decorator.highlight": "Highlight",
   "menu.context.decorator.surround": "Surround",

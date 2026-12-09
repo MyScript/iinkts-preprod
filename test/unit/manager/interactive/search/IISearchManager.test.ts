@@ -265,6 +265,14 @@ describe("IISearchManager.ts", () => {
       expect(search.find("3x+2=5")).toHaveLength(1)
     })
 
+    test("should read a script written on a variable after it, F_z as Fz", () => {
+      const canvas = createCanvasMock()
+      const { leaf, op, element } = mathFixture(canvas)
+      const indexed = { ...leaf("F", "variable"), subscript: leaf("z", "symbol") } as TJIIXMathExpression
+      const { search } = setup([element(op("-", indexed, leaf("1")))], canvas)
+      expect(search.find("Fz-1")).toHaveLength(1)
+    })
+
     test("should count a multi-digit leaf box once", () => {
       const { search } = mathCanvas()
       const matches = search.find("12")

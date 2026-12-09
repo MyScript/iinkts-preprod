@@ -7,7 +7,7 @@ import type {
   TJIIXTextElement,
   TStroke,
 } from "@/iink"
-import { IISynchronizerManager, JIIXEdgeKind, JIIXElementType } from "@/iink"
+import { IISynchronizerManager, JIIXEdgeKind, JIIXElementType, JIIXMathExpressionType } from "@/iink"
 
 import { asCanvas, createCanvasMock } from "../../__mocks__/createCanvasMock"
 import { buildIIStroke } from "../../helpers"
@@ -108,6 +108,38 @@ describe("IISynchronizerManager.ts", () => {
         expect(newStroke.jiixBlockId).toBe(`block-${i}`)
         expect(newStroke.jiixBlockType).toBe("Text")
       })
+      restoreRaf()
+    })
+
+    test("tags as math the strokes of a script written on a variable, F_z", async () => {
+      const { canvas, manager, restoreRaf } = setup(0)
+      const base = buildIIStroke()
+      const script = buildIIStroke()
+      script.jiixBlockId = "old-text"
+      script.jiixBlockType = "Text"
+      canvas.model.addSymbol(base)
+      canvas.model.addSymbol(script)
+      const item = (id: string) => ({ type: "stroke" as const, id, "full-id": id })
+      const math: TJIIXMathElement = {
+        type: JIIXElementType.Math,
+        id: "math-F",
+        expressions: [
+          {
+            type: JIIXMathExpressionType.Variable,
+            id: "F",
+            label: "F",
+            items: [item(base.id)],
+            subscript: { type: JIIXMathExpressionType.Symbol, id: "z", label: "z", items: [item(script.id)] },
+          },
+        ],
+      }
+      canvas.export = jest.fn().mockImplementation(async () => {
+        canvas.model.mergeExport({ "application/vnd.myscript.jiix": buildJiixExport([math]) })
+      })
+
+      await manager.synchronize()
+
+      expect(canvas.model.getSymbol(script.id)).toMatchObject({ jiixBlockId: "math-F", jiixBlockType: "Math" })
       restoreRaf()
     })
 

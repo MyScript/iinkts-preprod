@@ -237,6 +237,7 @@ export const TranslationsFr = {
   // Menu: context
   "menu.context.edit": "Modifier",
   "menu.context.edit.save": "Enregistrer",
+  "menu.context.edit.invalid": "Ce LaTeX ne peut pas être mis en forme",
   "menu.context.decorator": "Décoration",
   "menu.context.decorator.highlight": "Surligner",
   "menu.context.decorator.surround": "Entourer",

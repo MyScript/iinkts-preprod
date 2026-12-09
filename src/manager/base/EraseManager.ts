@@ -5,9 +5,11 @@ import type { TPointerInfo } from "@/grabber"
 import { PointerEventGrabber } from "@/grabber"
 import { LoggerCategory, LoggerManager } from "@/logger"
 import type { SVGRenderer } from "@/renderer"
-import type { TEraser, TSymbol } from "@/symbol"
-import { EraserOps, isText } from "@/symbol"
-import { SymbolGeometry, symbolRegistry } from "@/symbol-utils"
+import type { TEraser, TMath, TSymbol } from "@/symbol"
+import { EraserOps, isMath, isText } from "@/symbol"
+import { MathUtil, SymbolGeometry, symbolRegistry } from "@/symbol-utils"
+
+import { TypesetMathEraser } from "./TypesetMathEraser"
 /**
  * @group Manager
  */
@@ -29,6 +31,13 @@ export class EraseManager {
   currentEraser?: TEraser
   deletingIds: Set<string>
   charsToDelete: Map<string, Set<string>> = new Map()
+  /**
+   * The parts of each typeset math the gesture ran over, by their path in the formula: a redraw
+   * during the gesture replaces the drawn nodes, not their place
+   */
+  mathUnitsToDelete: Map<string, number[][]> = new Map()
+  /** Finds and erases the parts of typeset math */
+  typesetMath: TypesetMathEraser
   /** Locked symbols the current gesture ran over, so each refusal is reported once */
   refusedIds: Set<string> = new Set()
 
@@ -37,6 +46,7 @@ export class EraseManager {
     this.canvas = canvas
     this.grabber = new PointerEventGrabber(canvas.configuration.grabber)
     this.deletingIds = new Set()
+    this.typesetMath = new TypesetMathEraser(() => this.renderer.layer)
   }
 
   get renderer(): SVGRenderer {
@@ -70,6 +80,47 @@ export class EraseManager {
     return edges.some((edge) => computeDistanceBetweenPointAndSegment(point, edge) < radius)
   }
 
+  /**
+   * Records the parts of a typeset math the eraser runs over.
+   * @returns False for a math not drawn typeset, which is then erased whole
+   */
+  #markMathParts(math: TMath, point: TPoint, radius: number): boolean {
+    if (!this.typesetMath.rootOf(math)) {
+      return false
+    }
+    const hit = this.typesetMath.partsUnder(math, [point], radius)
+    if (hit.length) {
+      const known = this.mathUnitsToDelete.get(math.id) ?? []
+      const fresh = hit.filter((path) => !known.some((k) => k.join() === path.join()))
+      const parts = [...known, ...fresh]
+      this.mathUnitsToDelete.set(math.id, parts)
+      this.deletingIds.add(math.id)
+      this.typesetMath.showErasing(math, parts)
+    }
+    return true
+  }
+
+  /**
+   * The LaTeX each partly erased math is left with; the ones erased of every leaf are added to
+   * `symbolsToRemove`
+   */
+  #rebuildErasedMaths(canvas: TInteractiveInkCanvas, symbolsToRemove: string[]): Map<string, string> {
+    const rewritten = new Map<string, string>()
+    this.mathUnitsToDelete.forEach((parts, id) => {
+      const math = canvas.model.getSymbol(id)
+      if (!math || !isMath(math) || !this.typesetMath.rootOf(math)) {
+        return
+      }
+      const latex = this.typesetMath.latexWithout(math, parts)
+      if (latex === undefined) {
+        symbolsToRemove.push(id)
+      } else {
+        rewritten.set(id, latex)
+      }
+    })
+    return rewritten
+  }
+
   /** A locked symbol is never erased; the first time a gesture runs over it, the refusal is reported */
   #refuseIfHit(symbol: TSymbol, point: TPoint, radius: number): void {
     if (
@@ -99,6 +150,7 @@ export class EraseManager {
     this.currentEraser = EraserOps.create(this.eraserWidth)
     this.currentEraser.pointers.push(info.pointer)
     this.charsToDelete.clear()
+    this.mathUnitsToDelete.clear()
     this.refusedIds.clear()
     this.renderer.drawSymbol(this.currentEraser!)
   }
@@ -141,6 +193,8 @@ export class EraseManager {
             this.deletingIds.add(s.id)
             this.renderer.updateDeletingState(s, true)
           }
+        } else if (isMath(s) && this.#markMathParts(s, currentPoint, radius)) {
+          return
         } else if (
           symbolRegistry.has(s.type) &&
           symbolRegistry.getUtilFor(s).canErase(s) &&
@@ -168,6 +222,7 @@ export class EraseManager {
     if (this.#isTInteractiveInkCanvas(this.canvas)) {
       const canvas = this.canvas as TInteractiveInkCanvas
       const symbolsToRemove: string[] = []
+      const rewrittenMaths = this.#rebuildErasedMaths(canvas, symbolsToRemove)
 
       canvas.model.symbols.forEach((s) => {
         if (isText(s) && this.charsToDelete.has(s.id)) {
@@ -189,10 +244,19 @@ export class EraseManager {
               this.renderer.drawSymbol(draft)
             }
           }
-        } else if (this.deletingIds.has(s.id)) {
+        } else if (this.deletingIds.has(s.id) && !this.mathUnitsToDelete.has(s.id)) {
           symbolsToRemove.push(s.id)
         }
       })
+
+      // One update per math, so each partial erase is one undo step
+      for (const [id, latex] of rewrittenMaths) {
+        await canvas.updateSymbols([id], (draft) => {
+          if (isMath(draft)) {
+            MathUtil.setLatex(draft, latex)
+          }
+        })
+      }
 
       if (symbolsToRemove.length > 0) {
         await canvas.removeSymbols(symbolsToRemove)
@@ -200,6 +264,7 @@ export class EraseManager {
 
       this.deletingIds.clear()
       this.charsToDelete.clear()
+      this.mathUnitsToDelete.clear()
     } else {
       this.canvas.removeStrokes([...this.deletingIds])
       this.deletingIds.clear()

@@ -47,3 +47,10 @@ describe("mergeSymbolTransform", () => {
     expect(mergeSymbolTransform(full)).toEqual(full)
   })
 })
+
+describe("MatrixTransform.fromDOMMatrix", () => {
+  test("reads a DOMMatrix or SVGMatrix, a to f, as the same transform", () => {
+    const matrix = MatrixTransform.fromDOMMatrix({ a: 2, b: 0, c: 0, d: 3, e: 10, f: 20 })
+    expect(MatrixTransform.applyToPoint(matrix, { x: 1, y: 1 })).toEqual({ x: 12, y: 23 })
+  })
+})

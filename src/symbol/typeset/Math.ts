@@ -24,6 +24,11 @@ export type TMath = TBaseSymbol & {
   style: TStyle
   point: TPoint
   elements: TMathElement[]
+  /**
+   * The recognized LaTeX. Drawn by the math typesetter once it is loaded (see `loadMathTypesetter`),
+   * at the font size of the first element; `elements` are what is drawn otherwise.
+   */
+  latex?: string
   decorators: TDecorator[]
   bounds: TOBB
 }

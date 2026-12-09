@@ -81,6 +81,14 @@ export class MatrixTransform implements TMatrixTransform {
     return new MatrixTransform(1, 0, 0, 1, 0, 0)
   }
 
+  /**
+   * The transform a `DOMMatrix` holds, or the `SVGMatrix` WebKit's `getScreenCTM()` hands instead,
+   * which has no point method of its own
+   */
+  static fromDOMMatrix(m: Pick<DOMMatrixReadOnly, "a" | "b" | "c" | "d" | "e" | "f">): MatrixTransform {
+    return new MatrixTransform(m.a, m.b, m.c, m.d, m.e, m.f)
+  }
+
   static applyToPoint(mat: TMatrixTransform, point: TPoint): TPoint {
     return {
       x: mat.xx * point.x + mat.xy * point.y + mat.tx,

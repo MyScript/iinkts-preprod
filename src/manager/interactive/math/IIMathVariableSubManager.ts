@@ -6,6 +6,7 @@ import type {
   TMathVariableDefinition,
   TMathVariableDefinitions,
 } from "@/client"
+import { mathExpressionChildren } from "@/client"
 import { SOURCE_TYPE_COLORS, SOURCE_TYPE_LABELS } from "@/components"
 import type { TBox } from "@/core"
 import { BoxOps, convertBoundingBoxMillimeterToPixel, getBoxConnectionPoint, OBBOps } from "@/core"
@@ -142,23 +143,11 @@ export class IIMathVariableSubManager extends IIAbstractManager {
   protected findVariableBoxesInExpressions(expressions: TJIIXMathExpression[], variableName: string): TBox[] {
     const boxes: TBox[] = []
     for (const expr of expressions) {
-      if ("operands" in expr && expr.operands && Array.isArray(expr.operands)) {
-        for (const operand of expr.operands) {
-          if (!operand) {
-            continue
-          }
-          if (
-            operand.type === "variable" &&
-            "label" in operand &&
-            operand.label === variableName &&
-            operand["bounding-box"]
-          ) {
-            boxes.push(convertBoundingBoxMillimeterToPixel(operand["bounding-box"]))
-          }
-          if ("operands" in operand && operand.operands && Array.isArray(operand.operands)) {
-            boxes.push(...this.findVariableBoxesInExpressions([operand], variableName))
-          }
+      for (const child of mathExpressionChildren(expr)) {
+        if (child.type === "variable" && "label" in child && child.label === variableName && child["bounding-box"]) {
+          boxes.push(convertBoundingBoxMillimeterToPixel(child["bounding-box"]))
         }
+        boxes.push(...this.findVariableBoxesInExpressions([child], variableName))
       }
     }
     return boxes
