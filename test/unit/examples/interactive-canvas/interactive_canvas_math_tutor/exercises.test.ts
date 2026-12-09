@@ -10,7 +10,7 @@ import {
   SHAPE_SIZES,
 } from "../../../../../examples/interactive-canvas/interactive_canvas_math_tutor/exercises.js"
 import { measure } from "../../../../../examples/interactive-canvas/interactive_canvas_math_tutor/shapes.js"
-import { add, eq, mul, num, op, pi, twoXPlusThreeEqualsSeven, v } from "../../assets/js/math/fixtures"
+import { add, eq, mul, num, op, pi, sqrt, sup, twoXPlusThreeEqualsSeven, v } from "../../assets/js/math/fixtures"
 
 /** Deterministic stand-in for Math.random, cycling through the given values */
 function sequence(...values: number[]): () => number {
@@ -32,9 +32,12 @@ function expectConsistent(exercise: TExercise): void {
     }
     case "measure": {
       const { value } = measure(exercise.shape, exercise.quantity)
-      expect(exercise.answer).toEqual({ variable: exercise.quantity === "area" ? "A" : "P", value })
+      const variable = exercise.quantity === "area" ? "A" : exercise.quantity === "hypotenuse" ? "c" : "P"
+      expect(exercise.answer).toEqual({ variable, value })
       expect(exercise.solution).toEqual({ [exercise.answer.variable]: value })
-      expect(exercise.level).toBe(exercise.quantity === "perimeter" ? "geometry-1" : "geometry-2")
+      const level =
+        exercise.quantity === "perimeter" ? "geometry-1" : exercise.quantity === "area" ? "geometry-2" : "geometry-3"
+      expect(exercise.level).toBe(level)
     }
   }
 }
@@ -63,11 +66,19 @@ describe("interactive_canvas_math_tutor/exercises", () => {
         new Set(DEMO_EXERCISES.flatMap((e) => (e.kind === "measure" && e.quantity === quantity ? [e.shape.type] : [])))
       expect(asked("perimeter")).toEqual(new Set(["square", "rectangle", "circle", "right-triangle", "triangle"]))
       expect(asked("area")).toEqual(new Set(["square", "rectangle", "circle", "right-triangle"]))
+      expect(asked("hypotenuse")).toEqual(new Set(["right-triangle"]))
     })
 
     test("should only hold self-consistent exercises with unique ids", () => {
       DEMO_EXERCISES.forEach(expectConsistent)
       expect(new Set(DEMO_EXERCISES.map((exercise) => exercise.id)).size).toBe(DEMO_EXERCISES.length)
+    })
+
+    test("should illustrate the first Pythagoras demo with a hand-drawn figure, not a generated one", () => {
+      const exercise = DEMO_EXERCISES.find((e) => e.id === "demo-geometry-3-1")
+      expect(exercise?.kind === "measure" && exercise.illustration?.length).toBeGreaterThan(0)
+      const others = DEMO_EXERCISES.filter((e) => e.id !== "demo-geometry-3-1")
+      expect(others.every((e) => !(e.kind === "measure" && e.illustration))).toBe(true)
     })
   })
 
@@ -78,17 +89,22 @@ describe("interactive_canvas_math_tutor/exercises", () => {
         "algebra 2",
         "geometry 1",
         "geometry 2",
+        "geometry 3",
       ])
     })
   })
 
   describe("measureExercise", () => {
-    test("should ask for P or A, never another letter", () => {
+    test("should ask for P, A or c, never another letter", () => {
       expect(measureExercise("p", { type: "square", side: 5 }, "perimeter").answer).toEqual({
         variable: "P",
         value: 20,
       })
       expect(measureExercise("a", { type: "square", side: 5 }, "area").answer).toEqual({ variable: "A", value: 25 })
+      expect(measureExercise("h", { type: "right-triangle", legs: [3, 4] }, "hypotenuse").answer).toEqual({
+        variable: "c",
+        value: 5,
+      })
     })
 
     test("should default to the formula of the shape as its hint", () => {
@@ -108,11 +124,22 @@ describe("interactive_canvas_math_tutor/exercises", () => {
       expect(exercise.kind === "equation" && exercise.params.a !== 1 && exercise.params.b !== 0).toBe(true)
     })
 
-    test("should ask for a perimeter on Geometry 1, an area on Geometry 2", () => {
+    test("should ask for a perimeter on Geometry 1, an area on Geometry 2, a hypotenuse on Geometry 3", () => {
       const perimeter = generateExercise("geometry-1", sequence(0.3, 0.5))
       expect(perimeter.kind === "measure" && perimeter.quantity).toBe("perimeter")
       const area = generateExercise("geometry-2", sequence(0.3, 0.5))
       expect(area.kind === "measure" && area.quantity).toBe("area")
+      const hypotenuse = generateExercise("geometry-3", sequence(0.3, 0.5))
+      expect(hypotenuse.kind === "measure" && hypotenuse.quantity).toBe("hypotenuse")
+    })
+
+    test("should only give Geometry 3 a right triangle, with a whole-number hypotenuse", () => {
+      for (let seed = 0; seed < 50; seed++) {
+        const random = sequence((seed * 0.37) % 1, (seed * 0.61) % 1)
+        const exercise = generateExercise("geometry-3", random)
+        expect(exercise.kind === "measure" && exercise.shape.type).toBe("right-triangle")
+        expect(Number.isInteger(exercise.answer.value)).toBe(true)
+      }
     })
 
     test("should give a rectangle two different sides", () => {
@@ -177,6 +204,13 @@ describe("interactive_canvas_math_tutor/exercises", () => {
       expect(isSolved(circle, checkLines(withPi.slice(0, 1), circle.solution))).toBe(false)
       expect(isSolved(circle, checkLines([eq(v("A"), num(28.27, "28.27"))], circle.solution))).toBe(true)
       expect(isSolved(circle, checkLines([eq(v("A"), num(28))], circle.solution))).toBe(false)
+    })
+
+    test("should only accept a hypotenuse once Pythagoras is computed", () => {
+      const triangle = measureExercise("t", { type: "right-triangle", legs: [3, 4] }, "hypotenuse")
+      const formula = eq(v("c"), sqrt(add(sup(num(3), num(2)), sup(num(4), num(2)))))
+      expect(isSolved(triangle, checkLines([formula], triangle.solution))).toBe(false)
+      expect(isSolved(triangle, checkLines([formula, eq(v("c"), num(5))], triangle.solution))).toBe(true)
     })
   })
 })

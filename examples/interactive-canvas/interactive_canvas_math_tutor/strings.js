@@ -22,6 +22,7 @@ export const HINTS = {
   "radius-for-diameter": "The circumference is 2πr: π times the diameter, not the radius.",
   "triangle-half": "A triangle is half a rectangle: divide base × height by 2.",
   "missing-side": "The perimeter goes all around: add the hypotenuse too. Pythagoras gives it.",
+  "legs-sum": "Adding the two sides doesn't give the hypotenuse: square them, add, then take the square root.",
   generic: "This line does not follow from the one above. Check it step by step.",
 }
 
@@ -53,7 +54,13 @@ export const PROMPTS = {
    */
   measure: (shape, quantity) => {
     const asked =
-      quantity === "area" ? "area A" : shape === "circle" ? "perimeter P (its circumference)" : "perimeter P"
+      quantity === "area"
+        ? "area A"
+        : quantity === "hypotenuse"
+          ? "hypotenuse c"
+          : shape === "circle"
+            ? "perimeter P (its circumference)"
+            : "perimeter P"
     return `Find the ${asked} of this ${SHAPE_NAMES[shape]}. Write each step on its own line.`
   },
 }
@@ -82,6 +89,7 @@ export const FORMULA_HINTS = {
   "right-triangle": {
     perimeter: "Find the hypotenuse with Pythagoras (c² = a² + b²), then add the three sides.",
     area: "A = (base × height) / 2: the two sides of the right angle are the base and the height.",
+    hypotenuse: "c² = a² + b²: square both legs, add them, then take the square root.",
   },
   triangle: { perimeter: "Add the three sides." },
 }
@@ -97,6 +105,7 @@ export const UI = {
     "algebra-2": "Two steps",
     "geometry-1": "Perimeter",
     "geometry-2": "Area",
+    "geometry-3": "Pythagoras",
   },
   check: "Check",
   next: "Next exercise",
