@@ -83,6 +83,8 @@ export const TranslationsFr = {
     "Le serveur de reconnaissance MyScript, agissant comme passerelle, a reçu une réponse invalide du serveur en amont.",
   "client.error.TLS_HANDSHAKE":
     "La connexion au serveur de reconnaissance MyScript a été fermée suite à l'échec de la négociation TLS.",
+  "client.error.SYMBOLIC_SOLVER_NOT_LICENSED":
+    "Cette fonction mathématique nécessite le solveur symbolique, que le certificat du serveur MyScript n'active pas. Contactez MyScript pour obtenir un certificat qui l'inclut.",
 
   // Modal and chart
   "modal.fullscreen": "Plein écran",

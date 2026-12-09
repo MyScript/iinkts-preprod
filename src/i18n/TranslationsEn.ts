@@ -80,6 +80,8 @@ export const TranslationsEn = {
     "MyScript recognition server was acting as a gateway or proxy and received an invalid response from the upstream server.",
   "client.error.TLS_HANDSHAKE":
     "MyScript recognition server connection was closed due to a failure to perform a TLS handshake",
+  "client.error.SYMBOLIC_SOLVER_NOT_LICENSED":
+    "This math feature needs the symbolic solver, which the certificate of the MyScript server does not enable. Contact MyScript to get a certificate that includes it.",
 
   // Modal and chart
   "modal.fullscreen": "Toggle fullscreen",
