@@ -17,6 +17,7 @@ import {
 import { DefaultStyle, mergeSymbolStyle, type TStyle } from "@/style"
 import type { TEdge } from "@/symbol"
 import {
+  anchorsFromPartial,
   EdgeDecoration,
   EdgeKind,
   SymbolType,
@@ -195,6 +196,7 @@ export class EdgeUtil extends PathSymbolUtil<TEdge> {
       line.id = partial.id
     }
     line.transform = mergeSymbolTransform(partial.transform)
+    Object.assign(line, anchorsFromPartial(partial))
     return line
   }
 
@@ -293,6 +295,7 @@ export class EdgeUtil extends PathSymbolUtil<TEdge> {
       arc.id = partial.id
     }
     arc.transform = mergeSymbolTransform(partial.transform)
+    Object.assign(arc, anchorsFromPartial(partial))
     return arc
   }
 
@@ -404,6 +407,7 @@ export class EdgeUtil extends PathSymbolUtil<TEdge> {
       polyline.id = partial.id
     }
     polyline.transform = mergeSymbolTransform(partial.transform)
+    Object.assign(polyline, anchorsFromPartial(partial))
     return polyline
   }
 

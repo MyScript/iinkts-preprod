@@ -244,6 +244,24 @@ describe("EdgeUtil, the contract members", () => {
       expect(edge.kind).toBe(EdgeKind.PolyEdge)
     })
 
+    const anchors = {
+      startAnchor: { symbolId: "shape-a", normalizedX: 0.5, normalizedY: 0.5, entryPoint: { x: 1, y: 2 } },
+      endAnchor: { symbolId: "shape-b", normalizedX: 0, normalizedY: 1 },
+    }
+    test.each([
+      { kind: EdgeKind.Line, start: { x: 0, y: 0 }, end: { x: 10, y: 10 } },
+      { kind: EdgeKind.Arc, center: { x: 0, y: 0 }, startAngle: 0, sweepAngle: 1, radiusX: 5, radiusY: 5 },
+      {
+        kind: EdgeKind.PolyEdge,
+        points: [
+          { x: 0, y: 0 },
+          { x: 10, y: 0 },
+        ],
+      },
+    ] as TPartialDeep<TEdge>[])("should keep the shapes a $kind read back is anchored to", (partial) => {
+      expect(util.create({ ...partial, ...anchors })).toEqual(expect.objectContaining(anchors))
+    })
+
     test("should throw when kind is unknown", () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       expect(() => util.create({ kind: "unknown" } as any)).toThrow()

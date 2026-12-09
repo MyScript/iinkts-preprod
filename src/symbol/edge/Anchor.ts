@@ -1,5 +1,8 @@
-import type { TBox, TPoint } from "@/core"
+import type { TBox, TPartialDeep, TPoint } from "@/core"
 import { computeDistance } from "@/core"
+
+// Unlike `isValidNumber`, a type guard, and a numeric string is not a number here
+const isFiniteNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value)
 /**
  * Anchor point on a symbol, expressed as normalized 0-1 coordinates within the symbol's bounds.
  * (0,0) = top-left, (1,1) = bottom-right.
@@ -122,4 +125,31 @@ export function resolveConnectionAnchors(
   }
 
   return anchors
+}
+
+function anchorFromPartial(partial?: TPartialDeep<TAnchor>): TAnchor | undefined {
+  const { symbolId, normalizedX, normalizedY, entryPoint } = partial ?? {}
+  if (typeof symbolId !== "string" || !isFiniteNumber(normalizedX) || !isFiniteNumber(normalizedY)) {
+    return undefined
+  }
+  const anchor: TAnchor = { symbolId, normalizedX, normalizedY }
+  if (isFiniteNumber(entryPoint?.x) && isFiniteNumber(entryPoint?.y)) {
+    anchor.entryPoint = { x: entryPoint.x, y: entryPoint.y }
+  }
+  return anchor
+}
+
+/**
+ * The anchors of a stroke or an edge read back from data (a session, an import), rebuilt so a
+ * moved shape still drags the edges connected to it. An anchor without a shape or a position is
+ * dropped, and a missing one gives no key: assign the result to the symbol.
+ * @group Symbol
+ */
+export function anchorsFromPartial(partial: {
+  startAnchor?: TPartialDeep<TAnchor>
+  endAnchor?: TPartialDeep<TAnchor>
+}): { startAnchor?: TAnchor; endAnchor?: TAnchor } {
+  const startAnchor = anchorFromPartial(partial.startAnchor)
+  const endAnchor = anchorFromPartial(partial.endAnchor)
+  return { ...(startAnchor && { startAnchor }), ...(endAnchor && { endAnchor }) }
 }

@@ -1,6 +1,31 @@
 import { describe, expect, test } from "@jest/globals"
 
-import { computeNormalizedAnchor, resolveAnchorPoint, resolveConnectionAnchors } from "@/iink"
+import { anchorsFromPartial, computeNormalizedAnchor, resolveAnchorPoint, resolveConnectionAnchors } from "@/iink"
+
+describe("anchorsFromPartial", () => {
+  test("keeps the anchors read back, entry point included", () => {
+    const startAnchor = { symbolId: "a", normalizedX: 0.5, normalizedY: 0.5, entryPoint: { x: 1, y: 2 } }
+    const endAnchor = { symbolId: "b", normalizedX: 0, normalizedY: 1 }
+    expect(anchorsFromPartial({ startAnchor, endAnchor })).toEqual({ startAnchor, endAnchor })
+  })
+
+  test("drops an anchor without a shape or a position, and an entry point that is no point", () => {
+    expect(
+      anchorsFromPartial({
+        startAnchor: { normalizedX: 0.5, normalizedY: 0.5 },
+        endAnchor: { symbolId: "b", normalizedX: 0.5, normalizedY: 0.5, entryPoint: { x: 1 } },
+      })
+    ).toEqual({ endAnchor: { symbolId: "b", normalizedX: 0.5, normalizedY: 0.5 } })
+    expect(anchorsFromPartial({ startAnchor: { symbolId: "a", normalizedX: Number.NaN, normalizedY: 0 } })).toEqual({})
+  })
+
+  test("gives no key for a missing anchor, so a symbol it is assigned to keeps none", () => {
+    expect(anchorsFromPartial({})).toEqual({})
+    expect(Object.keys(anchorsFromPartial({ endAnchor: { symbolId: "b", normalizedX: 0, normalizedY: 0 } }))).toEqual([
+      "endAnchor",
+    ])
+  })
+})
 
 const bounds = { x: 10, y: 20, width: 100, height: 80 }
 
