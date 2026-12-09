@@ -192,6 +192,31 @@ describe("IIMathComputationSubManager.ts", () => {
 
       expect(addedStrokesCount).toBe(4)
     })
+
+    test("skips the null operand JIIX sends for a blank side, as in `x!=`", async () => {
+      const canvas = createCanvasMock()
+      const manager = new IIMathComputationSubManager(asCanvas(canvas))
+      // Parsed like the server's answer: the types do not allow the null the server sends
+      const result: TJIIXMathElement = JSON.parse(
+        JSON.stringify({
+          id: "block-1",
+          type: JIIXElementType.Math,
+          expressions: [
+            {
+              id: "equal",
+              type: "=",
+              items: [stroke("equal-sign")],
+              operands: [{ id: "x", type: JIIXMathExpressionType.Number, label: "x", items: [stroke("x")] }, null],
+            },
+          ],
+        })
+      )
+      canvas.client.getNumericalComputation = jest.fn().mockResolvedValue(result)
+
+      const { addedStrokesCount } = await manager.computeNumericalResult("block-1", "draw")
+
+      expect(addedStrokesCount).toBe(0)
+    })
   })
 
   describe("getGhostBounds / applyTransformToGhostStrokes", () => {

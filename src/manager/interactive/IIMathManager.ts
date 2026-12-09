@@ -538,8 +538,8 @@ export class IIMathManager extends IIAbstractManager {
 
   /**
    * Get which math operations (edit variables, compute, evaluate, manage solver output strokes)
-   * are available for a math block. Result is cached per block until the block's variables,
-   * computation state, or diagnostics change.
+   * are available for a math block. The available actions and evaluables are asked for on every
+   * call; variables are cached per block until the block's variables, computation state, or diagnostics change.
    * @param jiixBlockId - The ID of the math block
    */
   async getBlockCapabilities(jiixBlockId: string): Promise<TMathBlockCapabilities> {

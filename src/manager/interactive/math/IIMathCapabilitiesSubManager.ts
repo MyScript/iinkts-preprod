@@ -18,6 +18,8 @@ export type TMathBlockCapabilities = {
   hasDrawSolverOutputs: boolean
 }
 
+type TMathBlockVariableCapabilities = Pick<TMathBlockCapabilities, "canEditVariables">
+
 /**
  * @group Manager
  * @remarks Derives and caches, per math block, which math operations are available (edit variables, compute, evaluate, manage solver output strokes).
@@ -28,7 +30,7 @@ export class IIMathCapabilitiesSubManager extends IIAbstractManager {
   #variables: IIMathVariableSubManager
   #computation: IIMathComputationSubManager
   #evaluation: IIMathFunctionEvaluationSubManager
-  #cache: Map<string, TMathBlockCapabilities> = new Map()
+  #cache: Map<string, TMathBlockVariableCapabilities> = new Map()
 
   constructor(
     canvas: TInteractiveInkCanvas,
@@ -42,25 +44,34 @@ export class IIMathCapabilitiesSubManager extends IIAbstractManager {
     this.#evaluation = evaluation
   }
 
+  /**
+   * Asks the server for the block's available actions and evaluables on every call: a block keeps its
+   * id while its ink changes, so a cached answer would offer computing a block that no longer allows it.
+   */
   async getBlockCapabilities(jiixBlockId: string): Promise<TMathBlockCapabilities> {
+    this.logger.info("getBlockCapabilities", { jiixBlockId })
+    const [actions, evaluables, variableCapabilities] = await Promise.all([
+      this.canvas.client.getAvailableActions(jiixBlockId),
+      this.#evaluation.getEvaluables(jiixBlockId),
+      this.#getVariableCapabilities(jiixBlockId),
+    ])
+    return {
+      ...variableCapabilities,
+      canEvaluate: evaluables.length > 0,
+      canCompute: actions?.includes("numerical-computation") ?? false,
+      canCheckExpression: actions?.includes("verification") ?? false,
+      hasDrawSolverOutputs: this.#computation.hasDrawSolverOutputs(jiixBlockId),
+    }
+  }
+
+  async #getVariableCapabilities(jiixBlockId: string): Promise<TMathBlockVariableCapabilities> {
     const cached = this.#cache.get(jiixBlockId)
     if (cached) {
       this.logger.debug("getBlockCapabilities", { jiixBlockId, source: "cache" })
       return cached
     }
-    this.logger.info("getBlockCapabilities", { jiixBlockId })
-    const [actions, variables, evaluables] = await Promise.all([
-      this.canvas.client.getAvailableActions(jiixBlockId),
-      this.#variables.getVariables(jiixBlockId),
-      this.#evaluation.getEvaluables(jiixBlockId),
-    ])
-    const capabilities: TMathBlockCapabilities = {
-      canEditVariables: variables.length > 0,
-      canCompute: actions?.includes("numerical-computation") ?? false,
-      canEvaluate: evaluables.length > 0,
-      canCheckExpression: actions?.includes("verification") ?? false,
-      hasDrawSolverOutputs: this.#computation.hasDrawSolverOutputs(jiixBlockId),
-    }
+    const variables = await this.#variables.getVariables(jiixBlockId)
+    const capabilities = { canEditVariables: variables.length > 0 }
     this.#cache.set(jiixBlockId, capabilities)
     return capabilities
   }

@@ -71,6 +71,8 @@ export const DefaultMenuContextConfig: Required<TMenuContextConfig> = {
   selectAll: true,
 }
 
+const NO_MATH_CAPABILITIES = { canEditVariables: false, canCompute: false, canEvaluate: false }
+
 /**
  * @group Menu
  */
@@ -78,6 +80,8 @@ export class IIMenuContext extends IIAbstractMenu<Required<TMenuContextConfig> &
   readonly defaultZone: TMenuZone = "dropdown"
   /** Hides the menu when the rendering layer scrolls, as the element it points at moves */
   protected scrollHandler?: () => void
+  /** Counts the math menu updates, so the answer to an earlier one is dropped */
+  protected mathMenuRequest = 0
 
   position: {
     x: number
@@ -133,25 +137,31 @@ export class IIMenuContext extends IIAbstractMenu<Required<TMenuContextConfig> &
     if (!mathMenuInstance) {
       return
     }
+    const request = ++this.mathMenuRequest
 
     const mathBlocks = this.mathBlocksSelected
     if (!this.isOnlyMathBlocksSelected || mathBlocks.some((block) => !block.id)) {
-      mathMenuInstance.setMenuVisibility(false, {
-        canEditVariables: false,
-        canCompute: false,
-        canEvaluate: false,
-      })
+      mathMenuInstance.setMenuVisibility(false, NO_MATH_CAPABILITIES)
       return
     }
 
-    const capabilities = await Promise.all(mathBlocks.map((block) => this.canvas.math.getBlockCapabilities(block.id)))
-    mathMenuInstance.setMenuVisibility(true, {
-      canEditVariables: capabilities.every((c) => c.canEditVariables),
-      canCompute: capabilities.every((c) => c.canCompute),
-      canEvaluate: capabilities.every((c) => c.canEvaluate),
-      canCheckExpression: capabilities.every((c) => c.canCheckExpression),
-      hasDrawSolverOutputs: capabilities.every((c) => c.hasDrawSolverOutputs),
-    })
+    // Nothing the block may not allow is offered until the server says what it allows
+    mathMenuInstance.setMenuVisibility(true, NO_MATH_CAPABILITIES)
+    try {
+      const capabilities = await Promise.all(mathBlocks.map((block) => this.canvas.math.getBlockCapabilities(block.id)))
+      if (request !== this.mathMenuRequest) {
+        return
+      }
+      mathMenuInstance.setMenuVisibility(true, {
+        canEditVariables: capabilities.every((c) => c.canEditVariables),
+        canCompute: capabilities.every((c) => c.canCompute),
+        canEvaluate: capabilities.every((c) => c.canEvaluate),
+        canCheckExpression: capabilities.every((c) => c.canCheckExpression),
+        hasDrawSolverOutputs: capabilities.every((c) => c.hasDrawSolverOutputs),
+      })
+    } catch (error) {
+      this.logger.warn("updateMathMenu", "Math capabilities unavailable, their items stay hidden", error)
+    }
   }
 
   update(): void {

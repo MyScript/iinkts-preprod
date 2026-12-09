@@ -48,7 +48,7 @@ describe("IIMathCapabilitiesSubManager.ts", () => {
       expect(capabilities.canCompute).toBe(false)
     })
 
-    test("caches the result: a second call for the same block does not re-fetch", async () => {
+    test("caches variables and evaluables: a second call for the same block does not re-fetch them", async () => {
       const { canvas, manager } = buildManager()
       canvas.client.getAvailableActions = jest.fn().mockResolvedValue(["numerical-computation"])
       canvas.client.getVariables = jest.fn().mockResolvedValue([{ name: "x", value: 1 }])
@@ -57,7 +57,24 @@ describe("IIMathCapabilitiesSubManager.ts", () => {
       await manager.getBlockCapabilities("block-1")
       await manager.getBlockCapabilities("block-1")
 
-      expect(canvas.client.getAvailableActions).toHaveBeenCalledTimes(1)
+      expect(canvas.client.getVariables).toHaveBeenCalledTimes(1)
+      expect(canvas.client.getEvaluables).toHaveBeenCalledTimes(1)
+    })
+
+    test("asks the server for the available actions on every call: the block's ink may have changed", async () => {
+      const { canvas, manager } = buildManager()
+      canvas.client.getAvailableActions = jest
+        .fn()
+        .mockResolvedValueOnce(["numerical-computation"])
+        .mockResolvedValue([])
+      canvas.client.getVariables = jest.fn().mockResolvedValue([])
+      canvas.client.getEvaluables = jest.fn().mockResolvedValue([])
+
+      await manager.getBlockCapabilities("block-1")
+      const capabilities = await manager.getBlockCapabilities("block-1")
+
+      expect(canvas.client.getAvailableActions).toHaveBeenCalledTimes(2)
+      expect(capabilities.canCompute).toBe(false)
     })
   })
 
@@ -75,7 +92,7 @@ describe("IIMathCapabilitiesSubManager.ts", () => {
       await manager.getBlockCapabilities("block-1")
       await manager.getBlockCapabilities("block-2")
 
-      expect(canvas.client.getAvailableActions).toHaveBeenCalledTimes(3)
+      expect(canvas.client.getEvaluables).toHaveBeenCalledTimes(3)
     })
 
     test("clears the whole cache when called with an empty block id", async () => {
@@ -91,7 +108,7 @@ describe("IIMathCapabilitiesSubManager.ts", () => {
       await manager.getBlockCapabilities("block-1")
       await manager.getBlockCapabilities("block-2")
 
-      expect(canvas.client.getAvailableActions).toHaveBeenCalledTimes(4)
+      expect(canvas.client.getEvaluables).toHaveBeenCalledTimes(4)
     })
   })
 })

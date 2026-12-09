@@ -452,12 +452,15 @@ export class IIMathComputationSubManager extends IIAbstractManager {
     if ((expression as Record<string, unknown>)["solver-output"] === true) {
       return this.extractAllStrokesFromExpression(expression)
     }
+    return this.presentOperands(expression).flatMap((operand) => this.extractSolverOutputStrokesFromExpression(operand))
+  }
+
+  /** JIIX sends `null` for a blank side, as the right one of `x!=` */
+  protected presentOperands(expression: TJIIXMathExpression): TJIIXMathExpression[] {
     if (!("operands" in expression) || !Array.isArray(expression.operands)) {
       return []
     }
-    return expression.operands.flatMap((operand: TJIIXMathExpression) =>
-      this.extractSolverOutputStrokesFromExpression(operand)
-    )
+    return expression.operands.filter((operand: TJIIXMathExpression | null) => operand !== null)
   }
 
   /**
@@ -472,10 +475,9 @@ export class IIMathComputationSubManager extends IIAbstractManager {
     const items = (expression.items ?? []).filter(
       (item): item is TJIIXStrokeItem & { X: number[]; Y: number[] } => !!item.X && !!item.Y
     )
-    const operands = "operands" in expression && Array.isArray(expression.operands) ? expression.operands : []
     return [
       ...items,
-      ...operands.flatMap((operand: TJIIXMathExpression) => this.extractAllStrokesFromExpression(operand)),
+      ...this.presentOperands(expression).flatMap((operand) => this.extractAllStrokesFromExpression(operand)),
     ]
   }
 
