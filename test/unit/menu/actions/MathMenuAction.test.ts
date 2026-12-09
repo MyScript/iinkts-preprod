@@ -44,6 +44,28 @@ describe("MathMenuAction.ts", () => {
     expect(element.querySelector("#ms-menu-action-math-force-compute-all")).toBeNull()
   })
 
+  test("clicking Clear all checks removes every check badge", async () => {
+    const canvas = createCanvasMock()
+    canvas.math.clearCheck = jest.fn()
+    const element = new MathMenuAction(asCanvas(canvas)).getElement()
+    document.body.appendChild(element)
+
+    const button = element.querySelector("#ms-menu-action-math-clear-check-all") as HTMLButtonElement
+    expect(button.textContent).toBe("Clear all checks")
+
+    button.dispatchEvent(new Event("pointerup", { bubbles: true }))
+    await Promise.resolve()
+
+    expect(canvas.math.clearCheck).toHaveBeenCalledWith()
+  })
+
+  test("does not build the Clear all checks button when disabled via config", () => {
+    const canvas = createCanvasMock()
+    const action = new MathMenuAction(asCanvas(canvas), "ms-menu-action", { clearCheckAll: false })
+
+    expect(action.getElement().querySelector("#ms-menu-action-math-clear-check-all")).toBeNull()
+  })
+
   describe("Auto-check", () => {
     const AUTO_CHECK_INPUT = "#ms-menu-action-math-auto-check-input"
     const buildAction = (itemsConfig?: TMathActionItemsConfig) => {

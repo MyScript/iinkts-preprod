@@ -39,7 +39,7 @@ export type TMathCheckedEventDetail = {
  * Sub-manager responsible for checking whether math expressions hold, and for the badge showing the verdict
  * @group Manager
  * @remarks A badge stays while its block keeps the label it was checked with: it follows the block at each
- * synchronization, and goes once the block is changed or erased.
+ * synchronization, and goes once the block is changed or erased, once clicked, or once {@link clear} removes it.
  */
 export class IIMathVerificationSubManager extends IIAbstractManager {
   protected managerName = "IIMathVerificationSubManager"
@@ -83,6 +83,18 @@ export class IIMathVerificationSubManager extends IIAbstractManager {
     this.#record(detail)
     this.canvas.event.emitMathChecked(detail)
     return result
+  }
+
+  /** Removes the badge of the given blocks, of every block without any */
+  clear(jiixBlockIds?: string[]): void {
+    this.logger.info("clear", { jiixBlockIds })
+    const blockIds = jiixBlockIds ?? [...this.#verdicts.keys()]
+    blockIds.forEach((blockId) => this.#forget(blockId))
+  }
+
+  /** A badge shows a verdict on the block */
+  hasBadge(jiixBlockId: string): boolean {
+    return this.#config.showBadge && this.#verdicts.has(jiixBlockId)
   }
 
   #record(detail: TMathCheckedEventDetail): void {
@@ -135,7 +147,9 @@ export class IIMathVerificationSubManager extends IIAbstractManager {
       return
     }
     const { message } = getMathDiagnosticMessage(detail.result, this.canvas.i18n)
-    drawMathCheckBadge(this.#layer, detail.blockId, box, verdictOf(detail.result), message)
+    drawMathCheckBadge(this.#layer, detail.blockId, box, verdictOf(detail.result), message, () =>
+      this.clear([detail.blockId])
+    )
   }
 
   #labelOf(jiixBlockId: string): string | undefined {

@@ -13,6 +13,7 @@ export type TContextMathItemsConfig = {
   compute?: boolean
   evaluate?: boolean
   forceCompute?: boolean
+  clearCheck?: boolean
 }
 /** @group Menu */
 export type TContextMathConfig = boolean | TContextMathItemsConfig
@@ -39,6 +40,7 @@ export class MathContextMenu extends SubMenuItem {
   readonly idCheckExpression: string
   readonly idEvaluate: string
   readonly idForceCompute: string
+  readonly idClearCheck: string
 
   constructor(canvas: TInteractiveInkCanvas, idPrefix = "ms-menu-context", itemsConfig?: TContextMathItemsConfig) {
     const enabled = (key: keyof TContextMathItemsConfig) => itemsConfig?.[key] !== false
@@ -50,6 +52,7 @@ export class MathContextMenu extends SubMenuItem {
     const idCheckExpression = `${id}-check-expression`
     const idEvaluate = `${id}-evaluate`
     const idForceCompute = `${id}-force-compute`
+    const idClearCheck = `${id}-clear-check`
 
     const config: TMenuSubMenu = {
       id: id,
@@ -188,6 +191,18 @@ export class MathContextMenu extends SubMenuItem {
       })
     }
 
+    if (enabled("clearCheck")) {
+      config.items.push({
+        id: idClearCheck,
+        type: "button",
+        label: canvas.i18n.t("menu.context.math.clearCheck"),
+        action: () => {
+          this.logger.info("Clear check clicked")
+          canvas.math.clearCheck(selectedMathBlockIds(canvas))
+        },
+      })
+    }
+
     super(config, canvas)
     this.id = id
     this.idEditVariables = idEditVariables
@@ -196,6 +211,7 @@ export class MathContextMenu extends SubMenuItem {
     this.idCheckExpression = idCheckExpression
     this.idEvaluate = idEvaluate
     this.idForceCompute = idForceCompute
+    this.idClearCheck = idClearCheck
   }
 
   setMenuVisibility(
@@ -206,12 +222,14 @@ export class MathContextMenu extends SubMenuItem {
       canEvaluate,
       canCheckExpression,
       hasDrawSolverOutputs,
+      hasCheckBadge,
     }: {
       canEditVariables: boolean
       canCompute: boolean
       canEvaluate: boolean
       canCheckExpression?: boolean
       hasDrawSolverOutputs?: boolean
+      hasCheckBadge?: boolean
     }
   ): void {
     const mathMenu = this.getElement()
@@ -223,6 +241,7 @@ export class MathContextMenu extends SubMenuItem {
       const checkExpressionButton = mathMenu.querySelector(`#${this.idCheckExpression}`) as HTMLButtonElement
       const evaluateButton = mathMenu.querySelector(`#${this.idEvaluate}`) as HTMLButtonElement
       const forceComputeButton = mathMenu.querySelector(`#${this.idForceCompute}`) as HTMLButtonElement
+      const clearCheckButton = mathMenu.querySelector(`#${this.idClearCheck}`) as HTMLButtonElement
 
       if (editVariablesButton) {
         editVariablesButton.style.setProperty("display", canEditVariables ? "inline-block" : "none")
@@ -241,6 +260,9 @@ export class MathContextMenu extends SubMenuItem {
       }
       if (forceComputeButton) {
         forceComputeButton.style.setProperty("display", canCompute || hasDrawSolverOutputs ? "inline-block" : "none")
+      }
+      if (clearCheckButton) {
+        clearCheckButton.style.setProperty("display", hasCheckBadge ? "inline-block" : "none")
       }
     } else {
       mathMenu.style.setProperty("display", "none")

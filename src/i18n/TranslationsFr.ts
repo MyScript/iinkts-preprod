@@ -83,6 +83,8 @@ export const TranslationsFr = {
     "Le serveur de reconnaissance MyScript, agissant comme passerelle, a reçu une réponse invalide du serveur en amont.",
   "client.error.TLS_HANDSHAKE":
     "La connexion au serveur de reconnaissance MyScript a été fermée suite à l'échec de la négociation TLS.",
+  "client.error.SYMBOLIC_SOLVER_NOT_LICENSED":
+    "Cette fonction mathématique nécessite le solveur symbolique, que le certificat du serveur MyScript n'active pas. Contactez MyScript pour obtenir un certificat qui l'inclut.",
 
   // Modal and chart
   "modal.fullscreen": "Plein écran",
@@ -216,6 +218,7 @@ export const TranslationsFr = {
   "menu.action.math.autoCompute": "Calcul automatique",
   "menu.action.math.autoCheck": "Vérification automatique",
   "menu.action.math.forceComputeAll": "Tout recalculer",
+  "menu.action.math.clearCheckAll": "Effacer toutes les vérifications",
   "menu.action.math.resultMode": "Mode du résultat",
   "menu.action.math.drawResult": "Dessiner le résultat",
   "menu.action.math.showResult": "Afficher le résultat",
@@ -261,6 +264,7 @@ export const TranslationsFr = {
   "menu.context.math.computeResult": "Calculer le résultat numérique",
   "menu.context.math.evaluateFunction": "Évaluer la fonction",
   "menu.context.math.forceCompute": "Forcer le calcul",
+  "menu.context.math.clearCheck": "Effacer la vérification",
 
   // Menu: search bar
   "menu.search.placeholder": "Rechercher…",
@@ -320,6 +324,8 @@ export const TranslationsFr = {
   "math.diagnostic.evaluate": "Évaluation de fonction",
   "math.diagnostic.verify": "Vérification de l'expression",
   "math.diagnostic.failed.title": "Échec de la requête",
+  "math.diagnostic.symbolicSolverNotLicensed":
+    "Cette fonction mathématique nécessite le solveur symbolique, que le certificat du serveur MyScript n'active pas. Contactez MyScript pour obtenir un certificat qui l'inclut.",
   "math.variables.target.global": "Globale",
   "math.diagnostic.ALLOWED.title": "Tâche autorisée",
   "math.diagnostic.ALLOWED.message": "La tâche mathématique peut être réalisée.",

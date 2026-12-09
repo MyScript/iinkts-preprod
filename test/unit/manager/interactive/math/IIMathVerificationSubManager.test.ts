@@ -205,6 +205,74 @@ describe("IIMathVerificationSubManager.ts", () => {
     })
   })
 
+  describe("clear", () => {
+    const checkedBlocks = async () => {
+      const canvas = buildCanvas([mathBlock("block-1", "2+3=5"), mathBlock("block-2", "1+1=3", 20)])
+      const manager = new IIMathVerificationSubManager(asCanvas(canvas))
+      canvas.client.getDiagnostic = jest.fn().mockResolvedValue("IS_TRUE")
+      await manager.check("block-1", "manual")
+      await manager.check("block-2", "manual")
+      return { canvas, manager }
+    }
+
+    test("removes the badge of the given blocks only", async () => {
+      const { canvas, manager } = await checkedBlocks()
+
+      manager.clear(["block-1"])
+
+      expect(badgeOf(canvas, "block-1")).toBeNull()
+      expect(manager.hasBadge("block-1")).toBe(false)
+      expect(badgeOf(canvas, "block-2")).not.toBeNull()
+      expect(manager.hasBadge("block-2")).toBe(true)
+    })
+
+    test("removes every badge without blocks", async () => {
+      const { canvas, manager } = await checkedBlocks()
+
+      manager.clear()
+
+      expect(badgeOf(canvas, "block-1")).toBeNull()
+      expect(badgeOf(canvas, "block-2")).toBeNull()
+    })
+
+    test("does not draw a cleared badge again at the next synchronization", async () => {
+      const { canvas, manager } = await checkedBlocks()
+
+      manager.clear(["block-1"])
+      canvas.event.emitSynchronized()
+
+      expect(badgeOf(canvas, "block-1")).toBeNull()
+    })
+
+    test("removes a badge clicked on", async () => {
+      const { canvas, manager } = await checkedBlocks()
+
+      badgeOf(canvas, "block-1")!.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+
+      expect(badgeOf(canvas, "block-1")).toBeNull()
+      expect(manager.hasBadge("block-1")).toBe(false)
+      expect(badgeOf(canvas, "block-2")).not.toBeNull()
+    })
+
+    test("pressing a badge does not start a stroke", async () => {
+      const { canvas } = await checkedBlocks()
+      const onCanvasPointerDown = jest.fn()
+      canvas.renderer.layer.addEventListener("pointerdown", onCanvasPointerDown)
+
+      badgeOf(canvas, "block-1")!.dispatchEvent(new Event("pointerdown", { bubbles: true }))
+
+      expect(onCanvasPointerDown).not.toHaveBeenCalled()
+    })
+
+    test("has no badge to clear when badges are hidden", async () => {
+      const { manager } = await checkedBlocks()
+
+      manager.updateConfig({ showBadge: false })
+
+      expect(manager.hasBadge("block-1")).toBe(false)
+    })
+  })
+
   test("removes its badges when destroyed", async () => {
     const canvas = buildCanvas()
     const manager = new IIMathVerificationSubManager(asCanvas(canvas))

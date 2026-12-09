@@ -80,6 +80,8 @@ export const TranslationsEn = {
     "MyScript recognition server was acting as a gateway or proxy and received an invalid response from the upstream server.",
   "client.error.TLS_HANDSHAKE":
     "MyScript recognition server connection was closed due to a failure to perform a TLS handshake",
+  "client.error.SYMBOLIC_SOLVER_NOT_LICENSED":
+    "This math feature needs the symbolic solver, which the certificate of the MyScript server does not enable. Contact MyScript to get a certificate that includes it.",
 
   // Modal and chart
   "modal.fullscreen": "Toggle fullscreen",
@@ -213,6 +215,7 @@ export const TranslationsEn = {
   "menu.action.math.autoCompute": "Auto-compute",
   "menu.action.math.autoCheck": "Auto-check",
   "menu.action.math.forceComputeAll": "Force Compute all",
+  "menu.action.math.clearCheckAll": "Clear all checks",
   "menu.action.math.resultMode": "Result mode",
   "menu.action.math.drawResult": "Draw result",
   "menu.action.math.showResult": "Show result",
@@ -258,6 +261,7 @@ export const TranslationsEn = {
   "menu.context.math.computeResult": "Compute numerical result",
   "menu.context.math.evaluateFunction": "Evaluate function",
   "menu.context.math.forceCompute": "Force compute",
+  "menu.context.math.clearCheck": "Clear check",
 
   // Menu: search bar
   "menu.search.placeholder": "Search…",
@@ -317,6 +321,8 @@ export const TranslationsEn = {
   "math.diagnostic.evaluate": "Function Evaluation",
   "math.diagnostic.verify": "Expression Check",
   "math.diagnostic.failed.title": "Request Failed",
+  "math.diagnostic.symbolicSolverNotLicensed":
+    "This math feature needs the symbolic solver, which the certificate of the MyScript server does not enable. Contact MyScript to get a certificate that includes it.",
   "math.variables.target.global": "Global",
   "math.diagnostic.ALLOWED.title": "Task Allowed",
   "math.diagnostic.ALLOWED.message": "The mathematical task can be performed successfully.",

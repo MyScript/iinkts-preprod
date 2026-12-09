@@ -26,13 +26,17 @@ export function removeMathCheckBadges(layer: Element, blockId?: string): void {
   })
 }
 
-/** Draws the check badge of a block on its right, vertically centered, in place of the previous one */
+/**
+ * Draws the check badge of a block on its right, vertically centered, in place of the previous one
+ * @param onClick - Called when the badge is clicked; pressing the badge never starts a stroke
+ */
 export function drawMathCheckBadge(
   layer: Element,
   blockId: string,
   box: TBox,
   verdict: TMathCheckVerdict,
-  tooltip: string
+  tooltip: string,
+  onClick: () => void
 ): void {
   removeMathCheckBadges(layer, blockId)
   const { text, color } = MARKS[verdict]
@@ -45,7 +49,7 @@ export function drawMathCheckBadge(
   })
   badge.appendChild(
     SVGBuilder.createCircle({ x: SIZE / 2, y: SIZE / 2 }, SIZE / 2, {
-      style: `fill: ${color}; ${SVGRendererConst.noSelection}`,
+      style: `fill: ${color}; cursor: pointer; user-select: none; -webkit-user-select: none;`,
     })
   )
   badge.appendChild(
@@ -60,5 +64,10 @@ export function drawMathCheckBadge(
   const title = document.createElementNS("http://www.w3.org/2000/svg", "title")
   title.textContent = tooltip
   badge.appendChild(title)
+  badge.addEventListener("pointerdown", (event) => event.stopPropagation())
+  badge.addEventListener("click", (event) => {
+    event.stopPropagation()
+    onClick()
+  })
   layer.appendChild(badge)
 }

@@ -21,6 +21,7 @@ export type TMathActionItemsConfig = {
   editVariables?: boolean
   capabilities?: boolean
   forceComputeAll?: boolean
+  clearCheckAll?: boolean
   solver?: boolean | TMathSolverItemsConfig
 }
 /** @group Menu */
@@ -240,6 +241,17 @@ export class MathMenuAction extends SubMenuItem {
         label: canvas.i18n.t("menu.action.math.forceComputeAll"),
         action: async (canvas: TInteractiveInkCanvas) => {
           await canvas.math.forceCompute()
+        },
+      })
+    }
+
+    if (enabled("clearCheckAll")) {
+      config.items.push({
+        type: "button",
+        id: `${idPrefix}-math-clear-check-all`,
+        label: canvas.i18n.t("menu.action.math.clearCheckAll"),
+        action: (canvas: TInteractiveInkCanvas) => {
+          canvas.math.clearCheck()
         },
       })
     }

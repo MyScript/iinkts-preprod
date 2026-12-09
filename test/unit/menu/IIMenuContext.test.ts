@@ -200,6 +200,74 @@ describe("IIMenuContext.ts", () => {
     })
   })
 
+  describe("updateMathMenu - server answer", () => {
+    const CAPABILITY_ITEMS = ["variables", "numerical-computation", "check-expression", "evaluate", "force-compute"]
+
+    function buildMenuOnOneMathBlock() {
+      const canvas = buildCanvasWithRealJiixAndMath()
+      const stroke = buildIIStroke()
+      canvas.model.addSymbol(stroke)
+      canvas.model.mergeExport({
+        "application/vnd.myscript.jiix": {
+          type: "Math",
+          id: "MainBlock",
+          version: "3",
+          elements: [
+            { id: "block-1", type: "Math" as never, items: [{ type: "stroke", id: "s1", "full-id": stroke.id }] },
+          ],
+        },
+      })
+      canvas.jiix.invalidateIndex()
+      canvas.model.selectSymbol(stroke.id)
+      mockBlockActions(canvas, { "block-1": { actions: [], variableCount: 1, evaluableCount: 1 } })
+      const menuContext = new IIMenuContext(asCanvas(canvas), "ms-menu-context", ONLY_MATH_MENU_CONFIG)
+      menuContext.render(canvas.layers.rendering)
+      return { canvas, menuContext }
+    }
+
+    function visibleCapabilityItems(menuContext: IIMenuContext): string[] {
+      const mathMenu = getMathMenuElement(menuContext)
+      return CAPABILITY_ITEMS.filter(
+        (item) => (mathMenu.querySelector(`#ms-menu-context-math-${item}`) as HTMLElement).style.display !== "none"
+      )
+    }
+
+    test("hides the items that depend on the block while the server answers", () => {
+      const { canvas, menuContext } = buildMenuOnOneMathBlock()
+      canvas.client.getAvailableActions = jest.fn().mockReturnValue(new Promise(() => undefined))
+
+      menuContext.show()
+
+      expect(getMathMenuElement(menuContext).style.display).not.toBe("none")
+      expect(visibleCapabilityItems(menuContext)).toEqual([])
+    })
+
+    test("keeps those items hidden when the server fails", async () => {
+      const { canvas, menuContext } = buildMenuOnOneMathBlock()
+      canvas.client.getAvailableActions = jest.fn().mockRejectedValue(new Error("solver down"))
+
+      await updateAndFlush(menuContext)
+
+      expect(visibleCapabilityItems(menuContext)).toEqual([])
+    })
+
+    test("an answer for an earlier opening does not overwrite the latest one", async () => {
+      const { canvas, menuContext } = buildMenuOnOneMathBlock()
+      let answerEarlier: (actions: string[]) => void = () => undefined
+      canvas.client.getAvailableActions = jest
+        .fn()
+        .mockReturnValueOnce(new Promise<string[]>((resolve) => (answerEarlier = resolve)))
+        .mockResolvedValue([])
+
+      menuContext.show()
+      await updateAndFlush(menuContext)
+      answerEarlier(["numerical-computation"])
+      await new Promise((resolve) => setTimeout(resolve, 0))
+
+      expect(visibleCapabilityItems(menuContext)).toEqual(["variables", "evaluate"])
+    })
+  })
+
   describe("destroy", () => {
     test("destroys every rendered context menu and clears the map", () => {
       const canvas = createCanvasMock()
