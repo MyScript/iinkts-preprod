@@ -232,7 +232,7 @@ describe("IIMathManager.ts", () => {
       })
     })
 
-    test("caches evaluables across calls, but asks for the available actions every time", async () => {
+    test("asks for the available actions and evaluables every time", async () => {
       const canvas = createCanvasMock()
       const manager = new IIMathManager(asCanvas(canvas))
       canvas.client.getAvailableActions = jest.fn().mockResolvedValue([])
@@ -242,7 +242,7 @@ describe("IIMathManager.ts", () => {
       await manager.getBlockCapabilities("block-1")
       await manager.getBlockCapabilities("block-1")
 
-      expect(canvas.client.getEvaluables).toHaveBeenCalledTimes(1)
+      expect(canvas.client.getEvaluables).toHaveBeenCalledTimes(2)
       expect(canvas.client.getAvailableActions).toHaveBeenCalledTimes(2)
     })
   })
