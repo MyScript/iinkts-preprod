@@ -11,7 +11,7 @@ import {
   HINTS,
   UNFINISHED,
 } from "../../../../../examples/interactive-canvas/interactive_canvas_math_tutor/strings.js"
-import { add, eq, missing, mul, num, pi, twoXPlusThreeEqualsSeven, v } from "../../assets/js/math/fixtures"
+import { add, eq, missing, mul, num, pi, sqrt, sup, twoXPlusThreeEqualsSeven, v } from "../../assets/js/math/fixtures"
 
 describe("interactive_canvas_math_tutor/judge", () => {
   const exercise = DEMO_EXERCISES.flatMap((e) => (e.kind === "equation" && e.tex === "2x + 3 = 7" ? [e] : []))[0]
@@ -290,6 +290,37 @@ describe("interactive_canvas_math_tutor/judge", () => {
     test("should spot a hypotenuse that is just the sum of the two legs", () => {
       const triangle: Parameters<typeof measureExercise>[1] = { type: "right-triangle", legs: [3, 4] }
       expect(hintOf(triangle, "hypotenuse", eq(v("c"), num(7)))).toBe(HINTS["legs-sum"])
+    })
+  })
+
+  describe("Pythagoras, any way of writing it", () => {
+    // Geometry 3 also knows the legs by name (a = 3, b = 4): the formula can be checked written
+    // with them, half-substituted, or straight with the numbers off the figure — every one holds.
+    const triangle = measureExercise("t", { type: "right-triangle", legs: [3, 4] }, "hypotenuse")
+
+    test("should accept the formula written with the legs' letters", () => {
+      const formula = eq(sup(v("c"), num(2)), add(sup(v("a"), num(2)), sup(v("b"), num(2))))
+      expect(statuses(judgeLines(toLines(formula), triangle, { finished: true }))).toEqual(["correct"])
+    })
+
+    test("should accept a leg half-substituted by its number", () => {
+      const formula = eq(sup(v("c"), num(2)), add(sup(num(3), num(2)), sup(v("b"), num(2))))
+      expect(statuses(judgeLines(toLines(formula), triangle, { finished: true }))).toEqual(["correct"])
+    })
+
+    test("should accept the result left under a square root, asking to finish it", () => {
+      const result = judgeLines(toLines(eq(v("c"), sqrt(num(25)))), triangle, { finished: true })
+      expect(result.marks[0]).toMatchObject({ status: "correct", hint: UNFINISHED("c") })
+      expect(result.solved).toBe(false)
+    })
+
+    test("should solve the exercise whichever of these leads to the final answer", () => {
+      const formula = eq(sup(v("c"), num(2)), add(sup(v("a"), num(2)), sup(v("b"), num(2))))
+      const result = judgeLines(toLines(formula, eq(v("c"), sqrt(num(25))), eq(v("c"), num(5))), triangle, {
+        finished: true,
+      })
+      expect(statuses(result)).toEqual(["correct", "correct", "correct"])
+      expect(result.solved).toBe(true)
     })
   })
 })

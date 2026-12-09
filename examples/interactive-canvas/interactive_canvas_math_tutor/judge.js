@@ -28,18 +28,20 @@ import { DOUBTFUL, UNFINISHED } from "./strings.js"
  */
 
 /**
- * The recognizer reads a quickly written `A` or `P` as `a` or `p` now and then: in either case
- * the letter stands for the unknown the exercise asks for.
+ * The recognizer reads a quickly written `A` or `P` as `a` or `p` now and then, and the same goes
+ * for a letter that stands for a quantity the exercise already knows, such as a leg `a`/`b` of
+ * Geometry 3's triangle: every one of `variables` is folded to the case `exercise.solution` uses.
  * @param {TExpression} expression
- * @param {string} variable
+ * @param {readonly string[]} variables
  * @returns {TExpression}
  */
-function spelledAs(expression, variable) {
-  if (expression.type === "variable" && expression.label?.toLowerCase() === variable.toLowerCase()) {
-    return { ...expression, label: variable }
+function spelledAs(expression, variables) {
+  if (expression.type === "variable") {
+    const canonical = variables.find((variable) => expression.label?.toLowerCase() === variable.toLowerCase())
+    if (canonical) return { ...expression, label: canonical }
   }
   const { operands } = expression
-  return operands ? { ...expression, operands: operands.map((operand) => spelledAs(operand, variable)) } : expression
+  return operands ? { ...expression, operands: operands.map((operand) => spelledAs(operand, variables)) } : expression
 }
 
 /**
@@ -84,13 +86,25 @@ export function lineKey(line) {
 }
 
 /**
+ * The letters the exercise already gives a value to: the unknown it asks for, and, on Geometry 3,
+ * the legs `a`/`b` too — every one of them can be written in a line instead of its number.
+ * @param {TExercise} exercise
+ * @returns {string[]}
+ */
+function knownVariables(exercise) {
+  return Object.keys(exercise.solution)
+}
+
+/**
  * The lines that are maths work, each with its expression the unknown spelled as the exercise does
  * @param {TLine[]} lines
- * @param {string} variable
+ * @param {TExercise} exercise
  */
-function workOf(lines, variable) {
+function workOf(lines, exercise) {
+  const { variable } = exercise.answer
+  const variables = knownVariables(exercise)
   return lines
-    .map((line) => ({ line, expression: spelledAs(line.expression, variable) }))
+    .map((line) => ({ line, expression: spelledAs(line.expression, variables) }))
     .filter(({ expression }) => isWork(expression, variable))
 }
 
@@ -101,7 +115,7 @@ function workOf(lines, variable) {
  */
 export function answerWritten(lines, exercise) {
   const { variable } = exercise.answer
-  const last = workOf(lines, variable).at(-1)
+  const last = workOf(lines, exercise).at(-1)
   return last !== undefined && parseAnswer(last.expression)?.variable === variable
 }
 
@@ -117,7 +131,8 @@ export function answerWritten(lines, exercise) {
  */
 export function judge(lines, exercise, { settled, revealed }) {
   const { variable } = exercise.answer
-  const work = workOf(lines, variable)
+  const variables = knownVariables(exercise)
+  const work = workOf(lines, exercise)
   const expressions = work.map(({ expression }) => expression)
   const check = checkLines(expressions, exercise.solution)
   const pending = work.map(({ line }) => !settled.has(lineKey(line)))
@@ -126,7 +141,7 @@ export function judge(lines, exercise, { settled, revealed }) {
     if (errorSeen) return markOf(line, "after-error")
     if (pending[index]) return markOf(line, "pending")
     const { verdict } = check.verdicts[index]
-    if (verdict === "unchecked") return markOf(line, verdict, isReadable(expression, [variable]) ? undefined : DOUBTFUL)
+    if (verdict === "unchecked") return markOf(line, verdict, isReadable(expression, variables) ? undefined : DOUBTFUL)
     if (verdict !== "wrong") return markOf(line, verdict)
     errorSeen = true
     const mistake = diagnose(expressions[index], expressions[index - 1], exercise.solution, exercise.traps)
