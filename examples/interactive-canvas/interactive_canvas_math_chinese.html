@@ -43,23 +43,9 @@
       <p class="ex-panel-heading">Chinese characters in math</p>
       <p class="ex-panel-intro">
         From server 4.6.0, a math expression written in a Chinese language can hold Chinese characters, such as units
-        or quantities. Nothing to configure: with a <code>zh_*</code> language and <code>math</code> among the Raw Content
-        recognition types, the server picks the math resource that reads them.
+        or quantities. Nothing to configure: with a Chinese language (here <code>zh_CN</code>) and <code>math</code> among the Raw
+        Content recognition types, the server picks the math resource that reads them.
       </p>
-
-      <div class="ex-panel-item">
-        <div><span class="ex-panel-item-label">recognition.lang</span></div>
-        <select id="language" class="select-language">
-          <option value="zh_CN" selected>中文 (中国) — zh_CN</option>
-          <option value="zh_TW">中文 (台灣) — zh_TW</option>
-          <option value="zh_HK">中文 (香港) — zh_HK</option>
-          <option value="zh">中文 — zh</option>
-          <option value="zh_Hans">中文 (简体) — zh_Hans</option>
-          <option value="zh_Hant">中文 (繁体) — zh_Hant</option>
-        </select>
-      </div>
-
-      <div class="ex-panel-divider"></div>
 
       <p class="ex-panel-subtitle">Recognized math</p>
       <div id="math-labels" class="ex-panel-item">
@@ -102,7 +88,6 @@
     const showModalBtn = document.getElementById('showModalBtn')
     const panelToggleBtn = document.getElementById('panelToggleBtn')
     const infoPanel = document.getElementById('info-panel')
-    const languageSelect = document.getElementById('language')
     const mathLabels = document.getElementById('math-labels')
 
     panelToggleBtn.addEventListener('click', () => {
@@ -115,7 +100,7 @@
     const canvasOptions = {
       configuration: {
         recognition: {
-          lang: languageSelect.value,
+          lang: "zh",
           "raw-content": {
             recognition: { types: ["text", "math"] },
             classification: { types: ["text", "math"] },
@@ -136,11 +121,6 @@
         })
       )
     }
-
-    languageSelect.addEventListener('change', async () => {
-      canvasOptions.configuration.recognition.lang = languageSelect.value
-      await canvas?.updateRecognitionConfiguration({ lang: languageSelect.value })
-    })
 
     async function loadCanvas(options) {
       await canvas?.destroy()
