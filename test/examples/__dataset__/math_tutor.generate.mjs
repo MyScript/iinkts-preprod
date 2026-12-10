@@ -28,6 +28,8 @@ const G = {
   A: [[[0, 40], [13, 0], [26, 40]], [[6, 24], [20, 24]]],
   "6": [[[22, 0], [10, 6], [3, 18], [2, 30], [8, 39], [18, 40], [25, 33], [24, 25], [15, 21], [6, 25], [3, 30]]],
   "×": [[[4, 16], [22, 34]], [[22, 16], [4, 34]]],
+  // A Chinese unit, read in math by the `math-zh` resource of server 4.6+ in a `zh_*` language
+  米: [[[6, 2], [11, 10]], [[26, 2], [21, 10]], [[0, 16], [32, 16]], [[16, 0], [16, 40]], [[16, 18], [2, 36]], [[16, 18], [30, 36]]],
   // A student's own tick, and a wobbly `=` the recognizer reads `≈`: waves deep enough that no
   // backend reads a plain `=` (shallower ones were read `=` with touch input on the docker backend)
   "✓": [[[0, 22], [12, 38], [40, 0]]],
@@ -81,6 +83,8 @@ const datasets = {
   // The answer with a wobbly `=`, and the student's own tick under the answer
   "math_tutor_level2_wobbly_answer.json": write("x≈2", 150, 240),
   "math_tutor_level2_answer_tick.json": write("✓", 160, 320),
+  // Math holding Chinese characters, for the zh_CN math example
+  "math_chinese_units.json": write("3米+2米=5米", 150, 80, 48),
 }
 for (const [name, strokes] of Object.entries(datasets)) writeFileSync(`${out}/${name}`, JSON.stringify(strokes))
 console.log(Object.keys(datasets).join("\n"))

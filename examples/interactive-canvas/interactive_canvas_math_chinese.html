@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="HandheldFriendly" content="true" />
+  <title>Math with Chinese characters</title>
+
+  <link rel="stylesheet" href="../assets/style/reset.css" />
+  <link rel="stylesheet" href="../assets/style/components.css" />
+  <link rel="stylesheet" href="../assets/style/examples.css" />
+  <link rel="stylesheet" href="../assets/style/inputs.css" />
+  <link rel="stylesheet" href="../assets/style/panel.css" />
+  <link rel="stylesheet" href="../components/code-viewer/code-viewer.css" />
+
+  <script src="../assets/js/theme-init.js"></script>
+  <style>
+    #math-labels {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    #math-labels code {
+      font-size: 1rem;
+    }
+  </style>
+</head>
+
+<body>
+  <header class="header-main">
+    <button id="panelToggleBtn" class="btn-panel-toggle" aria-expanded="false" aria-controls="info-panel">
+      中 Info
+    </button>
+    <button id="showModalBtn" class="btn-keys">API Keys</button>
+    <h1 class="header-title">Math — Chinese characters</h1>
+  </header>
+
+  <div class="ex-page-layout">
+
+    <aside id="info-panel" class="ex-panel">
+      <p class="ex-panel-heading">Chinese characters in math</p>
+      <p class="ex-panel-intro">
+        From server 4.6.0, a math expression written in a Chinese language can hold Chinese characters, such as units
+        or quantities. Nothing to configure: with a <code>zh_*</code> language and <code>math</code> among the Raw Content
+        recognition types, the server picks the math resource that reads them.
+      </p>
+
+      <div class="ex-panel-item">
+        <div><span class="ex-panel-item-label">recognition.lang</span></div>
+        <select id="language" class="select-language">
+          <option value="zh_CN" selected>中文 (中国) — zh_CN</option>
+          <option value="zh_TW">中文 (台灣) — zh_TW</option>
+          <option value="zh_HK">中文 (香港) — zh_HK</option>
+          <option value="zh">中文 — zh</option>
+          <option value="zh_Hans">中文 (简体) — zh_Hans</option>
+          <option value="zh_Hant">中文 (繁体) — zh_Hant</option>
+        </select>
+      </div>
+
+      <div class="ex-panel-divider"></div>
+
+      <p class="ex-panel-subtitle">Recognized math</p>
+      <div id="math-labels" class="ex-panel-item">
+        <div class="ex-panel-item-desc">No handwritten math</div>
+      </div>
+
+      <div class="ex-panel-divider"></div>
+
+      <p class="ex-panel-subtitle">Try it</p>
+
+      <div class="ex-panel-item">
+        <div><span class="ex-panel-item-label">Units</span></div>
+        <div class="ex-panel-item-desc">
+          Write <code>3米+2米=5米</code>: the label above keeps the 米 characters.
+        </div>
+      </div>
+
+      <div class="ex-panel-item">
+        <div><span class="ex-panel-item-label">Conversion</span></div>
+        <div class="ex-panel-item-desc">
+          Convert the expression with the convert button of the toolbar (文A): the Chinese characters are drawn with the font of the text blocks, the
+          digits and operators keep the math font.
+        </div>
+      </div>
+
+      <div class="ex-panel-hint">
+        Only the Raw Content recognition of the INTERACTIVE_INK and INK_V2 canvases reads Chinese characters in math.
+      </div>
+    </aside>
+
+    <div id="rootEl"></div>
+
+  </div>
+
+  <script type="module">
+    import { Canvas } from '../../dist/iink.esm.js'
+    import { ModalCanvasOptions } from '../components/modal/modalCanvasOptions.js'
+
+    const rootElement = document.getElementById('rootEl')
+    const showModalBtn = document.getElementById('showModalBtn')
+    const panelToggleBtn = document.getElementById('panelToggleBtn')
+    const infoPanel = document.getElementById('info-panel')
+    const languageSelect = document.getElementById('language')
+    const mathLabels = document.getElementById('math-labels')
+
+    panelToggleBtn.addEventListener('click', () => {
+      const open = infoPanel.classList.toggle('open')
+      panelToggleBtn.setAttribute('aria-expanded', String(open))
+    })
+
+    let canvas
+
+    const canvasOptions = {
+      configuration: {
+        recognition: {
+          lang: languageSelect.value,
+          "raw-content": {
+            recognition: { types: ["text", "math"] },
+            classification: { types: ["text", "math"] },
+          },
+        },
+      },
+    }
+
+    function showMathLabels(exports) {
+      const jiix = exports?.["application/vnd.myscript.jiix"]
+      const labels = (jiix?.elements ?? []).filter((e) => e.type === "Math").map((e) => e.label)
+      mathLabels.replaceChildren(
+        ...(labels.length ? labels : ["No handwritten math"]).map((label) => {
+          const item = document.createElement(labels.length ? "code" : "div")
+          item.className = labels.length ? "math-label" : "ex-panel-item-desc"
+          item.textContent = label
+          return item
+        })
+      )
+    }
+
+    languageSelect.addEventListener('change', async () => {
+      canvasOptions.configuration.recognition.lang = languageSelect.value
+      await canvas?.updateRecognitionConfiguration({ lang: languageSelect.value })
+    })
+
+    async function loadCanvas(options) {
+      await canvas?.destroy()
+      canvas = await Canvas.load(rootElement, 'INTERACTIVE_INK', options)
+      canvas.event.addExportedListener(showMathLabels)
+      return canvas
+    }
+
+    showModalBtn.addEventListener('click', () => {
+      ModalCanvasOptions.show(loadCanvas, canvasOptions)
+    })
+
+    ModalCanvasOptions.initConfiguration(loadCanvas, canvasOptions)
+
+    window.canvasOptions = canvasOptions
+    window.loadCanvas = loadCanvas
+  </script>
+  <script type="module" src="../components/code-viewer/code-viewer.js"></script>
+  <script src="../assets/js/theme.js"></script>
+</body>
+</html>
