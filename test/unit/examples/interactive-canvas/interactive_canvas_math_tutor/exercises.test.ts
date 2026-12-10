@@ -34,7 +34,12 @@ function expectConsistent(exercise: TExercise): void {
       const { value } = measure(exercise.shape, exercise.quantity)
       const variable = exercise.quantity === "area" ? "A" : exercise.quantity === "hypotenuse" ? "c" : "P"
       expect(exercise.answer).toEqual({ variable, value })
-      expect(exercise.solution).toEqual({ [exercise.answer.variable]: value })
+      // Geometry 3 also knows the legs by name, so c² = a² + b² can be checked written that way
+      const legs =
+        exercise.quantity === "hypotenuse" && exercise.shape.type === "right-triangle"
+          ? { a: exercise.shape.legs[0], b: exercise.shape.legs[1] }
+          : {}
+      expect(exercise.solution).toEqual({ [exercise.answer.variable]: value, ...legs })
       const level =
         exercise.quantity === "perimeter" ? "geometry-1" : exercise.quantity === "area" ? "geometry-2" : "geometry-3"
       expect(exercise.level).toBe(level)

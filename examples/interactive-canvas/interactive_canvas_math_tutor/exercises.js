@@ -115,6 +115,13 @@ export function measureExercise(id, shape, quantity, hint) {
   const variable = quantity === "area" ? "A" : quantity === "hypotenuse" ? "c" : "P"
   const { value, traps } = measure(shape, quantity)
   const level = quantity === "perimeter" ? "geometry-1" : quantity === "area" ? "geometry-2" : "geometry-3"
+  /** @type {TScope} */
+  const solution = { [variable]: value }
+  // On Geometry 3, the legs are known too: c² = a² + b² can be checked written with those letters,
+  // not only with the numbers off the figure.
+  if (quantity === "hypotenuse" && shape.type === "right-triangle") {
+    ;[solution.a, solution.b] = shape.legs
+  }
   return {
     id,
     level,
@@ -122,7 +129,7 @@ export function measureExercise(id, shape, quantity, hint) {
     prompt: PROMPTS.measure(shape.type, quantity),
     shape,
     quantity,
-    solution: { [variable]: value },
+    solution,
     answer: { variable, value },
     hint: hint ?? FORMULA_HINTS[shape.type][quantity] ?? "",
     traps,
