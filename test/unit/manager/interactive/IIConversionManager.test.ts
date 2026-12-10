@@ -17,6 +17,8 @@ import {
   JIIXEdgeKind,
   JIIXElementType,
   JIIXNodeKind,
+  MathUtil,
+  OBBOps,
   ShapeUtil,
   TextUtil,
 } from "@/iink"
@@ -407,6 +409,52 @@ describe("IIConversionManager.ts", () => {
       }
       const math = manager.buildMath(mathElement, [buildIIStroke()], 16)
       expect(math.elements[0].label).toBe("x=1/2")
+    })
+
+    describe("chinese characters", () => {
+      const mathOf = (label: string) =>
+        manager.buildMath(
+          {
+            id: "math-block-zh",
+            type: JIIXElementType.Math,
+            label,
+            "bounding-box": { x: 0, y: 0, width: 10, height: 5 },
+          },
+          [buildIIStroke()],
+          16
+        )
+
+      test("should keep a single math font element when the label has no chinese character", () => {
+        const math = mathOf("x=1")
+        expect(math.elements).toHaveLength(1)
+        expect(math.elements[0].fontFamily).toContain("STIX")
+      })
+
+      test("should give the chinese runs the text font and the others the math font", () => {
+        const math = mathOf("面积=12米")
+        expect(math.elements.map((e) => [e.label, e.fontFamily === "inherit"])).toEqual([
+          ["面积", true],
+          ["=12", false],
+          ["米", true],
+        ])
+        expect(math.elements.every((e) => e.position === "normal")).toBe(true)
+      })
+
+      test("should keep the whole label once the runs are joined", () => {
+        expect(MathUtil.getLabel(mathOf("面积=12米"))).toBe("面积=12米")
+      })
+
+      test("should split the expression following a big operator", () => {
+        const math = mathOf("\\sum^{n}_{i=1}面积")
+        const normals = math.elements.filter((e) => e.position === "normal")
+        expect(normals.map((e) => e.label)).toEqual(["∑", "面积"])
+        expect(normals[1].fontFamily).toBe("inherit")
+      })
+
+      test("should size a big operator block with a chinese char at 1 em", () => {
+        const math = mathOf("\\sum^{n}_{i=1}面积")
+        expect(OBBOps.toBox(math.bounds).width).toBeCloseTo(16 * 0.6 + 2 * 16)
+      })
     })
   })
   describe("apply - locked strokes", () => {
