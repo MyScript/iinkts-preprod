@@ -1,0 +1,2 @@
+import{ButtonMenuItem as e}from"../items/ButtonMenuItem.js";class RemoveContextMenu extends e{constructor(e,t="ms-menu-context"){super({type:"button",id:`${t}-remove`,label:e.i18n.t("menu.context.remove"),action:async e=>{const t=e.model.symbolsSelected;e.selector.removeSelectedGroup(),await e.removeSymbols(t.map(e=>e.id))}},e)}}export{RemoveContextMenu};
+//# sourceMappingURL=RemoveContextMenu.js.map

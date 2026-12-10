@@ -1,0 +1,2 @@
+import{getJSON as e}from"./getJSON.js";import{assertServerConfig as r}from"./ServerConfiguration.js";async function getApiInfos(n){try{return r(n?.server,"Failed to get infos"),await e(n.server,"version")}catch{return{version:"3.1.3",gitCommit:"unknown",nativeVersion:"<=3.1.1"}}}async function ensureServerVersion(e){return e.server.version||(e.server.version=(await getApiInfos(e)).version),e.server.version}export{ensureServerVersion,getApiInfos};
+//# sourceMappingURL=infos.js.map

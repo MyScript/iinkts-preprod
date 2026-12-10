@@ -1,0 +1,2 @@
+import{jiixToMermaid as e}from"./toMermaid.js";import{JIIXElementType as t}from"../client/jiix/JIIX.js";function jiixToLLM(a){if(a.label)return{blocks:[{type:"text",content:a.label}]};const o=a.elements??[],l=[];let i=!1;for(const r of o)switch(r.type){case t.Text:l.push({type:"text",content:r.label});break;case t.Math:r.label&&l.push({type:"math",latex:r.label});break;case t.Node:case t.Edge:i||(l.push({type:"diagram",mermaid:e(a)}),i=!0)}return{blocks:l}}export{jiixToLLM};
+//# sourceMappingURL=toLLM.js.map

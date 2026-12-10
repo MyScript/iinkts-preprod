@@ -1,0 +1,2 @@
+var r=function(r){return r.Number="number",r.Variable="variable",r.Symbol="symbol",r.Group="group",r.Fraction="fraction",r.Superscript="superscript",r.Subscript="subscript",r.Subsuperscript="subsuperscript",r.SquareRoot="square root",r.Root="root",r.Power="power",r.Underoverscript="underoverscript",r.Add="+",r.Subtract="-",r.Multiply="×",r.Divide="/",r.Equal="=",r.NotEqual="≠",r.LessThan="<",r.GreaterThan=">",r.LessThanOrEqual="≤",r.GreaterThanOrEqual="≥",r}({});export{r as JIIXMathExpressionType};
+//# sourceMappingURL=JIIXMath.js.map
