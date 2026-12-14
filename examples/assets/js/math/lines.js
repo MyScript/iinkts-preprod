@@ -98,11 +98,30 @@ function isLine(line) {
 }
 
 /**
+ * A line made only of strokes given ahead of time (a pre-drawn illustration), not written by hand.
+ * @param {TWrittenLine} line
+ * @param {ReadonlySet<string>} illustrationStrokeIds
+ * @returns {boolean}
+ */
+function isIllustrationLine(line, illustrationStrokeIds) {
+  return line.strokes.length > 0 && line.strokes.every((id) => illustrationStrokeIds.has(id))
+}
+
+/**
+ * An illustration sits in its own column, read left of the student's work, but `readingOrder`
+ * only looks at vertical position: one of its labels can fall, by height alone, between two lines
+ * the student wrote, and get taken as the line above for continuation. Left out here, before the
+ * sort, it cannot end up there.
  * @param {TJiix | undefined} jiix
+ * @param {ReadonlySet<string>} [illustrationStrokeIds]
  * @returns {TLine[]}
  */
-export function linesFromJiix(jiix) {
-  const written = (jiix?.elements ?? []).map(toLine).filter(isLine).sort(readingOrder)
+export function linesFromJiix(jiix, illustrationStrokeIds = new Set()) {
+  const written = (jiix?.elements ?? [])
+    .map(toLine)
+    .filter(isLine)
+    .filter((line) => !isIllustrationLine(line, illustrationStrokeIds))
+    .sort(readingOrder)
   /** @type {TLine[]} */
   const lines = []
   written.forEach(({ expression, ...line }) =>

@@ -191,7 +191,7 @@ export class Tutor {
       .then(async () => {
         const jiix = await this.#canvas?.exportAs("jiix")
         if (generation !== this.#generation) return
-        this.#lines = linesFromJiix(jiix).filter((line) => !this.#isIllustrationLine(line))
+        this.#lines = linesFromJiix(jiix, this.#illustrationStrokeIds)
         // No pause re-armed here: it counts from the last pen up, not from when the server
         // answered. An export landing after the pause is judged as finished right away.
         this.#judge()
@@ -209,14 +209,6 @@ export class Tutor {
     const { marks, solved } = judge(this.#lines, exercise, { settled: this.#settled, revealed })
     this.overlay.render(marks)
     if (solved && !this.#solved) this.#onSolved()
-  }
-
-  /**
-   * A line made only of the illustration's own strokes: the given data, not the student's work.
-   * @param {TLine} line
-   */
-  #isIllustrationLine(line) {
-    return line.strokes.length > 0 && line.strokes.every((id) => this.#illustrationStrokeIds.has(id))
   }
 
   #onSolved() {

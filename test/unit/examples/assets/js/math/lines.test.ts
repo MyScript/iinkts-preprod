@@ -111,4 +111,37 @@ describe("assets/js/math/lines", () => {
     expect(linesFromJiix({})).toEqual([])
     expect(linesFromJiix(undefined)).toEqual([])
   })
+
+  describe("an illustration label between two written lines", () => {
+    // A pre-drawn label can sit, by height alone, between two lines the student wrote even though
+    // it reads in its own column, off to the side: left out, it cannot be taken as the line above.
+    const stroke = (id: string) => ({ type: "stroke", id, "full-id": id })
+    const withStrokes = (expression: TJiixExpression, ...ids: string[]) => ({ ...expression, items: ids.map(stroke) })
+    const written = (id: string, label: string, y: number, expression: TJiixExpression) => ({
+      type: "Math",
+      id,
+      label,
+      "bounding-box": box(10, y),
+      expressions: [expression],
+    })
+
+    test("should not take an illustration label below as the line above for continuation", () => {
+      // The illustration's own label uses a different letter (`A`) than the line the student is
+      // continuing (`C`): taking it as the line above would read `A = 24`, not `C = 24`.
+      const illustrationLabel = withStrokes(eq(v("A"), num(4)), "illustration-stroke")
+      const continuedLine = withStrokes({ type: "=", operands: [null, num(24)] }, "student-stroke")
+      const lines = linesFromJiix(
+        {
+          elements: [
+            written("a", "C=6\\times 4", 20, withStrokes(eq(v("C"), mul(num(6), num(4))), "student-stroke-0")),
+            written("illustration", "A=4", 60, illustrationLabel),
+            written("b", "=24", 80, continuedLine),
+          ],
+        },
+        new Set(["illustration-stroke"])
+      )
+      expect(lines.map((line) => line.id)).toEqual(["a", "b"])
+      expect(lines[1].expression.operands).toEqual([v("C"), num(24)])
+    })
+  })
 })
