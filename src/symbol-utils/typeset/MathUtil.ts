@@ -30,6 +30,8 @@ export class MathUtil extends TypesetUtil<TMath> {
   static readonly LIMIT_BELOW = 1.9
   /** How far a large operator carrying limits is lowered below the main baseline, in its font size */
   static readonly OPERATOR_DROP = 0.15
+  /** Class of the svg a typeset math is drawn in: the stylesheet outlines its glyphs when selected */
+  static readonly TYPESET_CLASS_NAME = "ms-math-typeset"
 
   readonly type = SymbolType.Math
 
@@ -104,6 +106,7 @@ export class MathUtil extends TypesetUtil<TMath> {
   protected placeTypeset(math: TMath, { svg, width, height, depth }: TMathTypeset): SVGSVGElement {
     const [first] = math.elements
     const fontSize = first?.fontSize ?? 16
+    svg.classList.add(MathUtil.TYPESET_CLASS_NAME)
     svg.setAttribute("x", `${math.point.x}`)
     svg.setAttribute("y", `${math.point.y - (height - depth) * fontSize}`)
     svg.setAttribute("width", `${width * fontSize}`)

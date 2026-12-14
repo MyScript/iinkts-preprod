@@ -175,6 +175,14 @@ describe("MathUtil", () => {
         ])
       })
 
+      test("marks the typeset svg so the stylesheet outlines its glyphs when selected", () => {
+        setMathTypesetter(() => ({ svg: typesetSvg(), width: 3, height: 2, depth: 0.5 }))
+        const math = buildIIMath()
+        math.latex = "x^{2}"
+        const svg = util.getSVGElement(math).querySelector("svg")!
+        expect(svg.classList.contains(MathUtil.TYPESET_CLASS_NAME)).toBe(true)
+      })
+
       test("falls back to the unicode elements when the LaTeX cannot be typeset", () => {
         setMathTypesetter(() => undefined)
         const math = buildIIMath()

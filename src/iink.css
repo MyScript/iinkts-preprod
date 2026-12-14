@@ -141,7 +141,8 @@
    renderer, and a CSS drop-shadow, rasterized on the GPU by Chrome, left a ghost broken copy of
    the ink next to the selection on some drivers */
 .ms-ink .ms-layer-rendering .ms-selected[type="stroke"],
-.ms-ink .ms-layer-rendering .ms-selected text {
+.ms-ink .ms-layer-rendering .ms-selected text,
+.ms-ink .ms-layer-rendering .ms-selected .ms-math-typeset :is(path, rect) {
   stroke: var(--ms-ink-selection-color);
   stroke-width: 2px;
   stroke-linejoin: round;
