@@ -58,12 +58,12 @@ test.describe("Interactive Canvas SSR Text erase", { tag: "@touch" }, () => {
   })
 
   test("should erase stroke precisely", async ({ page }) => {
-    await page.locator("#erase-precisely").setChecked(true)
+    await page.locator("#erase-policy").selectOption("precise")
     await page.waitForFunction(
       () =>
         rootEl?.iink?.configuration?.recognition?.text?.eraser?.[
-          "erase-precisely"
-        ]
+          "erase-policy"
+        ] === "precise"
     )
     await page.locator(".loader").waitFor({ state: "hidden" })
 
