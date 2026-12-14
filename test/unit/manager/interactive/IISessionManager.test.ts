@@ -35,6 +35,7 @@ describe("IISessionManager.ts", () => {
     canvas.client.importPackage = jest.fn(() => Promise.resolve())
     canvas.client.newSession = jest.fn(() => Promise.resolve())
     canvas.client.addStrokes = jest.fn(() => Promise.resolve())
+    canvas.client.export = jest.fn(() => Promise.resolve({}))
     jest.spyOn(canvas.client, "partId", "get").mockReturnValue("part-7")
     return canvas
   }
@@ -162,6 +163,22 @@ describe("IISessionManager.ts", () => {
       expect(canvas.client.importPackage).toHaveBeenCalledWith(new Uint8Array([1, 2, 3]), "part-7")
       expect(canvas.client.newSession).not.toHaveBeenCalled()
       expect(canvas.client.addStrokes).not.toHaveBeenCalled()
+    })
+
+    test("should synchronize with the imported session, the server having nothing new to announce", async () => {
+      const canvas = buildCanvas()
+      const synchronize = jest.spyOn(canvas, "synchronize").mockResolvedValue()
+
+      await canvas.session.restore(envelopeOf([buildIIStroke()]))
+
+      expect(synchronize).toHaveBeenCalledTimes(1)
+    })
+
+    test("should restore even when the exports of the imported session can not be fetched", async () => {
+      const canvas = buildCanvas()
+      jest.spyOn(canvas, "synchronize").mockRejectedValue(new Error("export failed"))
+
+      await expect(canvas.session.restore(envelopeOf([buildIIStroke()]))).resolves.toEqual("imported")
     })
 
     test("should start a new session with the strokes when the package is refused", async () => {
@@ -761,6 +778,19 @@ describe("IISessionManager.ts", () => {
         expect(jest.mocked(canvas.client.addStrokes).mock.calls.flatMap(([s]) => s.map((x) => x.id))).toEqual([
           writtenAfter.id,
         ])
+      })
+
+      test("should leave the synchronization to the server answer to the strokes written after the snapshot", async () => {
+        const inSnapshot = buildIIStroke()
+        await savedAt("earlier", [inSnapshot, buildIIStroke()], { snapshot: envelopeOf([inSnapshot]) })
+        const canvas = buildStoringCanvas()
+        await canvas.session.start()
+        const synchronize = jest.spyOn(canvas, "synchronize").mockResolvedValue()
+
+        await canvas.session.restoreSaved("earlier")
+
+        expect(canvas.client.addStrokes).toHaveBeenCalled()
+        expect(synchronize).not.toHaveBeenCalled()
       })
 
       test("should take the restored session over: written on as this canvas's own", async () => {

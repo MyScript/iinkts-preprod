@@ -216,7 +216,9 @@ export class IISessionManager extends IIAbstractManager {
       // from it. Replayed, replay() already dropped the snapshot of the previous content
       if (mode === "imported" && snapshot) {
         this.resetSnapshot(snapshot)
-        await this.sendChanges(snapshot.symbols, this.model.symbols)
+        if (!(await this.sendChanges(snapshot.symbols, this.model.symbols))) {
+          await this.synchronizeImported()
+        }
       }
       this.onChanged()
       return mode
@@ -283,8 +285,11 @@ export class IISessionManager extends IIAbstractManager {
     this.onChanged()
   }
 
-  /** Sends the server what changed from the symbols it has to the canvas ones */
-  protected async sendChanges(serverSymbols: TSymbol[], canvasSymbols: TSymbol[]): Promise<void> {
+  /**
+   * Sends the server what changed from the symbols it has to the canvas ones
+   * @returns whether something was sent, the server then answering with a `contentChanged`
+   */
+  protected async sendChanges(serverSymbols: TSymbol[], canvasSymbols: TSymbol[]): Promise<boolean> {
     const { removedIds, newStrokes } = diffStrokes(
       inkStrokes(this.canvas, serverSymbols),
       inkStrokes(this.canvas, canvasSymbols)
@@ -292,7 +297,7 @@ export class IISessionManager extends IIAbstractManager {
     if (!removedIds.length && !newStrokes.length) {
       // Nothing for the server to recognize: an operation of the previous session would stay lit
       this.canvas.clearOperation("Recognizing")
-      return
+      return false
     }
     this.canvas.startOperation("Recognizing")
     if (!removedIds.length) {
@@ -301,6 +306,20 @@ export class IISessionManager extends IIAbstractManager {
       await this.client.eraseStrokes(removedIds)
     } else {
       await this.client.replaceStrokes(removedIds, newStrokes)
+    }
+    return true
+  }
+
+  /**
+   * An imported package the canvas content matches gets no `contentChanged` from the server: fetch
+   * its exports here, as the answer to a stroke would
+   */
+  protected async synchronizeImported(): Promise<void> {
+    try {
+      await this.canvas.synchronize()
+    } catch (error) {
+      // The content is restored all the same: the export reported its error, the next stroke fetches it again
+      this.logger.warn("synchronizeImported", "Exports of the imported session not fetched", error)
     }
   }
 
