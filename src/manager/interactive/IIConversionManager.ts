@@ -27,9 +27,11 @@ import {
   convertBoundingBoxMillimeterToPixel,
   convertMillimeterToPixel,
   createUUID,
+  estimateLabelWidth,
   latexToUnicodeMath,
   OBBOps,
   roundTo,
+  splitCJKRuns,
   type TBox,
   uniqueById,
 } from "@/core"
@@ -66,6 +68,9 @@ import {
 } from "@/symbol-utils"
 
 import { IIAbstractManager } from "./IIAbstractManager"
+
+// Chinese chars of a math block are drawn with the text font: the canvas font, which text symbols inherit too
+const MATH_CJK_FONT_FAMILY = "inherit"
 
 /**
  * @group Manager
@@ -501,6 +506,21 @@ export class IIConversionManager extends IIAbstractManager {
     symbol.endAnchor = endAnchor
   }
 
+  /**
+   * One normal element per CJK and non-CJK run of the label: CJK chars take the font of the text blocks
+   * (inherited from the canvas, like text), the others keep the math font
+   */
+  buildMathRuns(label: string, base: Omit<TMathElement, "id" | "label" | "position">): TMathElement[] {
+    const runs = label ? splitCJKRuns(label) : [{ text: label, cjk: false }]
+    return runs.map((run) => ({
+      ...base,
+      id: `math-element-${createUUID()}`,
+      label: run.text,
+      fontFamily: run.cjk ? MATH_CJK_FONT_FAMILY : base.fontFamily,
+      position: "normal",
+    }))
+  }
+
   buildMath(mathElement: TJIIXMathElement, strokes: TStroke[], fontSize: number): TMath {
     const boundingBox = BoxOps.createFromBoxes([convertBoundingBoxMillimeterToPixel(mathElement["bounding-box"])])
 
@@ -594,31 +614,27 @@ export class IIConversionManager extends IIAbstractManager {
 
       // 4. Rest of expression
       if (restOfExpression) {
-        mathElements.push({
-          id: `math-element-${createUUID()}`,
-          label: latexToUnicodeMath(restOfExpression),
+        mathElements.push(
+          ...this.buildMathRuns(latexToUnicodeMath(restOfExpression), {
+            color,
+            fontSize,
+            fontWeight,
+            fontFamily,
+            bounds: boundingBox,
+          })
+        )
+      }
+    } else {
+      // No special bounds - convert the whole label as before
+      mathElements.push(
+        ...this.buildMathRuns(latexToUnicodeMath(label), {
           color,
           fontSize,
           fontWeight,
           fontFamily,
           bounds: boundingBox,
-          position: "normal",
         })
-      }
-    } else {
-      // No special bounds - convert the whole label as before
-      const unicodeLabel = latexToUnicodeMath(label)
-
-      mathElements.push({
-        id: `math-element-${createUUID()}`,
-        label: unicodeLabel,
-        color,
-        fontSize,
-        fontWeight,
-        fontFamily,
-        bounds: boundingBox,
-        position: "normal",
-      })
+      )
     }
 
     const point: TPoint = {
@@ -642,18 +658,16 @@ export class IIConversionManager extends IIAbstractManager {
       const subscriptBottom = baselineY + limitFontSize * 1.2 + limitFontSize * 0.25
 
       // Calculate horizontal extent
-      // The renderer positions normal elements horizontally with width = label.length * fontSize * 0.6
+      // The renderer positions normal elements horizontally with width = estimateLabelWidth(label, fontSize)
       // Sum up all normal elements (operator + rest)
       const normalElements = mathElements.filter((e) => e.position === "normal")
-      const totalWidth = normalElements.reduce((sum, e) => sum + e.label.length * e.fontSize * 0.6, 0)
+      const totalWidth = normalElements.reduce((sum, e) => sum + estimateLabelWidth(e.label, e.fontSize), 0)
 
       // Also check if superscript/subscript extend beyond the operator
       const limitElements = mathElements.filter((e) => e.position === "superscript" || e.position === "subscript")
       const maxLimitWidth = limitElements.reduce((max, e) => {
-        // Limits are centered: x = currentX - label.length * fontSize * 0.3
-        // So they extend from (currentX - label.length * fontSize * 0.3) to (currentX - label.length * fontSize * 0.3 + label.length * fontSize * 0.6)
-        const limitWidth = e.label.length * e.fontSize * 0.6
-        return Math.max(max, limitWidth)
+        // Limits are centered on currentX, so they span their own estimated width
+        return Math.max(max, estimateLabelWidth(e.label, e.fontSize))
       }, 0)
 
       // Final width is the max of total normal width and limit width

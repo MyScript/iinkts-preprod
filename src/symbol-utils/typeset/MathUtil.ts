@@ -1,5 +1,14 @@
 import type { TPartialDeep } from "@/core"
-import { createUUID, MatrixTransform, mergeSymbolTransform, OBBOps, type TBox, type TOBB, type TPoint } from "@/core"
+import {
+  createUUID,
+  estimateLabelWidth,
+  MatrixTransform,
+  mergeSymbolTransform,
+  OBBOps,
+  type TBox,
+  type TOBB,
+  type TPoint,
+} from "@/core"
 import { mergeSymbolStyle, type TStyle } from "@/style"
 import { computeChildrenOverlaps, SymbolType, type TMath, type TMathElement } from "@/symbol"
 
@@ -42,29 +51,24 @@ export class MathUtil extends TypesetUtil<TMath> {
 
     let currentX = math.point.x
     const baselineY = math.point.y
-    return math.elements.map((e, index) => {
+    return math.elements.map((e) => {
       let x = currentX
       let y = baselineY
 
+      const width = estimateLabelWidth(e.label, e.fontSize)
       if (e.position === "superscript") {
         y = baselineY - e.fontSize * 1.5
-        x = currentX - e.label.length * e.fontSize * 0.3
+        x = currentX - width / 2
       } else if (e.position === "subscript") {
         y = baselineY + e.fontSize * 1.2
-        x = currentX - e.label.length * e.fontSize * 0.3
-      } else if (index > 0) {
-        const previous = math.elements[index - 1]
-        if (previous.position === "normal") {
-          currentX += previous.label.length * previous.fontSize * 0.6
-          x = currentX
-        }
+        x = currentX - width / 2
       }
 
       const textElement = SVGBuilder.createText({ x, y }, e.label)
       Object.entries(attributesOf(e)).forEach(([key, value]) => textElement.setAttribute(key, value))
 
       if (e.position === "normal") {
-        currentX = x + e.label.length * e.fontSize * 0.6
+        currentX = x + width
       }
       return textElement
     })

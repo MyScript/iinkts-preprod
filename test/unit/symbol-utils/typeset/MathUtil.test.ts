@@ -95,6 +95,27 @@ describe("MathUtil", () => {
       expect(util.getSVGElement(math).getAttribute("transform")).toBeNull()
     })
 
+    test("advances past a chinese element by 1 em per char when scripts are laid out by hand", () => {
+      const element = (label: string, position: TMathElement["position"]): TMathElement => ({
+        ...makeMathElement(label),
+        id: label,
+        fontSize: 10,
+        position,
+      })
+      const elements = [element("面积", "normal"), element("2", "superscript"), element("=1", "normal")]
+      const math = util.create({
+        elements,
+        point: { x: 0, y: 0 },
+        bounds: OBBOps.fromBox({ x: 0, y: 0, width: 50, height: 30 }),
+      })
+      // createFromPartial drops `position`, put the elements back as the conversion builds them
+      math.elements = elements
+
+      const texts = Array.from(util.getSVGElement(math).querySelectorAll("text"))
+
+      expect(texts.map((t) => Number(t.getAttribute("x")))).toEqual([0, 20 - 3, 20])
+    })
+
     test("emits the symbol's matrix as the element transform once moved", () => {
       const math = buildIIMath()
       math.transform = MatrixTransform.identity().translate(3, 4)
