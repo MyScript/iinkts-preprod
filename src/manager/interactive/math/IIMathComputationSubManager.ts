@@ -1,5 +1,6 @@
 import type { TInteractiveInkCanvas } from "@/canvas"
 import type { TJIIXMathElement, TJIIXMathExpression, TJIIXStrokeItem } from "@/client"
+import { mathExpressionChildren } from "@/client"
 import type { MatrixTransform, TBox, TPoint } from "@/core"
 import { BoxOps, convertMillimeterToPixel, createUUID, isDeepEqualIgnoring, OBBOps } from "@/core"
 import { LoggerCategory } from "@/logger"
@@ -452,15 +453,7 @@ export class IIMathComputationSubManager extends IIAbstractManager {
     if ((expression as Record<string, unknown>)["solver-output"] === true) {
       return this.extractAllStrokesFromExpression(expression)
     }
-    return this.presentOperands(expression).flatMap((operand) => this.extractSolverOutputStrokesFromExpression(operand))
-  }
-
-  /** JIIX sends `null` for a blank side, as the right one of `x!=` */
-  protected presentOperands(expression: TJIIXMathExpression): TJIIXMathExpression[] {
-    if (!("operands" in expression) || !Array.isArray(expression.operands)) {
-      return []
-    }
-    return expression.operands.filter((operand: TJIIXMathExpression | null) => operand !== null)
+    return mathExpressionChildren(expression).flatMap((child) => this.extractSolverOutputStrokesFromExpression(child))
   }
 
   /**
@@ -477,7 +470,7 @@ export class IIMathComputationSubManager extends IIAbstractManager {
     )
     return [
       ...items,
-      ...this.presentOperands(expression).flatMap((operand) => this.extractAllStrokesFromExpression(operand)),
+      ...mathExpressionChildren(expression).flatMap((child) => this.extractAllStrokesFromExpression(child)),
     ]
   }
 

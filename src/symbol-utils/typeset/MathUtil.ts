@@ -2,6 +2,7 @@ import type { TPartialDeep } from "@/core"
 import {
   createUUID,
   estimateLabelWidth,
+  latexToUnicodeMath,
   MatrixTransform,
   mergeSymbolTransform,
   OBBOps,
@@ -14,12 +15,24 @@ import { computeChildrenOverlaps, SymbolType, type TMath, type TMathElement } fr
 
 import { DecoratorUtil } from "../decorator/DecoratorUtil"
 import { SVGBuilder } from "../SVGBuilder"
+import { getMathTypesetter, loadMathTypesetter, type TMathTypeset } from "./MathTypesetter"
 import { TypesetUtil } from "./TypesetUtil"
 
 /**
  * @group SymbolUtils
  */
 export class MathUtil extends TypesetUtil<TMath> {
+  /** Font size of an operator's limits, as a share of the operator's own size */
+  static readonly LIMIT_FONT_RATIO = 0.35
+  /** Baseline of an upper limit above the main baseline, in limit font sizes */
+  static readonly LIMIT_ABOVE = 2.3
+  /** Baseline of a lower limit below the main baseline, in limit font sizes */
+  static readonly LIMIT_BELOW = 1.9
+  /** How far a large operator carrying limits is lowered below the main baseline, in its font size */
+  static readonly OPERATOR_DROP = 0.15
+  /** Class of the svg a typeset math is drawn in: the stylesheet outlines its glyphs when selected */
+  static readonly TYPESET_CLASS_NAME = "ms-math-typeset"
+
   readonly type = SymbolType.Math
 
   create(partial: TPartialDeep<TMath>): TMath {
@@ -27,13 +40,23 @@ export class MathUtil extends TypesetUtil<TMath> {
   }
 
   /**
-   * One text element per element when any of them is a super- or subscript, laid out by hand;
-   * otherwise one text element with a tspan each, the way text does it.
+   * The typeset LaTeX when there is a typesetter and it can lay the LaTeX out, otherwise the unicode
+   * elements: one text element per element when any of them is a super- or subscript, laid out by
+   * hand; otherwise one text element with a tspan each, the way text does it.
    *
    * The hand-laid branch exists because a tspan cannot be lifted off the baseline on its own here —
    * the positions are computed from each element's own font size.
    */
   protected buildContent(math: TMath): SVGElement[] {
+    const typesetter = getMathTypesetter()
+    if (math.latex && !typesetter) {
+      // Drawn as unicode for now: whoever listens to onMathTypesetterLoaded draws it again
+      void loadMathTypesetter()
+    }
+    const typeset = math.latex ? typesetter?.(math.latex) : undefined
+    if (typeset) {
+      return [this.placeTypeset(math, typeset)]
+    }
     const attributesOf = (element: TMathElement): Record<string, string> => ({
       id: element.id,
       fill: element.color,
@@ -51,17 +74,22 @@ export class MathUtil extends TypesetUtil<TMath> {
 
     let currentX = math.point.x
     const baselineY = math.point.y
-    return math.elements.map((e) => {
+    const isScript = (element?: TMathElement): boolean =>
+      element?.position === "superscript" || element?.position === "subscript"
+    return math.elements.map((e, index) => {
       let x = currentX
       let y = baselineY
 
       const width = estimateLabelWidth(e.label, e.fontSize)
       if (e.position === "superscript") {
-        y = baselineY - e.fontSize * 1.5
+        y = baselineY - e.fontSize * MathUtil.LIMIT_ABOVE
         x = currentX - width / 2
       } else if (e.position === "subscript") {
-        y = baselineY + e.fontSize * 1.2
+        y = baselineY + e.fontSize * MathUtil.LIMIT_BELOW
         x = currentX - width / 2
+      } else if (isScript(math.elements[index + 1])) {
+        // The large operator carrying the limits: its glyph sits too high on the text baseline
+        y = baselineY + e.fontSize * MathUtil.OPERATOR_DROP
       }
 
       const textElement = SVGBuilder.createText({ x, y }, e.label)
@@ -72,6 +100,20 @@ export class MathUtil extends TypesetUtil<TMath> {
       }
       return textElement
     })
+  }
+
+  /** The typeset svg sized at the first element's font size, its baseline on `math.point` */
+  protected placeTypeset(math: TMath, { svg, width, height, depth }: TMathTypeset): SVGSVGElement {
+    const [first] = math.elements
+    const fontSize = first?.fontSize ?? 16
+    svg.classList.add(MathUtil.TYPESET_CLASS_NAME)
+    svg.setAttribute("x", `${math.point.x}`)
+    svg.setAttribute("y", `${math.point.y - (height - depth) * fontSize}`)
+    svg.setAttribute("width", `${width * fontSize}`)
+    svg.setAttribute("height", `${height * fontSize}`)
+    // MathJax paints in currentColor
+    svg.setAttribute("color", first?.color ?? math.style.color ?? "black")
+    return svg
   }
 
   static createMath(elements: TMathElement[], point: TPoint, boundsBox: TBox, style?: TPartialDeep<TStyle>): TMath {
@@ -127,6 +169,9 @@ export class MathUtil extends TypesetUtil<TMath> {
     if (partial.id) {
       math.id = partial.id
     }
+    if (partial.latex) {
+      math.latex = partial.latex
+    }
     math.transform = mergeSymbolTransform(partial.transform)
     if (partial.decorators) {
       math.decorators = partial.decorators
@@ -134,6 +179,19 @@ export class MathUtil extends TypesetUtil<TMath> {
         .map((d) => DecoratorUtil.createDecorator(d!.kind!, d!.style!))
     }
     return math
+  }
+
+  /**
+   * Replace the LaTeX of a math, and its unicode elements with the one element drawn without a
+   * typesetter, styled as the first element was. Its bounds are left to be measured again.
+   */
+  static setLatex(math: TMath, latex: string): void {
+    const [first] = math.elements
+    math.latex = latex
+    math.elements = [
+      { ...first, id: `math-element-${createUUID()}`, label: latexToUnicodeMath(latex), position: "normal" },
+    ]
+    math.modificationDate = Date.now()
   }
 
   static getChildrenOverlaps(math: TMath, points: TPoint[]): TMathElement[] {
@@ -190,6 +248,7 @@ export class MathUtil extends TypesetUtil<TMath> {
       type: math.type,
       point: math.point,
       elements: math.elements,
+      latex: math.latex,
       decorators: math.decorators,
       bounds: OBBOps.toBox(math.bounds),
       style: math.style,

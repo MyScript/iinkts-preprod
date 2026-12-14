@@ -1,8 +1,18 @@
-import type { TGesture, TSymbolChar } from "@/iink"
-import { GestureHelpers, OBBOps, ScratchGestureHandler, StrokeUtil, SymbolGeometry } from "@/iink"
+import type { TGesture, TMath, TSymbolChar } from "@/iink"
+import {
+  GestureHelpers,
+  loadMathTypesetter,
+  MathUtil,
+  OBBOps,
+  registerBuiltinSymbolUtils,
+  ScratchGestureHandler,
+  setMathTypesetter,
+  StrokeUtil,
+  SymbolGeometry,
+} from "@/iink"
 
 import { asCanvas, createCanvasMock } from "../../../__mocks__/createCanvasMock"
-import { buildIICircle, buildIIStroke, buildIIText } from "../../../helpers"
+import { buildIICircle, buildIIMath, buildIIStroke, buildIIText } from "../../../helpers"
 
 describe("ScratchGestureHandler.ts", () => {
   let canvas: ReturnType<typeof createCanvasMock>
@@ -293,5 +303,74 @@ describe("ScratchGestureHandler.ts", () => {
       )
       expect(canvas.history.push).toHaveBeenCalledTimes(1)
     })
+  })
+})
+
+describe("ScratchGestureHandler on typeset math", () => {
+  const box = { x: 0, y: 0, width: 200, height: 200 }
+  const identity = (): DOMMatrix =>
+    ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0, inverse: identity, multiply: identity }) as unknown as DOMMatrix
+  let canvas: ReturnType<typeof createCanvasMock>
+  let handler: ScratchGestureHandler
+
+  beforeAll(async () => {
+    registerBuiltinSymbolUtils()
+    await loadMathTypesetter()
+  })
+  afterAll(() => setMathTypesetter(undefined))
+  beforeEach(() => {
+    canvas = createCanvasMock()
+    handler = new ScratchGestureHandler(asCanvas(canvas), new GestureHelpers(asCanvas(canvas)))
+  })
+
+  /** A math drawn typeset in the mock's layer, the leaves with that LaTeX laid out at (100, 100) */
+  const drawnMath = (latex: string, hitLatex: string[]): TMath => {
+    const math = buildIIMath("", { boundingBox: box })
+    math.latex = latex
+    canvas.model.addSymbol(math)
+    canvas.renderer.layer.appendChild(new MathUtil().getSVGElement(math))
+    const hitNodes = hitLatex.map((l) => canvas.renderer.layer.querySelector(`[id="${math.id}"] [data-latex="${l}"]`)!)
+    Object.defineProperty(global.SVGElement.prototype, "getScreenCTM", {
+      writable: true,
+      configurable: true,
+      value: identity,
+    })
+    Object.defineProperty(global.SVGElement.prototype, "getBBox", {
+      writable: true,
+      configurable: true,
+      value(this: Element) {
+        return hitNodes.some((n) => n.contains(this))
+          ? { x: 100, y: 100, width: 10, height: 10 }
+          : { x: 1000, y: 1000, width: 1, height: 1 }
+      },
+    })
+    return math
+  }
+  const scratchAt = (x: number, y: number) => {
+    const stroke = buildIIStroke()
+    StrokeUtil.addPointer(stroke, { x, y, p: 1, dt: 0 })
+    return stroke
+  }
+
+  test("keeps the math without the parts the scratch runs over", () => {
+    const math = drawnMath("x^{2}+1", ["1"])
+    const scratched = handler.computeScratchOnMath(scratchAt(105, 105), math)
+    expect(scratched?.latex).toBe("x^{2}+")
+    expect(scratched).not.toBe(math)
+  })
+
+  test("erases the math once every leaf is scratched", () => {
+    const math = drawnMath("\\frac{1}{2}", ["1", "2"])
+    expect(handler.computeScratchOnMath(scratchAt(105, 105), math)).toBeUndefined()
+  })
+
+  test("leaves the math as it is when the scratch reaches none of its parts", () => {
+    const math = drawnMath("x^{2}+1", ["1"])
+    expect(handler.computeScratchOnSymbol(scratchAt(500, 500), {} as TGesture, math)).toEqual({})
+  })
+
+  test("erases whole a math not drawn typeset", () => {
+    const math = buildIIMath()
+    expect(handler.computeScratchOnSymbol(scratchAt(5, 5), {} as TGesture, math)).toEqual({ erased: true })
   })
 })

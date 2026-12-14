@@ -1,8 +1,17 @@
-import type { TBaseSymbol, TInkCanvas, TPointerInfo, TSymbol } from "@/iink"
-import { EraseManager, registerBuiltinSymbolUtils, symbolRegistry, SymbolType } from "@/iink"
+import type { TBaseSymbol, TInkCanvas, TMath, TPointerInfo, TSymbol } from "@/iink"
+import {
+  EraseManager,
+  loadMathTypesetter,
+  mathNodePath,
+  MathUtil,
+  registerBuiltinSymbolUtils,
+  setMathTypesetter,
+  symbolRegistry,
+  SymbolType,
+} from "@/iink"
 
 import { asCanvas, createCanvasMock } from "../../__mocks__/createCanvasMock"
-import { buildIICircle, buildIIEraser, buildIIImage, buildIIStroke, buildIIText } from "../../helpers"
+import { buildIICircle, buildIIEraser, buildIIImage, buildIIMath, buildIIStroke, buildIIText } from "../../helpers"
 
 describe("EraseManager.ts", () => {
   test("should create", () => {
@@ -235,5 +244,96 @@ describe("plain Ink hit-testing avoids redundant geometry recomputation", () => 
       expect(manager.deletingIds.has(image.id)).toBe(false)
       expect(manager.deletingIds.has(stroke.id)).toBe(true)
     })
+  })
+})
+
+describe("partial erase of typeset math", () => {
+  const box = { x: 0, y: 0, width: 200, height: 200 }
+  const identity = (): DOMMatrix =>
+    ({
+      a: 1,
+      b: 0,
+      c: 0,
+      d: 1,
+      e: 0,
+      f: 0,
+      inverse: identity,
+      multiply: identity,
+    }) as unknown as DOMMatrix
+
+  beforeAll(async () => {
+    registerBuiltinSymbolUtils()
+    await loadMathTypesetter()
+  })
+  afterAll(() => setMathTypesetter(undefined))
+
+  /** A math whose typeset drawing sits in the mock's layer, as the renderer would have put it */
+  const drawnMath = (canvas: ReturnType<typeof createCanvasMock>, latex: string): TMath => {
+    const math = buildIIMath("", { boundingBox: box })
+    math.latex = latex
+    canvas.model.addSymbol(math)
+    canvas.renderer.layer.appendChild(new MathUtil().getSVGElement(math))
+    return math
+  }
+  const rootOf = (canvas: ReturnType<typeof createCanvasMock>, math: TMath): Element =>
+    canvas.renderer.layer.querySelector(`[id="${math.id}"] [data-mml-node="math"]`)!
+  const leaf = (root: Element, latex: string): Element => root.querySelector(`[data-latex="${latex}"]`)!
+  const pointerAt = (x: number, y: number) => ({ pointer: { x, y, dt: 0, p: 1 }, pointerType: "pen" }) as TPointerInfo
+
+  test("rewrites the LaTeX without the erased part, as one update of the math", async () => {
+    const canvas = createCanvasMock()
+    const manager = new EraseManager(asCanvas(canvas))
+    const math = drawnMath(canvas, "x^{2}+1")
+    manager.currentEraser = buildIIEraser()
+    manager.mathUnitsToDelete.set(math.id, [mathNodePath(leaf(rootOf(canvas, math), "1"))])
+
+    await manager.end(pointerAt(-500, -500))
+
+    expect(canvas.updateSymbols).toHaveBeenCalledWith([math.id], expect.any(Function))
+    expect((canvas.model.getSymbol(math.id) as TMath).latex).toBe("x^{2}+")
+  })
+
+  test("removes the math once every leaf is erased", async () => {
+    const canvas = createCanvasMock()
+    const manager = new EraseManager(asCanvas(canvas))
+    const math = drawnMath(canvas, "\\frac{1}{2}")
+    const root = rootOf(canvas, math)
+    manager.currentEraser = buildIIEraser()
+    manager.mathUnitsToDelete.set(math.id, [mathNodePath(leaf(root, "1")), mathNodePath(leaf(root, "2"))])
+
+    await manager.end(pointerAt(-500, -500))
+
+    expect(canvas.removeSymbols).toHaveBeenCalledWith([math.id])
+    expect(canvas.updateSymbols).not.toHaveBeenCalled()
+  })
+
+  test("marks only the parts whose drawing the eraser runs over", () => {
+    const canvas = createCanvasMock()
+    const manager = new EraseManager(asCanvas(canvas))
+    const math = drawnMath(canvas, "x^{2}+1")
+    const one = leaf(rootOf(canvas, math), "1")
+    // jsdom lays nothing out: the "1" is drawn at (100, 100), everything else far away
+    Object.defineProperty(global.SVGElement.prototype, "getScreenCTM", {
+      writable: true,
+      configurable: true,
+      value: identity,
+    })
+    Object.defineProperty(global.SVGElement.prototype, "getBBox", {
+      writable: true,
+      configurable: true,
+      value(this: Element) {
+        return one.contains(this)
+          ? { x: 100, y: 100, width: 10, height: 10 }
+          : { x: 1000, y: 1000, width: 1, height: 1 }
+      },
+    })
+    manager.start(pointerAt(105, 105))
+
+    manager.continue(pointerAt(105, 105))
+
+    expect(manager.mathUnitsToDelete.get(math.id)).toEqual([mathNodePath(one)])
+    expect(manager.deletingIds.has(math.id)).toBe(true)
+    // Only what goes is greyed, not the whole math
+    expect(canvas.renderer.layer.querySelector(".ms-deleting")).toBe(one)
   })
 })

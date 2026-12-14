@@ -1,7 +1,7 @@
-import { EditContextMenu, type TText } from "@/iink"
+import { EditContextMenu, setMathTypesetter, type TMath, type TMathTypeset, type TText } from "@/iink"
 
 import { asCanvas, createCanvasMock } from "../../__mocks__/createCanvasMock"
-import { buildIIStroke, buildIIText } from "../../helpers"
+import { buildIIMath, buildIIStroke, buildIIText } from "../../helpers"
 
 describe("EditContextMenu.ts", () => {
   afterEach(() => {
@@ -212,6 +212,83 @@ describe("EditContextMenu.ts", () => {
     await Promise.resolve()
 
     expect(canvas.updateSymbols).not.toHaveBeenCalled()
+  })
+
+  describe("on a math", () => {
+    /** Typesets anything but LaTeX containing "{" left open */
+    const typesetter = (latex: string): TMathTypeset | undefined =>
+      (latex.match(/\{/g) ?? []).length === (latex.match(/\}/g) ?? []).length
+        ? { svg: document.createElementNS("http://www.w3.org/2000/svg", "svg"), width: 1, height: 1, depth: 0 }
+        : undefined
+    const selectMath = (canvas: ReturnType<typeof createCanvasMock>, latex?: string): TMath => {
+      const math = buildIIMath()
+      math.latex = latex
+      canvas.model.addSymbol(math)
+      canvas.model.selectSymbol(math.id)
+      return math
+    }
+    const typeIn = (item: EditContextMenu, value: string) => {
+      item.editInput!.value = value
+      item.editInput!.dispatchEvent(new Event("input"))
+    }
+
+    beforeEach(() => setMathTypesetter(typesetter))
+    afterEach(() => setMathTypesetter(undefined))
+
+    test("should show for one selected math carrying LaTeX, holding that LaTeX", () => {
+      const canvas = createCanvasMock()
+      const item = new EditContextMenu(asCanvas(canvas))
+      const wrapper = item.getElement()
+      selectMath(canvas, "x^{2}")
+      item.update()
+      expect(wrapper.style.display).toEqual("")
+      expect(item.editInput!.value).toEqual("x^{2}")
+    })
+
+    test("should stay hidden for a math without LaTeX, or for two maths", () => {
+      const canvas = createCanvasMock()
+      const item = new EditContextMenu(asCanvas(canvas))
+      const wrapper = item.getElement()
+      selectMath(canvas)
+      item.update()
+      expect(wrapper.style.display).toEqual("none")
+
+      canvas.model.resetSelection()
+      selectMath(canvas, "x")
+      selectMath(canvas, "y")
+      item.update()
+      expect(wrapper.style.display).toEqual("none")
+    })
+
+    test("should preview the LaTeX being typed, and refuse to save what cannot be typeset", () => {
+      const canvas = createCanvasMock()
+      const item = new EditContextMenu(asCanvas(canvas))
+      item.getElement()
+      selectMath(canvas, "x^{2}")
+      item.update()
+
+      typeIn(item, "x^{3}")
+      expect(item.editPreview!.querySelector("svg")).not.toBeNull()
+      expect(item.editSaveBtn!.disabled).toBe(false)
+
+      typeIn(item, "x^{3")
+      expect(item.editPreview!.querySelector("svg")).toBeNull()
+      expect(item.editSaveBtn!.disabled).toBe(true)
+    })
+
+    test("should write the edited LaTeX back to the math in one update", async () => {
+      const canvas = createCanvasMock()
+      const item = new EditContextMenu(asCanvas(canvas))
+      item.getElement()
+      const math = selectMath(canvas, "x^{2}")
+      item.update()
+
+      typeIn(item, "x^{3}")
+      await save(item)
+
+      expect(canvas.updateSymbols).toHaveBeenCalledWith([math.id], expect.any(Function))
+      expect((canvas.model.getSymbol(math.id) as TMath).latex).toEqual("x^{3}")
+    })
   })
 
   test("should not throw and remove the element on destroy()", () => {

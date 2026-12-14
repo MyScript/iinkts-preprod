@@ -12,6 +12,7 @@ import type {
 import {
   DecoratorKind,
   EdgeUtil,
+  getMathTypesetter,
   IIConversionManager,
   isDecorator,
   JIIXEdgeKind,
@@ -19,6 +20,7 @@ import {
   JIIXNodeKind,
   MathUtil,
   OBBOps,
+  setMathTypesetter,
   ShapeUtil,
   TextUtil,
 } from "@/iink"
@@ -83,6 +85,21 @@ describe("IIConversionManager.ts", () => {
       await manager.apply()
       expect(canvas.selector.removeSelectedGroup).toHaveBeenCalledTimes(1)
       expect(manager.convertNode).toHaveBeenCalledTimes(1)
+    })
+    test("should load the math typesetter when it converts math", async () => {
+      setMathTypesetter(undefined)
+      manager.model.mergeExport({ "application/vnd.myscript.jiix": hTextJIIX })
+      const mathStroke = buildIIStroke()
+      mathStroke.jiixBlockType = "Math"
+      await manager.apply([mathStroke])
+      expect(getMathTypesetter()).toBeDefined()
+      setMathTypesetter(undefined)
+    })
+    test("should not load the math typesetter for a conversion without math", async () => {
+      setMathTypesetter(undefined)
+      manager.model.mergeExport({ "application/vnd.myscript.jiix": hTextJIIX })
+      await manager.apply([buildIIStroke()])
+      expect(getMathTypesetter()).toBeUndefined()
     })
     test("should call convertEdge", async () => {
       expect(manager.convertEdge).toHaveBeenCalledTimes(0)
@@ -455,6 +472,54 @@ describe("IIConversionManager.ts", () => {
         const math = mathOf("\\sum^{n}_{i=1}面积")
         expect(OBBOps.toBox(math.bounds).width).toBeCloseTo(16 * 0.6 + 2 * 16)
       })
+    })
+    describe("with a typesetter", () => {
+      const typesetSvg = () => document.createElementNS("http://www.w3.org/2000/svg", "svg")
+      afterEach(() => setMathTypesetter(undefined))
+
+      test("keeps the LaTeX and fits the typeset box to the ink, its baseline above the box bottom", () => {
+        // 2 em high, 0.5 em of it below the baseline
+        setMathTypesetter(() => ({ svg: typesetSvg(), width: 3, height: 2, depth: 0.5 }))
+        const mathElement: TJIIXMathElement = {
+          id: "math-block-1",
+          type: JIIXElementType.Math,
+          label: "\\int \\limits ^{x=3}_{x=0}xdx=",
+          "bounding-box": { x: 0, y: 0, width: 10, height: 5 },
+        }
+        const math = manager.buildMath(mathElement, [buildIIStroke()], 16)
+        const inkHeight = math.bounds.height
+        const fontSize = inkHeight / 2
+        expect(math.latex).toBe(mathElement.label)
+        expect(math.elements[0].fontSize).toBeCloseTo(fontSize)
+        expect(math.point.y).toBeCloseTo(inkHeight - 0.5 * fontSize)
+      })
+
+      test("builds the unicode elements alone when the LaTeX cannot be typeset", () => {
+        setMathTypesetter(() => undefined)
+        const mathElement: TJIIXMathElement = {
+          id: "math-block-1",
+          type: JIIXElementType.Math,
+          label: "\\frac{1}{",
+          "bounding-box": { x: 0, y: 0, width: 10, height: 5 },
+        }
+        expect(manager.buildMath(mathElement, [buildIIStroke()], 16).latex).toBeUndefined()
+      })
+    })
+
+    test("should split an integral with \\limits bounds into operator, bounds and rest", () => {
+      const mathElement: TJIIXMathElement = {
+        id: "math-block-1",
+        type: JIIXElementType.Math,
+        label: "\\int \\limits ^{x=3}_{x=0}xdx=",
+        "bounding-box": { x: 0, y: 0, width: 10, height: 5 },
+      }
+      const math = manager.buildMath(mathElement, [buildIIStroke()], 16)
+      expect(math.elements.map((e) => [e.label, e.position])).toEqual([
+        ["∫", "normal"],
+        ["x=3", "superscript"],
+        ["x=0", "subscript"],
+        ["xdx=", "normal"],
+      ])
     })
   })
   describe("apply - locked strokes", () => {

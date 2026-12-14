@@ -232,6 +232,34 @@ describe("IIMathVariableSubManager.ts", () => {
         "k"
       )
     })
+
+    test("should highlight a variable written as the script of another one, a_{k}", async () => {
+      const { canvas, manager } = await setupHoveredBlock({ showDependencyOnHover: true }, [
+        { name: "k", value: 5, sourceType: "API_GLOBAL" },
+      ])
+      const indexed: TJIIXMathExpression = {
+        id: "a",
+        type: JIIXMathExpressionType.Variable,
+        label: "a",
+        subscript: {
+          id: "k",
+          type: JIIXMathExpressionType.Variable,
+          label: "k",
+          "bounding-box": { x: 3, y: 4, width: 2, height: 2 },
+        },
+      }
+      canvas.jiix.getElementForStroke = jest.fn().mockReturnValue({
+        expressions: [{ id: "e1", type: "+", operands: [indexed] }],
+      })
+
+      manager.onSymbolHover("block-1")
+
+      expect(canvas.overlays.highlightWithColor).toHaveBeenCalledWith(
+        expect.objectContaining({ width: expect.any(Number) }),
+        "block-1-extvar-k-occ0",
+        "k"
+      )
+    })
   })
 
   describe("selectBlock", () => {

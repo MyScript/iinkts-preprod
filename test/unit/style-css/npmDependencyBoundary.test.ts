@@ -2,10 +2,10 @@ import { readdirSync, readFileSync, statSync } from "node:fs"
 import { join, relative, sep } from "node:path"
 
 /**
- * `json-css` is the library's only runtime npm dependency, and `src/style-css/` is the only place
- * allowed to reach for it. Everything else must stay installable with no dependencies at all, which
- * is what lets the client run in Node and what keeps the modern canvases free of a CSS parser they
- * never use.
+ * `json-css` is the only npm package the source imports outside MathJax, and `src/style-css/` is the
+ * only place allowed to reach for it: that keeps the client runnable in Node and the modern canvases
+ * free of a CSS parser they never use. Like MathJax, it is bundled into `dist`, so the published
+ * package declares no runtime dependency at all.
  *
  * This is asserted here rather than with an eslint rule on purpose. Five folders already declare
  * their own `no-restricted-imports` block, and in flat config a later block matching the same file
@@ -41,11 +41,11 @@ describe("runtime npm dependency boundary", () => {
     expect(importers).toContain(ALLOWED)
   })
 
-  test("should declare no other runtime dependency in package.json", () => {
+  test("should declare no runtime dependency in package.json: what dist needs is bundled into it", () => {
     const manifest = JSON.parse(readFileSync(join(__dirname, "..", "..", "..", "package.json"), "utf-8")) as {
       dependencies?: Record<string, string>
     }
-    expect(Object.keys(manifest.dependencies ?? {})).toEqual(["json-css"])
+    expect(Object.keys(manifest.dependencies ?? {})).toEqual([])
   })
 
   test("should not reach for it from any folder above style-css", () => {

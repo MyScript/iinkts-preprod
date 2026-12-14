@@ -6,7 +6,7 @@ import type {
   TJIIXTextElement,
   TJIIXWord,
 } from "@/client"
-import { JIIXElementType, JIIXMathExpressionType, strokeIdsFromJIIXItems } from "@/client"
+import { JIIXElementType, JIIXMathExpressionType, mathExpressionScripts, strokeIdsFromJIIXItems } from "@/client"
 import type { TBox, TMatrixTransform } from "@/core"
 import { applyMatrixToPoint, BoxOps, convertBoundingBoxMillimeterToPixel } from "@/core"
 import type { TMath, TText } from "@/symbol"
@@ -119,6 +119,7 @@ function mathChars(expression: TJIIXMathExpression | null | undefined, liveStrok
   const drawn = inkChar("", expression, liveStrokeIds)
   const own = (label: string) => spread(label, drawn)
   const inner = operands.map((operand: TJIIXMathExpression | null) => mathChars(operand, liveStrokeIds))
+  const scripts = mathExpressionScripts(expression).flatMap(([, script]) => mathChars(script, liveStrokeIds))
   const fence = fenceOf(expression)
   if (fence) {
     return [...own(fence[0]), ...inner.flat(), ...own(fence[1])]
@@ -127,7 +128,7 @@ function mathChars(expression: TJIIXMathExpression | null | undefined, liveStrok
   if (sign && inner.length > 1) {
     return inner.flatMap((chars, i) => [...(i ? own(sign) : []), ...chars])
   }
-  return [...own(sign ?? leafLabel(expression)), ...inner.flat()]
+  return [...own(sign ?? leafLabel(expression)), ...inner.flat(), ...scripts]
 }
 
 function mathElementChars(element: TJIIXMathElement | undefined, liveStrokeIds: Set<string>): TSearchUnitChar[] {

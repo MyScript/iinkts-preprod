@@ -59,6 +59,7 @@ import {
   EdgeUtil,
   IMAGE_MIME_TYPES,
   ImageUtil,
+  onMathTypesetterLoaded,
   registerBuiltinSymbolUtils,
   StrokeUtil,
   SymbolGeometry,
@@ -129,6 +130,8 @@ export class InteractiveInkCanvas extends AbstractCanvas {
   #pendingRecognitionOverride?: TPartialDeep<TRecognitionWebSocketConfiguration>
   #layerUITimer?: ReturnType<typeof setTimeout>
   #recognizeStrokeTimer?: ReturnType<typeof setTimeout>
+  /** Stops drawing the math again each time a typesetter becomes available */
+  #stopRetypesettingMath?: () => void
   #exportRetryTimer?: ReturnType<typeof setTimeout>
   #pendingExportRetry?: Promise<TExport>
   #settleExportRetry?: { resolve: (exports: TExport) => void; reject: (reason: unknown) => void }
@@ -484,6 +487,7 @@ export class InteractiveInkCanvas extends AbstractCanvas {
       this.layers.showLoader()
       this.tool = CanvasTool.Write
       this.renderer.init(this.layers.rendering)
+      this.#stopRetypesettingMath = onMathTypesetterLoaded(() => this.#retypesetMath())
       this.layout.render()
       this.menu.render(this.layers.ui.root)
       this.setCssVars(this.#configuration.cssVars)
@@ -938,6 +942,23 @@ export class InteractiveInkCanvas extends AbstractCanvas {
   /** A font alone changes nothing but a text */
   #isChangedBy(symbol: TSymbol, patch: TSymbolUpdate): boolean {
     return typeof patch === "function" || !!patch.style || isText(symbol)
+  }
+
+  /**
+   * Math drawn before the typesetter was loaded shows its unicode elements: once it is, each math
+   * carrying LaTeX is measured again, its box now the typeset one, and drawn again. Not a change
+   * of the document, so neither history nor collaboration hears of it.
+   */
+  #retypesetMath(): void {
+    this.model.symbols
+      .filter((symbol): symbol is TMath => isMath(symbol) && !!symbol.latex)
+      .forEach(({ id }) => {
+        const draft = this.model.draftSymbol(id)
+        if (draft && isMath(draft)) {
+          this.typeset.updateBounds(draft)
+          this.renderer.drawSymbol(draft)
+        }
+      })
   }
 
   /** Applies the patch to the draft and commits it. Returns the texts it slid along. */
@@ -1541,9 +1562,9 @@ export class InteractiveInkCanvas extends AbstractCanvas {
     return m ? this.#throughScreenMatrix(m, point) : undefined
   }
 
-  /** `getScreenCTM()` hands a DOMMatrix, or an SVGMatrix in WebKit, which has no point method: apply it by hand */
-  #throughScreenMatrix(m: DOMMatrixReadOnly | SVGMatrix, { x, y }: TPoint): TPoint {
-    return { x: m.a * x + m.c * y + m.e, y: m.b * x + m.d * y + m.f }
+  /** `getScreenCTM()` hands a DOMMatrix, or an SVGMatrix in WebKit, which has no point method */
+  #throughScreenMatrix(m: DOMMatrixReadOnly | SVGMatrix, point: TPoint): TPoint {
+    return MatrixTransform.applyToPoint(MatrixTransform.fromDOMMatrix(m), point)
   }
 
   protected handleWheel = (event: WheelEvent): void => {
@@ -2035,6 +2056,7 @@ export class InteractiveInkCanvas extends AbstractCanvas {
     clearTimeout(this.#layerUITimer)
     clearTimeout(this.#recognizeStrokeTimer)
     clearTimeout(this.#exportRetryTimer)
+    this.#stopRetypesettingMath?.()
 
     this.layers.root.classList.remove(...this.cursorClasses)
     this.#detachToolManagers()

@@ -1,4 +1,5 @@
-import { IIJiixQueryManager } from "@/iink"
+import type { TJIIXMathElement } from "@/iink"
+import { IIJiixQueryManager, JIIXElementType, JIIXMathExpressionType } from "@/iink"
 
 import { asCanvas, createCanvasMock } from "../../__mocks__/createCanvasMock"
 import { buildIIStroke } from "../../helpers"
@@ -328,6 +329,57 @@ describe("IIJiixQueryManager.ts", () => {
       canvas.model.addSymbol(stroke)
 
       expect(jiix.getLineCenterYForStroke(stroke.id)).toBeNull()
+    })
+  })
+
+  describe("scripts written on a variable, F_z", () => {
+    function setupScript() {
+      const canvas = createCanvasMock()
+      const jiix = new IIJiixQueryManager(asCanvas(canvas))
+      const base = buildIIStroke()
+      const script = buildIIStroke()
+      canvas.model.addSymbol(base)
+      canvas.model.addSymbol(script)
+      const box = { x: 0, y: 0, width: 5, height: 5 }
+      const math: TJIIXMathElement = {
+        id: "math-F",
+        type: JIIXElementType.Math,
+        "bounding-box": box,
+        expressions: [
+          {
+            id: "F",
+            type: JIIXMathExpressionType.Variable,
+            label: "F",
+            "bounding-box": box,
+            items: [{ type: "stroke", id: "b", "full-id": base.id }],
+            subscript: {
+              id: "z",
+              type: JIIXMathExpressionType.Symbol,
+              label: "z",
+              "bounding-box": box,
+              items: [{ type: "stroke", id: "s", "full-id": script.id }],
+            },
+          },
+        ],
+      }
+      canvas.model.mergeExport({
+        "application/vnd.myscript.jiix": { type: "Math", id: "MainBlock", version: "3", elements: [math] },
+      })
+      jiix.invalidateIndex()
+      return { jiix, script }
+    }
+
+    test("indexes the stroke of the script, with its label and its place", () => {
+      const { jiix, script } = setupScript()
+      const info = jiix.getStrokeInfo(script.id)
+      expect(info?.element.id).toBe("math-F")
+      expect(info?.label).toBe("z")
+      expect(info?.context?.expression?.expressionPath).toBe("expressions[0].subscript")
+    })
+
+    test("gives the script its own operand selection group", () => {
+      const { jiix, script } = setupScript()
+      expect(jiix.getMathSelectionGroups("operand").map((g) => g.strokeIds)).toContainEqual([script.id])
     })
   })
 })

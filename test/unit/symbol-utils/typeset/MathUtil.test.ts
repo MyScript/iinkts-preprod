@@ -1,13 +1,16 @@
-import { beforeEach, describe, expect, test } from "@jest/globals"
+import { afterEach, beforeEach, describe, expect, test } from "@jest/globals"
 
 import {
   computeClosedEdges,
   computeTypesetSnapPoints,
   computeTypesetVertices,
+  getMathTypesetter,
   MathUtil,
   MatrixTransform,
   OBBOps,
+  onMathTypesetterLoaded,
   registerBuiltinSymbolUtils,
+  setMathTypesetter,
   SymbolType,
   type TMathElement,
 } from "@/iink"
@@ -55,6 +58,33 @@ describe("MathUtil", () => {
       const m1 = util.create({ elements, point: { x: 0, y: 0 }, bounds: OBBOps.fromBox(boundsBox2) })
       const m2 = util.create({ elements, point: { x: 0, y: 0 }, bounds: OBBOps.fromBox(boundsBox2) })
       expect(m1.id).not.toBe(m2.id)
+    })
+
+    test("setLatex writes the LaTeX and its unicode fallback, styled as the first element was", () => {
+      const boundsBox = { x: 0, y: 0, width: 50, height: 30 }
+      const math = util.create({
+        elements: [{ ...makeMathElement("x²", boundsBox), color: "#ff0000", fontSize: 21 }],
+        point: { x: 0, y: 30 },
+        bounds: OBBOps.fromBox(boundsBox),
+        latex: "x^{2}",
+      })
+      MathUtil.setLatex(math, "\\frac{1}{2}")
+      expect(math.latex).toBe("\\frac{1}{2}")
+      expect(math.elements.map((e) => [e.label, e.color, e.fontSize, e.position])).toEqual([
+        ["1/2", "#ff0000", 21, "normal"],
+      ])
+    })
+
+    test("keeps the LaTeX through toJSON and back, so a saved session typesets again", () => {
+      const boundsBox = { x: 0, y: 0, width: 50, height: 30 }
+      const math = util.create({
+        elements: [makeMathElement("x²", boundsBox)],
+        point: { x: 0, y: 30 },
+        bounds: OBBOps.fromBox(boundsBox),
+        latex: "x^{2}",
+      })
+      expect(math.latex).toBe("x^{2}")
+      expect(util.create(MathUtil.toJSON(math)).latex).toBe("x^{2}")
     })
   })
 
@@ -120,6 +150,84 @@ describe("MathUtil", () => {
       const math = buildIIMath()
       math.transform = MatrixTransform.identity().translate(3, 4)
       expect(util.getSVGElement(math).getAttribute("transform")).toBe("matrix(1, 0, 0, 1, 3, 4)")
+    })
+
+    describe("with a typesetter", () => {
+      const typesetSvg = () => document.createElementNS("http://www.w3.org/2000/svg", "svg")
+      afterEach(() => setMathTypesetter(undefined))
+
+      test("draws the typeset LaTeX at the element font size, its baseline on the math point", () => {
+        setMathTypesetter(() => ({ svg: typesetSvg(), width: 3, height: 2, depth: 0.5 }))
+        const math = buildIIMath()
+        math.latex = "x^{2}"
+        math.point = { x: 10, y: 100 }
+        math.elements.forEach((e) => {
+          e.fontSize = 20
+          e.color = "#ff0000"
+        })
+        const svg = util.getSVGElement(math).querySelector("svg")!
+        expect(["x", "y", "width", "height", "color"].map((a) => svg.getAttribute(a))).toEqual([
+          "10",
+          "70",
+          "60",
+          "40",
+          "#ff0000",
+        ])
+      })
+
+      test("marks the typeset svg so the stylesheet outlines its glyphs when selected", () => {
+        setMathTypesetter(() => ({ svg: typesetSvg(), width: 3, height: 2, depth: 0.5 }))
+        const math = buildIIMath()
+        math.latex = "x^{2}"
+        const svg = util.getSVGElement(math).querySelector("svg")!
+        expect(svg.classList.contains(MathUtil.TYPESET_CLASS_NAME)).toBe(true)
+      })
+
+      test("falls back to the unicode elements when the LaTeX cannot be typeset", () => {
+        setMathTypesetter(() => undefined)
+        const math = buildIIMath()
+        math.latex = "\\frac{1}{"
+        const group = util.getSVGElement(math)
+        expect(group.querySelector("svg")).toBeNull()
+        expect(group.querySelector("text")).not.toBeNull()
+      })
+
+      test("starts loading the typesetter when it draws LaTeX before one is there", async () => {
+        setMathTypesetter(undefined)
+        let unsubscribe = () => {}
+        const loaded = new Promise<void>((resolve) => (unsubscribe = onMathTypesetterLoaded(resolve)))
+        const math = buildIIMath()
+        math.latex = "x^{2}"
+        expect(util.getSVGElement(math).querySelector("svg")).toBeNull()
+        await loaded
+        unsubscribe()
+        expect(getMathTypesetter()).toBeDefined()
+      })
+
+      test("falls back to the unicode elements for a math without LaTeX", () => {
+        setMathTypesetter(() => ({ svg: typesetSvg(), width: 3, height: 2, depth: 0.5 }))
+        expect(util.getSVGElement(buildIIMath()).querySelector("svg")).toBeNull()
+      })
+    })
+
+    test("lowers a large operator below the baseline and keeps its limits clear of it", () => {
+      const element = (label: string, fontSize: number, position: TMathElement["position"]): TMathElement => ({
+        ...makeMathElement(label),
+        fontSize,
+        position,
+      })
+      const math = MathUtil.createMath(
+        [
+          element("∫", 100, "normal"),
+          element("3", 35, "superscript"),
+          element("0", 35, "subscript"),
+          element("x", 100, "normal"),
+        ],
+        { x: 0, y: 200 },
+        { x: 0, y: 0, width: 100, height: 200 }
+      )
+      const ys = Array.from(util.getSVGElement(math).querySelectorAll("text")).map((t) => Number(t.getAttribute("y")))
+      expect(ys).toEqual([215, 200 - 35 * 2.3, 200 + 35 * 1.9, 200])
     })
   })
 

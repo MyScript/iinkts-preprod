@@ -1,9 +1,9 @@
 import ArrowDown from "@/assets/svg/nav-arrow-down.svg"
 import type { TInteractiveInkCanvas } from "@/canvas"
 import { BoxOps, createUUID, OBBOps } from "@/core"
-import type { TSymbol, TText } from "@/symbol"
-import { isText } from "@/symbol"
-import { SymbolGeometry, TextUtil } from "@/symbol-utils"
+import type { TMath, TSymbol, TText } from "@/symbol"
+import { isMath, isText } from "@/symbol"
+import { getMathTypesetter, MathUtil, SymbolGeometry, TextUtil } from "@/symbol-utils"
 
 import type { TGenericMenuItem } from "../items/BaseMenuItem"
 import { BaseMenuItem } from "../items/BaseMenuItem"
@@ -12,19 +12,25 @@ import { BaseMenuItem } from "../items/BaseMenuItem"
  * @remarks Edit context menu: edits the selected texts, one word per text symbol.
  * The words are shown in reading order, one line per row of text, and written back in that order;
  * the last text takes any extra words, and texts left without a word are removed.
+ *
+ * On one selected math carrying LaTeX, edits that LaTeX instead, previewed as it is typed: what the
+ * typesetter cannot lay out is not saved.
  */
 export class EditContextMenu extends BaseMenuItem<HTMLElement> {
   #documentPointerdownHandler?: (e: PointerEvent) => void
   declare protected config: TGenericMenuItem
   editInput?: HTMLTextAreaElement
   editSaveBtn?: HTMLButtonElement
+  /** The edited LaTeX as it will be drawn, shown while editing a math */
+  editPreview?: HTMLDivElement
 
   constructor(canvas: TInteractiveInkCanvas, idPrefix = "ms-menu-context") {
     const config: TGenericMenuItem = {
       type: "custom",
       id: `${idPrefix}-edit`,
       label: canvas.i18n.t("menu.context.edit"),
-      visible: (c) => EditContextMenu.isTextSelection(c.model.symbolsSelected),
+      visible: (c) =>
+        EditContextMenu.isTextSelection(c.model.symbolsSelected) || !!EditContextMenu.mathOf(c.model.symbolsSelected),
     }
     super(config, canvas)
   }
@@ -47,7 +53,11 @@ export class EditContextMenu extends BaseMenuItem<HTMLElement> {
     })
 
     this.editInput = this.dom.textarea({})
+    this.editInput.addEventListener("input", () => this.refreshPreview())
     subMenuWrapper.appendChild(this.editInput)
+
+    this.editPreview = this.dom.div({ className: "ms-menu-math-preview" })
+    subMenuWrapper.appendChild(this.editPreview)
 
     this.editSaveBtn = this.dom.button({
       label: this.canvas.i18n.t("menu.context.edit.save"),
@@ -93,10 +103,42 @@ export class EditContextMenu extends BaseMenuItem<HTMLElement> {
   update(): void {
     this.updateDisabled()
     this.updateVisible()
-    if (this.editInput && EditContextMenu.isTextSelection(this.canvas.model.symbolsSelected)) {
+    const math = EditContextMenu.mathOf(this.canvas.model.symbolsSelected)
+    if (this.editInput && math) {
+      this.editInput.value = math.latex ?? ""
+    } else if (this.editInput && EditContextMenu.isTextSelection(this.canvas.model.symbolsSelected)) {
       this.editInput.value = this.getSelectedTextLines()
         .map((line) => line.map((t) => TextUtil.getLabel(t)).join(" "))
         .join("\n")
+    }
+    this.refreshPreview()
+  }
+
+  /** The math being edited: the one selected symbol, when it is a math carrying LaTeX */
+  static mathOf(symbols: TSymbol[]): TMath | undefined {
+    const [only] = symbols
+    return symbols.length === 1 && isMath(only) && only.latex ? only : undefined
+  }
+
+  /**
+   * Draws the edited LaTeX in the preview, or says it cannot be laid out and disables saving.
+   * Without a typesetter there is nothing to check against: the preview stays empty, saving allowed.
+   */
+  protected refreshPreview(): void {
+    if (!this.editPreview || !this.editSaveBtn) {
+      return
+    }
+    const editsMath = !!EditContextMenu.mathOf(this.canvas.model.symbolsSelected)
+    const typesetter = editsMath ? getMathTypesetter() : undefined
+    const typeset = typesetter?.(this.editInput?.value ?? "")
+    this.editPreview.style.display = typesetter ? "" : "none"
+    this.editSaveBtn.disabled = !!typesetter && !typeset
+    if (typeset) {
+      typeset.svg.setAttribute("width", `${typeset.width}em`)
+      typeset.svg.setAttribute("height", `${typeset.height}em`)
+      this.editPreview.replaceChildren(typeset.svg)
+    } else {
+      this.editPreview.replaceChildren(this.canvas.i18n.t("menu.context.edit.invalid"))
     }
   }
 
@@ -123,8 +165,31 @@ export class EditContextMenu extends BaseMenuItem<HTMLElement> {
     return [...words.slice(0, textCount - 1), words.slice(textCount - 1).join(" ")]
   }
 
-  /** Write the edited value back to the selected texts, as one undo step for the rewrite */
+  /** Write the edited LaTeX back to the math, as one undo step */
+  protected async saveMath(math: TMath): Promise<void> {
+    const latex = this.editInput?.value.trim() ?? ""
+    if (!latex || latex === math.latex) {
+      return
+    }
+    try {
+      // The canvas re-measures the math and commits it
+      await this.canvas.updateSymbols([math.id], (draft) => {
+        if (isMath(draft)) {
+          MathUtil.setLatex(draft, latex)
+        }
+      })
+      this.canvas.selector.drawSelectedGroup(this.canvas.model.symbolsSelected)
+    } catch (error) {
+      this.canvas.manageError(error as Error)
+    }
+  }
+
+  /** Write the edited value back to the selected math, or texts, as one undo step for the rewrite */
   protected async save(): Promise<void> {
+    const math = EditContextMenu.mathOf(this.canvas.model.symbolsSelected)
+    if (math) {
+      return this.saveMath(math)
+    }
     const texts = this.getSelectedTextLines().flat()
     const labels = EditContextMenu.distributeWords(this.editInput?.value ?? "", texts.length)
     if (!labels.length) {
