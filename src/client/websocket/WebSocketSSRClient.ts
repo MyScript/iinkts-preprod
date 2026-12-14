@@ -6,6 +6,7 @@ import { StyleHelper } from "@/style-css"
 import type { Stroke } from "@/symbol"
 
 import { parseExportedJIIX, type TExport } from "../jiix/JIIX"
+import { eraserForServer } from "../recognition"
 import { ClientError, mapCloseCodeToMessage, mapErrorCodeToMessage } from "../shared/ClientError"
 import { ClientEvent } from "../shared/ClientEvent"
 import { resolveHmac } from "../shared/HmacAuth"
@@ -265,11 +266,22 @@ export class WebSocketSSRClient {
     if (!isVersionSuperiorOrEqual(this.configuration.server.version!, "3.2.0")) {
       delete this.configuration.recognition.export.jiix.text.lines
     }
+    this.adaptEraserToServer()
     this.send({
       ...this.configuration.recognition,
       type: "configuration",
     })
     this.ackDeferred?.resolve()
+  }
+
+  /** `erase-policy` written as `erase-precisely` for a server older than 4.6.0, which ignores it */
+  protected adaptEraserToServer(): void {
+    const version = this.configuration.server.version!
+    for (const conf of [this.configuration.recognition.text, this.configuration.recognition.math]) {
+      if (conf.eraser) {
+        conf.eraser = eraserForServer(conf.eraser, version)
+      }
+    }
   }
 
   /** A handshake step failed: `init()` waits on `initialized`, so it must hear of it, not only the `error` listeners */

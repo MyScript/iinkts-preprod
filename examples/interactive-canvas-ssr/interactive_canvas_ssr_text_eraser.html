@@ -34,10 +34,10 @@
         <p class="ex-panel-intro">Switch between <strong>Pen</strong> and <strong>Eraser</strong> tools using the toolbar buttons. The active tool is highlighted.</p>
         <div class="ex-panel-divider"></div>
         <div class="ex-panel-item">
-          <div class="ex-panel-item-desc">Two erase modes are available via <code>text.eraser.erase-precisely</code>: the default mode erases whole words at a stroke, while <strong>precise mode</strong> erases only the ink segments actually touched by the eraser.</div>
+          <div class="ex-panel-item-desc">Two erase policies are available via <code>text.eraser.erase-policy</code> (older than 4.6, the server gets it as <code>erase-precisely</code>): <strong>content</strong>, the server default, erases whole words at a stroke, while <strong>precise</strong> erases only the ink segments actually touched by the eraser.</div>
         </div>
         <div class="ex-panel-item">
-          <div class="ex-panel-item-desc">Toggle <strong>Erase precisely</strong> to switch modes on the fly — the canvas reloads automatically with the new setting.</div>
+          <div class="ex-panel-item-desc">Pick an <strong>Erase policy</strong> to switch modes on the fly — the canvas reloads automatically with the new setting.</div>
         </div>
       </aside>
 
@@ -59,8 +59,11 @@
               <img src="../assets/img/eraser.svg" />
             </button>
           </div>
-          <label for="erase-precisely">Erase precisely:
-            <input type="checkbox" id="erase-precisely" name="erase-precisely" />
+          <label for="erase-policy">Erase policy:
+            <select id="erase-policy" name="erase-policy">
+              <option value="content" selected>content</option>
+              <option value="precise">precise</option>
+            </select>
           </label>
         </nav>
 
@@ -83,7 +86,7 @@
       const redoElement = document.getElementById('redo')
       const eraserElement = document.getElementById('eraser')
       const penElement = document.getElementById('pen')
-      const erasePreciselyElement = document.getElementById('erase-precisely')
+      const erasePolicyElement = document.getElementById('erase-policy')
       const showModalBtn = document.getElementById('showModalBtn')
 
       const canvasOptions = {
@@ -91,16 +94,14 @@
           recognition: {
             type: 'TEXT',
             text: {
-              eraser: {
-                'erase-precisely': false
-              }
+              eraser: {}
             }
           }
         }
       }
 
-      erasePreciselyElement.addEventListener('change', (e) => {
-        canvasOptions.configuration.recognition.text.eraser['erase-precisely'] = e.target.checked
+      erasePolicyElement.addEventListener('change', (e) => {
+        canvasOptions.configuration.recognition.text.eraser['erase-policy'] = e.target.value
         loadCanvas(canvasOptions)
         eraserElement.disabled = false
         eraserElement.classList.remove('active')

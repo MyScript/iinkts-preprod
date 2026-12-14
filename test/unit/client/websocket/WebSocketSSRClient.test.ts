@@ -123,6 +123,27 @@ describe("WebSocketSSRClient.ts", () => {
       expect(mockServer.getMessages("hmac")).toHaveLength(0)
       expect(mockServer.getMessages("configuration")).toHaveLength(1)
     })
+    test.each([
+      { version: "4.5.4", eraser: { "erase-precisely": true } },
+      { version: "4.6.0", eraser: { "erase-policy": "precise" } },
+    ])("should send the eraser of the configuration as server $version reads it", async ({ version, eraser }) => {
+      const eraserConf = structuredClone(customConf)
+      eraserConf.server.host = `init-eraser-${version}`
+      eraserConf.server.version = version
+      eraserConf.recognition.text.eraser = { "erase-policy": "precise" }
+      const client = new WebSocketSSRClient(eraserConf)
+      client.event.emitError = jest.fn()
+      const server = new ServerWebSocketSSRMock(client.url)
+      client.init(height, width)
+      server.sendAckWithoutHMAC()
+      //¯\_(ツ)_/¯  required to wait server received message
+      await delay(100)
+      const [message] = server.getMessages("configuration")
+      const configuration = JSON.parse(message as string) as { text: { eraser: unknown } }
+      expect(configuration.text.eraser).toEqual(eraser)
+      client.destroy()
+      server.close()
+    })
     test("should sent newContentPart message when receive contentPackageDescription", async () => {
       expect.assertions(2)
       wsr.init(height, width)

@@ -67,4 +67,27 @@ describe("WebSocketSSRClientConfiguration.ts", () => {
     expect(conf.recognition.convert).toBeDefined()
     expect(conf.recognition.export.jiix.text.lines).toEqual(false)
   })
+
+  test("should send no eraser option by default so the server default applies", () => {
+    const conf = new WebSocketSSRClientConfiguration()
+
+    expect(conf.recognition.text.eraser).toEqual({})
+    expect(conf.recognition.math.eraser).toEqual({})
+  })
+
+  test("should keep the erase-policy given by the caller", () => {
+    const conf = new WebSocketSSRClientConfiguration({
+      recognition: { text: { eraser: { "erase-policy": "precise" } } },
+    })
+
+    expect(conf.recognition.text.eraser).toEqual({ "erase-policy": "precise" })
+  })
+
+  test("should keep the deprecated erase-precisely given by the caller", () => {
+    const conf = new WebSocketSSRClientConfiguration({
+      recognition: { text: { eraser: { "erase-precisely": true } } },
+    })
+
+    expect(conf.recognition.text.eraser).toEqual({ "erase-precisely": true })
+  })
 })

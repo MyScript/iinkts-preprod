@@ -160,7 +160,7 @@ export const InteractiveInkCanvasOverrideConfiguration: TInteractiveInkCanvasCon
         shape: true,
       },
       eraser: {
-        "erase-precisely": true,
+        "erase-policy": "precise",
       },
       gestures: ["scratch-out"],
     },

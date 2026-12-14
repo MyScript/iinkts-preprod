@@ -10,6 +10,7 @@ import type {
   TRawContentConfiguration,
   TTextConfiguration,
 } from "../recognition"
+import { eraserForServer } from "../recognition"
 import { ensureServerVersion } from "../shared/infos"
 import { redactServerSecrets, serverUrl } from "../shared/ServerConfiguration"
 import type { TRecognitionStroke, TWireStroke } from "../shared/StrokeSerializer"
@@ -115,7 +116,18 @@ export class HTTPClientV2 {
     if (!isVersionSuperiorOrEqual(version, "3.2.0")) {
       delete this.configuration.recognition.export.jiix.text.lines
     }
+    this.adaptEraserToServer(version)
     return postRecognition({ url: this.url, server: this.configuration.server, accept: mimeType, data })
+  }
+
+  /** `erase-policy` written as `erase-precisely` for a server older than 4.6.0, which ignores it */
+  protected adaptEraserToServer(version: string): void {
+    const { text, math, shape } = this.configuration.recognition
+    for (const conf of [text, math, shape, this.configuration.recognition["raw-content"]]) {
+      if (conf.eraser) {
+        conf.eraser = eraserForServer(conf.eraser, version)
+      }
+    }
   }
 
   protected async tryFetch(data: THTTPClientV2PostData, mimeType: string): Promise<TExportV2> {

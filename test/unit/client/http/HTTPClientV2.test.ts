@@ -46,6 +46,26 @@ describe("HTTPClientV2.ts", () => {
     expect(sentBody.configuration.export.jiix.text.lines).toBeUndefined()
   })
 
+  test.each([
+    { version: "4.5.4", eraser: { "erase-precisely": false } },
+    { version: "4.6.0", eraser: { "erase-policy": "content" } },
+  ])("should send the eraser of the configuration as server $version reads it", async ({ version, eraser }) => {
+    const model = new Model(width, height)
+    model.initCurrentStroke({ dt: 1, p: 1, x: 1, y: 1 }, "pen", DefaultPenStyle)
+    model.endCurrentStroke({ dt: 10, p: 1, x: 100, y: 1 })
+    const newConf: THTTPClientV2Configuration = structuredClone(DefaultHTTPClientV2Configuration)
+    newConf.server = { ...newConf.server, host: "eraser-test", applicationKey: "app", hmacKey: "hmac", version }
+    newConf.recognition.type = "TEXT"
+    newConf.recognition.text.eraser = { "erase-policy": "content" }
+    const rr = new HTTPClientV2(newConf)
+
+    await rr.send(model.symbols)
+
+    const request = fetchMock.mock.calls[0][0] as Request
+    const sentBody = await request.clone().json()
+    expect(sentBody.configuration.text.eraser).toEqual(eraser)
+  })
+
   test("should send t0 and dt instead of t to a server from 4.6.0", async () => {
     const model = new Model(width, height)
     model.initCurrentStroke({ dt: 1, p: 1, x: 1, y: 1 }, "pen", DefaultPenStyle)
