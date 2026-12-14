@@ -123,10 +123,10 @@ export class InkCanvas extends AbstractCanvas {
 
     switch (this.tool) {
       case CanvasTool.Erase:
-        this.eraser.attach(this.layers.root)
+        this.eraser.attach(this.layers.rendering)
         break
       default:
-        this.writer.attach(this.layers.root)
+        this.writer.attach(this.layers.rendering)
         break
     }
     this.setCursorStyle()

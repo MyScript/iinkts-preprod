@@ -59,7 +59,16 @@ describe("InkCanvas.ts", () => {
       canvas.writer.attach = jest.fn()
       await canvas.initialize()
       expect(canvas.writer.attach).toHaveBeenCalledTimes(1)
-      expect(canvas.writer.attach).toHaveBeenCalledWith(canvas.layers.root)
+      expect(canvas.writer.attach).toHaveBeenCalledWith(canvas.layers.rendering)
+    })
+
+    test("should attach eraser to the rendering layer, so the messages shown over it receive no ink", async () => {
+      const canvas = new InkCanvas(document.createElement("div"), DefaultInkCanvasRestClientOptions)
+      canvas.renderer.init = jest.fn()
+      canvas.eraser.attach = jest.fn()
+      await canvas.initialize()
+      canvas.tool = CanvasTool.Erase
+      expect(canvas.eraser.attach).toHaveBeenCalledWith(canvas.layers.rendering)
     })
 
     test("should load server infos", async () => {
