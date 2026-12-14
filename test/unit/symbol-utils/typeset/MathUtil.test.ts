@@ -183,6 +183,24 @@ describe("MathUtil", () => {
         expect(svg.classList.contains(MathUtil.TYPESET_CLASS_NAME)).toBe(true)
       })
 
+      test("draws the Chinese characters MathJax has no glyph for with the font of the text blocks", () => {
+        const typesetText = (label: string) => {
+          const text = document.createElementNS("http://www.w3.org/2000/svg", "text")
+          text.setAttribute("font-family", "serif")
+          text.textContent = label
+          return text
+        }
+        setMathTypesetter(() => {
+          const svg = typesetSvg()
+          svg.append(typesetText("米"), typesetText("x"))
+          return { svg, width: 3, height: 2, depth: 0.5 }
+        })
+        const math = buildIIMath()
+        math.latex = "3米"
+        const texts = [...util.getSVGElement(math).querySelectorAll("svg text")]
+        expect(texts.map((t) => t.getAttribute("font-family"))).toEqual(["inherit", "serif"])
+      })
+
       test("falls back to the unicode elements when the LaTeX cannot be typeset", () => {
         setMathTypesetter(() => undefined)
         const math = buildIIMath()

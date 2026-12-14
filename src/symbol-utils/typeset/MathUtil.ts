@@ -2,6 +2,7 @@ import type { TPartialDeep } from "@/core"
 import {
   createUUID,
   estimateLabelWidth,
+  isCJKChar,
   latexToUnicodeMath,
   MatrixTransform,
   mergeSymbolTransform,
@@ -17,6 +18,9 @@ import { DecoratorUtil } from "../decorator/DecoratorUtil"
 import { SVGBuilder } from "../SVGBuilder"
 import { getMathTypesetter, loadMathTypesetter, type TMathTypeset } from "./MathTypesetter"
 import { TypesetUtil } from "./TypesetUtil"
+
+// The font the conversion gives the CJK chars of a math block: the one of the text blocks
+const CJK_FONT_FAMILY = "inherit"
 
 /**
  * @group SymbolUtils
@@ -113,7 +117,17 @@ export class MathUtil extends TypesetUtil<TMath> {
     svg.setAttribute("height", `${height * fontSize}`)
     // MathJax paints in currentColor
     svg.setAttribute("color", first?.color ?? math.style.color ?? "black")
+    this.inheritCJKFont(svg)
     return svg
+  }
+
+  /** MathJax has no glyph for CJK chars and draws them as text in its serif: they take the text font instead */
+  protected inheritCJKFont(svg: SVGSVGElement): void {
+    svg.querySelectorAll("text").forEach((text) => {
+      if ([...(text.textContent ?? "")].some(isCJKChar)) {
+        text.setAttribute("font-family", CJK_FONT_FAMILY)
+      }
+    })
   }
 
   static createMath(elements: TMathElement[], point: TPoint, boundsBox: TBox, style?: TPartialDeep<TStyle>): TMath {
