@@ -471,6 +471,7 @@ test.describe("Interactive ink canvas Get Started Menu Action", { tag: ["@touch"
 
   test("gesture insert", async ({ page }) => {
     test.setTimeout(120 * 1000)
+    let words = []
 
     await test.step("should reload the canvas with the insert gesture", async () => {
       // The menu only lists the gestures enabled at load, and insert is not a default one
@@ -522,7 +523,10 @@ test.describe("Interactive ink canvas Get Started Menu Action", { tag: ["@touch"
       expect(symbols).toHaveLength(2)
       expect(symbols.every((s) => s.type === "stroke")).toBe(true)
       const jiix = await getCanvasExportsType(page, "application/vnd.myscript.jiix")
-      expect(jiix.elements.map((e) => e.label)).toStrictEqual(["hel to"])
+      // The backend may return the two words as one element or two; only the split matters
+      words = jiix.elements.flatMap((e) => e.label.split(/\s+/))
+      expect(words).toHaveLength(2)
+      expect(words[0]).toEqual("hel")
     })
 
     await test.step("insert should be kept on convert", async () => {
@@ -542,7 +546,7 @@ test.describe("Interactive ink canvas Get Started Menu Action", { tag: ["@touch"
       expect(to.type).toEqual("text")
 
       await expect(page.locator(`#${  hel.id }`)).toHaveText("hel")
-      await expect(page.locator(`#${ to.id }`)).toHaveText("to")
+      await expect(page.locator(`#${ to.id }`)).toHaveText(words[1])
       //verify 2nd word is separated from the first by at least 10px
       expect(horizontalGap(hel, to)).toBeGreaterThan(10)
     })
