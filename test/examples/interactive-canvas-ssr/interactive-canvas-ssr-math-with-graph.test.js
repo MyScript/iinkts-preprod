@@ -26,7 +26,7 @@ test.describe("Interactive Canvas SSR Math With Graph", () => {
       ])
     }
     await callCanvasIdle(page)
-    await expect(page).toHaveScreenshot()
+    await expect(page).toHaveScreenshot("math-with-graph.png")
   })
 
   MathNavAction.test()

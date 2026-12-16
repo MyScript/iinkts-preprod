@@ -58,7 +58,7 @@ test.describe("Interactive ink canvas Get Started - Guides", () => {
         await expect(page.locator(locator.guidesWrapper)).toBeVisible()
       })
 
-      await expect(page).toHaveScreenshot()
+      await expect(page).toHaveScreenshot(`guide-grid-${ guideSize.size }.png`)
     })
 
     test(`should display guides in line mode with size: "${ guideSize.size }"`, async ({ page }) => {
@@ -79,7 +79,7 @@ test.describe("Interactive ink canvas Get Started - Guides", () => {
         await expect(page.locator(locator.guidesWrapper)).toBeVisible()
       })
 
-      await expect(page).toHaveScreenshot()
+      await expect(page).toHaveScreenshot(`guide-line-${ guideSize.size }.png`)
     })
 
     test(`should display guides in point mode with size: "${ guideSize.size }"`, async ({ page }) => {
@@ -100,7 +100,7 @@ test.describe("Interactive ink canvas Get Started - Guides", () => {
         await expect(page.locator(locator.guidesWrapper)).toBeVisible()
       })
 
-      await expect(page).toHaveScreenshot()
+      await expect(page).toHaveScreenshot(`guide-point-${ guideSize.size }.png`)
     })
   })
 })
