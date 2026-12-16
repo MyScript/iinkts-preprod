@@ -307,6 +307,44 @@ describe("InteractiveInkCanvas.ts", () => {
       expect(synchronizeSpy).not.toHaveBeenCalled()
     })
 
+    test("re-arms the cancelled synchronize once the gesture ends, without a new contentChanged", () => {
+      const synchronizeSpy = jest.spyOn(canvas.synchronizer, "synchronize").mockResolvedValue(undefined)
+
+      canvas.client.event.emitContentChanged(getInitialHistoryContext())
+      canvas.startOperation("Writing")
+      // The backend sends no contentChanged for a stroke that leaves the recognition unchanged
+      canvas.endOperation("Writing")
+
+      jest.advanceTimersByTime(500)
+      expect(synchronizeSpy).toHaveBeenCalledTimes(1)
+    })
+
+    test("waits for the last overlapping gesture to end before re-arming", () => {
+      const synchronizeSpy = jest.spyOn(canvas.synchronizer, "synchronize").mockResolvedValue(undefined)
+
+      canvas.client.event.emitContentChanged(getInitialHistoryContext())
+      canvas.startOperation("Writing")
+      canvas.startOperation("Translating")
+      canvas.endOperation("Writing")
+
+      jest.advanceTimersByTime(500)
+      expect(synchronizeSpy).not.toHaveBeenCalled()
+
+      canvas.endOperation("Translating")
+      jest.advanceTimersByTime(500)
+      expect(synchronizeSpy).toHaveBeenCalledTimes(1)
+    })
+
+    test("a gesture with no pending synchronize schedules none when it ends", () => {
+      const synchronizeSpy = jest.spyOn(canvas.synchronizer, "synchronize").mockResolvedValue(undefined)
+
+      canvas.startOperation("Writing")
+      canvas.endOperation("Writing")
+
+      jest.advanceTimersByTime(500)
+      expect(synchronizeSpy).not.toHaveBeenCalled()
+    })
+
     test("a non-gesture operation label does not clear the pending debounce", () => {
       const synchronizeSpy = jest.spyOn(canvas.synchronizer, "synchronize").mockResolvedValue(undefined)
 

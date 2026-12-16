@@ -130,6 +130,8 @@ export class InteractiveInkCanvas extends AbstractCanvas {
   #pendingRecognitionOverride?: TPartialDeep<TRecognitionWebSocketConfiguration>
   #layerUITimer?: ReturnType<typeof setTimeout>
   #recognizeStrokeTimer?: ReturnType<typeof setTimeout>
+  /** A gesture cancelled the pending debounced synchronize: re-arm it when the last gesture ends */
+  #synchronizeDeferredByGesture = false
   /** Stops drawing the math again each time a typesetter becomes available */
   #stopRetypesettingMath?: () => void
   #exportRetryTimer?: ReturnType<typeof setTimeout>
@@ -428,13 +430,25 @@ export class InteractiveInkCanvas extends AbstractCanvas {
   /**
    * On top of the base badge tracking, cancels the pending debounced `synchronize()` as soon
    * as a new gesture starts - so a stroke/transform beginning right as the debounce timer would
-   * otherwise fire never races it (it'll be rescheduled once that gesture's own content change
-   * comes in).
+   * otherwise fire never races it. The cancelled synchronize is re-armed when the last gesture
+   * ends: the backend sends no `contentChanged` for a stroke that leaves the recognition
+   * unchanged, so waiting for that gesture's own content change could lose it for good.
    */
   override startOperation(label: TCanvasOperationLabel): void {
     super.startOperation(label)
-    if (GESTURE_OPERATION_LABELS.includes(label)) {
+    if (GESTURE_OPERATION_LABELS.includes(label) && this.#recognizeStrokeTimer !== undefined) {
       clearTimeout(this.#recognizeStrokeTimer)
+      this.#recognizeStrokeTimer = undefined
+      this.#synchronizeDeferredByGesture = true
+    }
+  }
+
+  override endOperation(label: TCanvasOperationLabel): void {
+    super.endOperation(label)
+    const gestureInProgress = GESTURE_OPERATION_LABELS.some((l) => this.hasOperation(l))
+    if (this.#synchronizeDeferredByGesture && !gestureInProgress) {
+      this.#synchronizeDeferredByGesture = false
+      this.onContentChanged()
     }
   }
 
@@ -443,6 +457,7 @@ export class InteractiveInkCanvas extends AbstractCanvas {
   protected async onContentChanged(): Promise<void> {
     clearTimeout(this.#recognizeStrokeTimer)
     this.#recognizeStrokeTimer = setTimeout(async () => {
+      this.#recognizeStrokeTimer = undefined
       try {
         await this.synchronize()
       } catch (error) {
