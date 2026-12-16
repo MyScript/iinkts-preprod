@@ -18,6 +18,17 @@ describe("language.ts", () => {
     )
   })
 
+  test("should ask for the languages of an endpoint and a content type", async () => {
+    ;(fetch as jest.Mock).mockClear()
+    await getAvailableLanguageList(WebSocketSSRClientTextConfiguration, {
+      endpoint: "recognize",
+      contentType: "Raw Content",
+    })
+    expect(fetch).toHaveBeenCalledWith(
+      `${WebSocketSSRClientTextConfiguration?.server?.scheme}://${WebSocketSSRClientTextConfiguration?.server?.host}/api/v4.0/iink/availableLanguageList?endpoint=recognize&contentType=Raw%20Content`
+    )
+  })
+
   test("should reject getAvailableLanguageList if no configuration", async () => {
     // @ts-ignore
     await expect(getAvailableLanguageList()).rejects.toThrow(

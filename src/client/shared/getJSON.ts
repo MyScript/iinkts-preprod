@@ -7,9 +7,10 @@ import { serverUrl, type TServerHTTPConfiguration } from "./ServerConfiguration"
  */
 export async function getJSON<T>(
   server: Pick<TServerHTTPConfiguration, "scheme" | "host">,
-  endpoint: string
+  endpoint: string,
+  query?: Record<string, string>
 ): Promise<T> {
-  const response = await fetch(serverUrl(server, endpoint))
+  const response = await fetch(serverUrl(server, endpoint, { query }))
   if (!response.ok) {
     throw new Error(`GET ${endpoint} failed: ${response.status} ${response.statusText}`)
   }

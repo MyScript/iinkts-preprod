@@ -145,9 +145,10 @@
 
         if (!languageList) {
           const currentLanguage = options.configuration.recognition.lang
-          languageList = await getAvailableLanguageList({
-            server: options.configuration.server,
-          })
+          languageList = await getAvailableLanguageList(
+            { server: options.configuration.server },
+            { endpoint: "recognize", contentType: "Text" }
+          )
           Object.keys(languageList.result).forEach(function (key) {
             const selected = currentLanguage === key
             languageElement.options[languageElement.options.length] =
