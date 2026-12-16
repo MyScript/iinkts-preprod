@@ -40,6 +40,13 @@ test.describe('Ink Canvas v2 Raw Content', () => {
     await expect(page.locator('#language')).toHaveValue('mul_Latn')
   })
 
+  test('should list the Seq2Seq Chinese languages first', async ({ page }) => {
+    await expect(page.locator('#language option').nth(3)).toBeAttached()
+    const codes = await page.locator('#language option').evaluateAll((options) => options.map((o) => o.value))
+    expect(codes.slice(0, 3)).toEqual(['zh', 'zh_Hans', 'zh_Hant'])
+    expect(codes).toContain('zh_CN')
+  })
+
   test.describe('Request sent', () => {
     let mimeTypeRequest = []
     const countMimeType = async (request) => {

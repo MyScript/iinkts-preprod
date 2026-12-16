@@ -40,7 +40,25 @@ export async function getAvailableLanguageList(
   const query = Object.fromEntries(
     Object.entries(filter).filter((entry): entry is [string, string] => entry[1] !== undefined)
   )
-  return getJSON(configuration.server, "availableLanguageList", query)
+  const list = await getJSON<{ result: { [key: string]: string } }>(
+    configuration.server,
+    "availableLanguageList",
+    query
+  )
+  return { ...list, result: seq2SeqChineseFirst(list.result) }
+}
+
+/**
+ * The Seq2Seq Chinese languages of server 4.6, listed first by {@link getAvailableLanguageList}
+ * @group Client
+ */
+export const SEQ2SEQ_CHINESE_LANGUAGES = ["zh", "zh_Hans", "zh_Hant"]
+
+/** The same languages, {@link SEQ2SEQ_CHINESE_LANGUAGES} first, the others in their order */
+function seq2SeqChineseFirst(languages: { [key: string]: string }): { [key: string]: string } {
+  const first = SEQ2SEQ_CHINESE_LANGUAGES.filter((code) => code in languages)
+  const rest = Object.keys(languages).filter((code) => !SEQ2SEQ_CHINESE_LANGUAGES.includes(code))
+  return Object.fromEntries([...first, ...rest].map((code) => [code, languages[code]]))
 }
 
 /**
