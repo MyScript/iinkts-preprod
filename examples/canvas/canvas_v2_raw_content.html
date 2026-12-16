@@ -207,7 +207,7 @@
 
         if (!languageElement.options.length) {
           const currentLanguage = canvas.configuration.recognition.lang
-          const availableLanguageListResponse = await getAvailableLanguageList(canvas.configuration)
+          const availableLanguageListResponse = await getAvailableLanguageList(canvas.configuration, { endpoint: "recognize", contentType: "Raw Content" })
           Object.keys(availableLanguageListResponse.result).forEach((key) => {
             const selected = currentLanguage === key
             languageElement.options[languageElement.options.length] = new Option(availableLanguageListResponse.result[key], key, selected, selected)

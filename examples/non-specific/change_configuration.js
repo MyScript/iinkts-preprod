@@ -347,7 +347,29 @@ function renderConfiguration(configuration) {
 }
 
 let canvas
-let languageList
+let languageFilterKey
+
+/** The server endpoint each canvas variant talks to: each accepts its own languages */
+const languageEndpoints = {
+  INTERACTIVE_INK: "offscreen",
+  INTERACTIVE_INK_SSR: "document",
+  INK_V1: "batch",
+  INK_V2: "recognize",
+}
+const serverContentTypes = { TEXT: "Text", MATH: "Math", DIAGRAM: "Diagram", "Raw Content": "Raw Content" }
+
+/** Lists the languages the endpoint of the selected variant accepts for the recognition type */
+async function loadLanguages(configuration) {
+  const filter = {
+    endpoint: languageEndpoints[canvasTypeSelect.value],
+    contentType: serverContentTypes[configuration.recognition?.type],
+  }
+  const key = JSON.stringify(filter)
+  if (key === languageFilterKey) return
+  const languageList = await iink.getAvailableLanguageList(configuration, filter)
+  languageFilterKey = key
+  inputMap["recognition.lang"].values = Object.entries(languageList.result).map(([value, label]) => ({ label, value }))
+}
 
 const canvasOptions = {
   configuration: {},
@@ -368,18 +390,10 @@ function loadConfiguration() {
       canvasOptions.configuration = structuredClone(iinkCanvasConfiguration)
       break
   }
-  renderConfiguration(canvasOptions.configuration)
+  loadLanguages(canvasOptions.configuration).then(() => renderConfiguration(canvasOptions.configuration))
 }
 async function loadCanvas(options) {
-  if (!languageList) {
-    languageList = await iink.getAvailableLanguageList(canvasOptions.configuration)
-    Object.keys(languageList.result).forEach(function (key) {
-      inputMap["recognition.lang"].values.push({
-        label: languageList.result[key],
-        value: key,
-      })
-    })
-  }
+  await loadLanguages(canvasOptions.configuration)
   renderConfiguration(canvasOptions.configuration)
 
   /**

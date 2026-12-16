@@ -27,6 +27,16 @@ describe("LanguageMenuAction.ts", () => {
     expect(select.options).toHaveLength(2)
   })
 
+  test("should ask only for the languages the offscreen endpoint accepts", async () => {
+    fetchMock.mockResponseOnce(JSON.stringify({ result: { en_US: "English" } }))
+    const item = new LanguageMenuAction(asCanvas(createCanvasMock()))
+
+    item.getElement()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(fetchMock.mock.calls[0][0]).toMatch(/\/availableLanguageList\?endpoint=offscreen$/)
+  })
+
   test("should leave the select empty, not fail, when the language list cannot be fetched", async () => {
     fetchMock.mockResponseOnce("Service Unavailable", { status: 503 })
     const unhandled = jest.fn()

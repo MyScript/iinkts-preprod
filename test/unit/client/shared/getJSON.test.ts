@@ -12,6 +12,15 @@ describe("getJSON.ts", () => {
     expect(fetch).toHaveBeenCalledWith("https://cloud.myscript.com/api/v4.0/iink/availableLanguageList")
   })
 
+  test("should add the query to the URL", async () => {
+    global.fetch = jest.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({}) })) as jest.Mock
+
+    await getJSON(server, "availableLanguageList", { endpoint: "offscreen" })
+    expect(fetch).toHaveBeenCalledWith(
+      "https://cloud.myscript.com/api/v4.0/iink/availableLanguageList?endpoint=offscreen"
+    )
+  })
+
   test("should reject on a non-2xx status instead of parsing the error body", async () => {
     const json = jest.fn()
     global.fetch = jest.fn(() =>

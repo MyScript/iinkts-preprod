@@ -70,6 +70,9 @@ Full record: [changelog/5.1.0.md](changelog/5.1.0.md)
 - `canvas.export([mimeType])` never settled for a mime type the part does not have (LaTeX of a Raw Content part), and every later export and conversion waited behind it; it now resolves without that mime type (INTERACTIVE_INK); **type**: `TWebSocketClientMessageExport["exports"]` is optional · [details](changelog/5.1.0.md#bug-fixes)
 - `exportAs("text")` / `download("text")` added the id of a shape's block (`raw-content 31`) to the recognized text · [details](changelog/5.1.0.md#bug-fixes)
 
+**Languages**
+- The language menu listed languages the server refuses for INTERACTIVE_INK, such as `hi_IN` (server 4.6); it lists the `offscreen` ones now; new `getAvailableLanguageList(configuration, { endpoint, contentType })` · [details](changelog/5.1.0.md#bug-fixes)
+
 **Sessions**
 - A stroke read back from a `.iinkts` session, the browser storage or `createSymbols` lost its group and its lock (`groupId`, `locked`) · [details](changelog/5.1.0.md#bug-fixes)
 - A restored session converted nothing until something was written: its strokes lost their block type (`jiixBlockType`) · [details](changelog/5.1.0.md#bug-fixes)

@@ -52,9 +52,9 @@ export class LanguageMenuAction extends SubMenuItem {
     }
   }
 
-  /** Fills `select` with the languages the server offers, the current one selected */
+  /** Fills `select` with the languages the server offers on the offscreen endpoint, the current one selected */
   protected loadLanguages(select: HTMLSelectElement): void {
-    getAvailableLanguageList(this.canvas.configuration)
+    getAvailableLanguageList(this.canvas.configuration, { endpoint: "offscreen" })
       .then((json) => {
         const languages = json.result as Record<string, string>
         for (const key in languages) {
