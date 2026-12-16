@@ -117,7 +117,8 @@ export type TWebSocketClientMessageContentChange =
  */
 export type TWebSocketClientMessageExport = TWebSocketClientMessage<TWebSocketClientMessageType.Exported> & {
   partId: string
-  exports: TExportWire
+  /** Absent when the part has none of the requested mime types, such as LaTeX for a Raw Content part */
+  exports?: TExportWire
 }
 
 /**

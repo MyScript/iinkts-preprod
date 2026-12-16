@@ -2334,6 +2334,31 @@ describe("WebSocketClient.ts", () => {
       await expect(Promise.all([first, second])).resolves.toEqual(["resolved", "resolved"])
       expect(mockServer.getMessages("export")).toHaveLength(2)
     })
+    test("should resolve without content the mime types the server did not export", async () => {
+      // A Raw Content part has no LaTeX: the server answers `exported` without `exports`
+      await wsClient.init()
+      const promise = wsClient.export(["application/vnd.myscript.jiix", "application/x-latex"])
+      //¯\_(ツ)_/¯  required to wait for the instantiation of the promise of the client
+      await delay(100)
+      mockServer.sendHExportMessage()
+
+      await expect(promise).resolves.toEqual({ "application/vnd.myscript.jiix": hTextJIIX })
+    })
+    test("should keep exporting after an export the server answered without content", async () => {
+      // The bug this guards: the unanswered mime type held the export queue, so every later export
+      // and conversion of the session waited forever
+      await wsClient.init()
+      const unexported = wsClient.export(["application/x-latex"])
+      //¯\_(ツ)_/¯  required to wait for the instantiation of the promise of the client
+      await delay(100)
+      mockServer.send(JSON.stringify({ type: "exported", partId: partChangeMessage.partId }))
+      await expect(unexported).resolves.toEqual({})
+
+      const next = wsClient.export()
+      await delay(100)
+      mockServer.sendHExportMessage()
+      await expect(next).resolves.toEqual(expect.objectContaining({ "application/vnd.myscript.jiix": hTextJIIX }))
+    })
     test("should not replay into the next session a message sent while the previous one closes", async () => {
       await wsClient.init()
       const closing = wsClient.close(1000, "new-session")
