@@ -12,7 +12,7 @@ Requires Node.js >= 22.18 (unit tests load a TypeScript Jest transformer through
     * `yarn install`
 4. Build the library using our yarn script.
     * `yarn build:lib`
-    * `yarn build` runs the whole chain (lint, typecheck, unit tests, library, docs, tldraw and Excalidraw examples); run `yarn setup:examples` once before it, to install the two custom-rendering examples
+    * The tldraw and Excalidraw examples have their own dependencies: run `yarn setup:examples` once to install and build them (optional, only needed to open these two examples)
 5. Put your credentials in `.env.local` (`HOST`, `APPLICATION_KEY`, `HMAC_KEY`, optional `SCHEME`): `yarn dev` loads them into the examples on localhost. Or use a local backend with `yarn dev:backend` (Docker).
 6. Run the server and the live reload using our yarn script.
     * `yarn dev`. Examples will be available on `http://localhost:8000/examples/index.html`
