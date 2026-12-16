@@ -2,7 +2,7 @@
 
 ## Configure project
 
-Requires Node.js >= 22.
+Requires Node.js >= 22.18 (unit tests load a TypeScript Jest transformer through Node's built-in type stripping).
 
 1. Download sources
 2. Install yarn 4 via Corepack (bundled with Node.js).
