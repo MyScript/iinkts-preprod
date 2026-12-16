@@ -10,6 +10,7 @@ describe("WebSocketClientConfiguration.ts", () => {
     expect(conf.recognition.export.jiix.text.chars).toEqual(true)
     expect(conf.recognition.export.jiix.text.lines).toEqual(true)
     expect(conf.recognition.export.jiix["bounding-box"]).toEqual(true)
+    expect(conf.recognition.lang).toEqual("mul_Latn")
   })
 
   test("should force the jiix export flags to true even when the caller passes false", () => {

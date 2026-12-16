@@ -3,6 +3,7 @@ import { LoggerCategory, LoggerManager } from "@/logger"
 
 import type { TJIIXExport } from "../jiix/JIIX"
 import type { TExportV2 } from "../jiix/JIIXV2"
+import { langForServer } from "../language"
 import type {
   TDiagramConfiguration,
   TExportConfiguration,
@@ -75,7 +76,7 @@ export class HTTPClientV2 {
         }
       case "Raw Content":
         return {
-          lang: this.configuration.recognition.lang,
+          lang: langForServer(this.configuration.recognition.lang, this.configuration.server.version),
           "raw-content": this.configuration.recognition["raw-content"],
           export: this.configuration.recognition.export,
         }

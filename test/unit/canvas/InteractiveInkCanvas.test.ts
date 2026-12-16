@@ -468,6 +468,27 @@ describe("InteractiveInkCanvas.ts", () => {
       canvas.client.init = jest.fn(() => Promise.reject("pouet"))
       await expect(canvas.initialize()).rejects.toEqual("pouet")
     })
+
+    test.each([
+      { version: "4.5.4", lang: "en_US" },
+      { version: "4.6.0", lang: "mul_Latn" },
+    ])(
+      "should show the language server $version recognizes in place of the Latin default",
+      async ({ version, lang }) => {
+        const options: TInteractiveInkCanvasOptions = {
+          configuration: JSON.parse(JSON.stringify(DefaultInteractiveInkCanvasConfiguration)),
+        }
+        options.configuration!.server!.version = version
+        const latinCanvas = new InteractiveInkCanvas(document.createElement("div"), options)
+        latinCanvas.menu.render = jest.fn()
+        latinCanvas.renderer.init = jest.fn()
+        latinCanvas.client.init = jest.fn(() => Promise.resolve())
+
+        await latinCanvas.initialize()
+
+        expect(latinCanvas.configuration.recognition.lang).toEqual(lang)
+      }
+    )
   })
 
   describe("CRUD", () => {

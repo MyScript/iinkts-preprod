@@ -16,6 +16,7 @@ import { createPingWorker } from "@/worker"
 
 import { parseExportedJIIX, type TExport } from "../jiix/JIIX"
 import type { TJIIXMathElement } from "../jiix/JIIXMath"
+import { langForServer } from "../language"
 import { ClientError, mapCloseCodeToMessage, mapErrorCodeToMessage } from "../shared/ClientError"
 import { ClientEvent } from "../shared/ClientEvent"
 import { resolveHmac } from "../shared/HmacAuth"
@@ -626,6 +627,8 @@ export class WebSocketClient {
       delete this.configuration.recognition.export.jiix.text.lines
       delete this.configuration.recognition["raw-content"].classification
     }
+    const { recognition, server } = this.configuration
+    recognition.lang = langForServer(recognition.lang, server.version)
     if (this.packageImport) {
       if (this.lostSession) {
         this.lostSession.packageTried = true

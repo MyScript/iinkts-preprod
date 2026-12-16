@@ -1,4 +1,4 @@
-import { getAvailableLanguageList } from "@/iink"
+import { getAvailableLanguageList, langForServer, LATIN_LANGUAGE } from "@/iink"
 
 import { WebSocketSSRClientTextConfiguration } from "../__dataset__/configuration.dataset"
 
@@ -69,5 +69,19 @@ describe("language.ts", () => {
       "500 Internal Server Error"
     )
     global.fetch = fetchMock
+  })
+})
+
+describe("langForServer", () => {
+  test("should keep the Latin language for a server from 4.6.0", () => {
+    expect(langForServer(LATIN_LANGUAGE, "4.6.0")).toEqual("mul_Latn")
+  })
+
+  test("should send en_US instead of the Latin language to a server older than 4.6.0, which has no such resource", () => {
+    expect(langForServer(LATIN_LANGUAGE, "4.5.4")).toEqual("en_US")
+  })
+
+  test("should keep any other language whatever the server", () => {
+    expect(langForServer("fr_FR", "4.5.4")).toEqual("fr_FR")
   })
 })

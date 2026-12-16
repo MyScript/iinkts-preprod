@@ -1,5 +1,5 @@
 import type { TExport, TRecognitionWebSocketConfiguration } from "@/client"
-import { WebSocketClient } from "@/client"
+import { langForServer, WebSocketClient } from "@/client"
 import { DUPLICATE_OFFSET, SELECTION_PADDING } from "@/constants"
 import type { TBox, TDraft, TPartialDeep, TPoint } from "@/core"
 import { BoxOps, createUUID, isIdentityMatrix, MatrixTransform, mergeDeep, OBBOps, overrideDeep } from "@/core"
@@ -519,6 +519,9 @@ export class InteractiveInkCanvas extends AbstractCanvas {
         await this.loadInfo(this.configuration.server)
         this.client.configuration.server.version = this.info!.version
       }
+      // The client sends en_US for the Latin language to a server without it: the menus show that one
+      const { recognition } = this.#configuration
+      recognition.lang = langForServer(recognition.lang, this.client.configuration.server.version)
       await this.client.init()
       await this.session.start()
     } catch (error) {

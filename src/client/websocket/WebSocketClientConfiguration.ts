@@ -1,6 +1,7 @@
 import type { TPartialDeep } from "@/core"
 import { isVersionSuperiorOrEqual, mergeDeep } from "@/core"
 
+import { LATIN_LANGUAGE } from "../language"
 import {
   DefaultSolverConfiguration,
   type TAutoVariableManagement,
@@ -79,7 +80,7 @@ export const DefaultRecognitionWebSocketConfiguration: TRecognitionWebSocketConf
     },
     gestures: ["underline", "scratch-out", "strike-through", "surround"],
   },
-  lang: "en_US",
+  lang: LATIN_LANGUAGE,
   alwaysConnected: true,
   gesture: {
     enable: true,
