@@ -36,6 +36,19 @@ test.describe("Ink Canvas v2 Math", { tag: "@minimal" }, () => {
     )
   })
 
+  test("should render the 4.6 LaTeX commands KaTeX does not define", async ({ page }) => {
+    const latex = "\\lcm(4, 6) = 12 \\sfrac{1}{2} 5\\textcent 3\\texteuro"
+    await page.route("**/api/v4.0/iink/recognize", (route) =>
+      route.fulfill({ status: 200, contentType: "application/x-latex", body: latex })
+    )
+    await Promise.all([waitForExportedEvent(page), writeStrokes(page, one.strokes)])
+
+    await expect(page.locator("#result-latex")).toHaveText(latex)
+    await expect(page.locator("#result .katex-html")).toContainText("lcm(4,6)=12")
+    await expect(page.locator("#result .katex-html")).toContainText("¢")
+    await expect(page.locator("#result .katex-html")).toContainText("€")
+  })
+
   test.describe("Request sent", () => {
     let mimeTypeRequest = []
     const countMimeType = async (request) => {

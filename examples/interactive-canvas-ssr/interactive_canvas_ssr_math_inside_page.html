@@ -228,6 +228,7 @@
 
       import { Canvas } from '../../dist/iink.esm.js'
       import { ModalCanvasOptions } from '../components/modal/modalCanvasOptions.js'
+      import { IINK_KATEX_MACROS } from '../assets/js/math/katex-macros.js'
 
       const rootElement = document.getElementById('rootEl')
       const mathContentElements = document.querySelectorAll('.mathContent')
@@ -378,7 +379,7 @@
           katex.render(
             currentExports['application/x-latex'],
             currentMathElement,
-            { displayMode: false }
+            { displayMode: false, macros: IINK_KATEX_MACROS }
           )
           canvas.clear()
         }
