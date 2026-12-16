@@ -22,6 +22,17 @@
       flex-direction: column;
       gap: 4px;
     }
+    #math-labels .content-item {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+    #math-labels .content-type {
+      min-width: 3.5em;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      opacity: 0.7;
+    }
     #math-labels code {
       font-size: 1rem;
     }
@@ -47,9 +58,9 @@
         Content recognition types, the server picks the math resource that reads them.
       </p>
 
-      <p class="ex-panel-subtitle">Recognized math</p>
+      <p class="ex-panel-subtitle">Recognized content</p>
       <div id="math-labels" class="ex-panel-item">
-        <div class="ex-panel-item-desc">No handwritten math</div>
+        <div class="ex-panel-item-desc">No handwritten content</div>
       </div>
 
       <div class="ex-panel-divider"></div>
@@ -59,7 +70,7 @@
       <div class="ex-panel-item">
         <div><span class="ex-panel-item-label">Units</span></div>
         <div class="ex-panel-item-desc">
-          Write <code>3米+2米=5米</code>: the label above keeps the 米 characters.
+          Write <code>3米+2米=5米</code>: the label above keeps the 米 characters. Until the <code>=</code> is written, the expression is read as Text.
         </div>
       </div>
 
@@ -114,17 +125,31 @@
       },
     }
 
+    // Every block with its type: an expression is read as Text until it looks like math (an `=` for instance)
     function showMathLabels(exports) {
       const jiix = exports?.["application/vnd.myscript.jiix"]
-      const labels = (jiix?.elements ?? []).filter((e) => e.type === "Math").map((e) => e.label)
-      mathLabels.replaceChildren(
-        ...(labels.length ? labels : ["No handwritten math"]).map((label) => {
-          const item = document.createElement(labels.length ? "code" : "div")
-          item.className = labels.length ? "math-label" : "ex-panel-item-desc"
-          item.textContent = label
-          return item
-        })
-      )
+      const elements = jiix?.elements ?? []
+      if (!elements.length) {
+        const empty = document.createElement("div")
+        empty.className = "ex-panel-item-desc"
+        empty.textContent = "No handwritten content"
+        mathLabels.replaceChildren(empty)
+        return
+      }
+      mathLabels.replaceChildren(...elements.map(createContentItem))
+    }
+
+    function createContentItem(element) {
+      const item = document.createElement("div")
+      item.className = "content-item"
+      const type = document.createElement("span")
+      type.className = "content-type"
+      type.textContent = element.type
+      const label = document.createElement("code")
+      label.className = element.type === "Math" ? "math-label" : "content-label"
+      label.textContent = element.label ?? ""
+      item.append(type, label)
+      return item
     }
 
     async function loadCanvas(options) {
