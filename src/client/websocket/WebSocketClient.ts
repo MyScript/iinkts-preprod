@@ -699,9 +699,17 @@ export class WebSocketClient {
     this.event.emitContentChanged(readHistoryContext(contentChangeMessage))
   }
 
+  /**
+   * Answers every mime type the export in flight waits on, the ones the server left out too: a part
+   * that has no such content (LaTeX for a Raw Content part) answers without it, and an unanswered
+   * mime type would hold the export queue, so every later export, for the rest of the session.
+   * The queue keeps a single export in flight, so all the pending `export:` requests are its own.
+   */
   protected manageExportMessage(exportMessage: TWebSocketClientMessageExport): void {
-    const exports = parseExportedJIIX(exportMessage.exports)
-    Object.keys(exports).forEach((key) => this.answer(`export:${key}`, exports))
+    const exports = parseExportedJIIX(exportMessage.exports ?? {})
+    ;[...this.pendingRequests.keys()]
+      .filter((key) => key.startsWith("export:"))
+      .forEach((key) => this.answer(key, exports))
     this.event.emitExported(exports)
   }
 
