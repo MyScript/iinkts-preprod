@@ -41,6 +41,8 @@ export class MathContextMenu extends SubMenuItem {
   readonly idEvaluate: string
   readonly idForceCompute: string
   readonly idClearCheck: string
+  /** Which buttons the last {@link setMenuVisibility} showed, by button id */
+  #buttonsShown = new Map<string, boolean>()
 
   constructor(canvas: TInteractiveInkCanvas, idPrefix = "ms-menu-context", itemsConfig?: TContextMathItemsConfig) {
     const enabled = (key: keyof TContextMathItemsConfig) => itemsConfig?.[key] !== false
@@ -233,39 +235,35 @@ export class MathContextMenu extends SubMenuItem {
     }
   ): void {
     const mathMenu = this.getElement()
-    if (show) {
-      mathMenu.style.removeProperty("display")
-      const editVariablesButton = mathMenu.querySelector(`#${this.idEditVariables}`) as HTMLButtonElement
-      const numericalComputationButton = mathMenu.querySelector(`#${this.idNumericalComputation}`) as HTMLButtonElement
-      const checkDiagnosticButton = mathMenu.querySelector(`#${this.idCheckDiagnostic}`) as HTMLButtonElement
-      const checkExpressionButton = mathMenu.querySelector(`#${this.idCheckExpression}`) as HTMLButtonElement
-      const evaluateButton = mathMenu.querySelector(`#${this.idEvaluate}`) as HTMLButtonElement
-      const forceComputeButton = mathMenu.querySelector(`#${this.idForceCompute}`) as HTMLButtonElement
-      const clearCheckButton = mathMenu.querySelector(`#${this.idClearCheck}`) as HTMLButtonElement
-
-      if (editVariablesButton) {
-        editVariablesButton.style.setProperty("display", canEditVariables ? "inline-block" : "none")
-      }
-      if (numericalComputationButton) {
-        numericalComputationButton.style.setProperty("display", canCompute ? "inline-block" : "none")
-      }
-      if (checkDiagnosticButton) {
-        checkDiagnosticButton.style.setProperty("display", "inline-block")
-      }
-      if (checkExpressionButton) {
-        checkExpressionButton.style.setProperty("display", canCheckExpression ? "inline-block" : "none")
-      }
-      if (evaluateButton) {
-        evaluateButton.style.setProperty("display", canEvaluate ? "inline-block" : "none")
-      }
-      if (forceComputeButton) {
-        forceComputeButton.style.setProperty("display", canCompute || hasDrawSolverOutputs ? "inline-block" : "none")
-      }
-      if (clearCheckButton) {
-        clearCheckButton.style.setProperty("display", hasCheckBadge ? "inline-block" : "none")
-      }
-    } else {
+    if (!show) {
       mathMenu.style.setProperty("display", "none")
+      return
     }
+    mathMenu.style.removeProperty("display")
+    this.#buttonsShown = new Map([
+      [this.idEditVariables, canEditVariables],
+      [this.idNumericalComputation, canCompute],
+      [this.idCheckDiagnostic, true],
+      [this.idCheckExpression, !!canCheckExpression],
+      [this.idEvaluate, canEvaluate],
+      [this.idForceCompute, canCompute || !!hasDrawSolverOutputs],
+      [this.idClearCheck, !!hasCheckBadge],
+    ])
+    this.#applyButtonsShown()
+  }
+
+  /** Opening the submenu updates its items, and a button's own update would show it again */
+  protected override updateItems(): void {
+    super.updateItems()
+    this.#applyButtonsShown()
+  }
+
+  #applyButtonsShown(): void {
+    const mathMenu = this.getElement()
+    this.#buttonsShown.forEach((shown, buttonId) => {
+      mathMenu
+        .querySelector<HTMLButtonElement>(`#${buttonId}`)
+        ?.style.setProperty("display", shown ? "inline-block" : "none")
+    })
   }
 }

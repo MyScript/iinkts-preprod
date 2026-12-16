@@ -248,6 +248,37 @@ describe("MathContextMenu.ts", () => {
     })
   })
 
+  describe("visibility survives an update of the items", () => {
+    const none = { canEditVariables: false, canCompute: false, canEvaluate: false }
+    const display = (id: string) => (mathMenu.getElement().querySelector(`#${id}`) as HTMLButtonElement).style.display
+
+    beforeEach(() => {
+      document.body.appendChild(mathMenu.getElement())
+    })
+
+    // Opening the submenu updates its items, and a button's own update showed it again
+    test("keeps the buttons the server does not allow hidden once the items update", () => {
+      mathMenu.setMenuVisibility(true, none)
+      mathMenu.update()
+
+      expect(display(mathMenu.idNumericalComputation)).toBe("none")
+      expect(display(mathMenu.idEditVariables)).toBe("none")
+      expect(display(mathMenu.idEvaluate)).toBe("none")
+      expect(display(mathMenu.idForceCompute)).toBe("none")
+      expect(display(mathMenu.idCheckExpression)).toBe("none")
+      expect(display(mathMenu.idClearCheck)).toBe("none")
+      expect(display(mathMenu.idCheckDiagnostic)).toBe("inline-block")
+    })
+
+    test("keeps the allowed buttons shown once the items update", () => {
+      mathMenu.setMenuVisibility(true, { ...none, canCompute: true })
+      mathMenu.update()
+
+      expect(display(mathMenu.idNumericalComputation)).toBe("inline-block")
+      expect(display(mathMenu.idEvaluate)).toBe("none")
+    })
+  })
+
   describe("clear check action", () => {
     const button = () => mathMenu.getElement().querySelector(`#${mathMenu.idClearCheck}`) as HTMLButtonElement
 
