@@ -6,7 +6,7 @@
     "#iink": "./dist/iink.esm.js"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.18"
   },
   "description": "iinkTS is the fastest way to integrate handwriting panel and recognition in your webapp",
   "license": "Apache-2.0",
