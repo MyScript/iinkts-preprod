@@ -29,6 +29,25 @@ describe("language.ts", () => {
     )
   })
 
+  test("should list the Seq2Seq Chinese languages first, the others in the server order", async () => {
+    const result = {
+      af_ZA: "Afrikaans",
+      zh_CN: "中文 (中国)",
+      zh_Hant: "中文 (繁体)",
+      en_US: "English",
+      zh: "中文",
+      zh_Hans: "中文 (简体)",
+    }
+    ;(fetch as jest.Mock).mockImplementationOnce(() =>
+      Promise.resolve({ ok: true, json: () => Promise.resolve({ result }) })
+    )
+
+    const languages = await getAvailableLanguageList(WebSocketSSRClientTextConfiguration)
+
+    expect(Object.keys(languages.result)).toEqual(["zh", "zh_Hans", "zh_Hant", "af_ZA", "zh_CN", "en_US"])
+    expect(languages.result.zh_Hans).toEqual("中文 (简体)")
+  })
+
   test("should reject getAvailableLanguageList if no configuration", async () => {
     // @ts-ignore
     await expect(getAvailableLanguageList()).rejects.toThrow(
