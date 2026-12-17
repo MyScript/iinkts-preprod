@@ -1953,6 +1953,33 @@ describe("WebSocketClient.ts", () => {
     })
   })
 
+  describe("lang", () => {
+    let mockServer: ServerWebSocketMock
+    let wsClient: WebSocketClient
+    afterEach(async () => {
+      await wsClient.destroy()
+      mockServer.close()
+    })
+
+    test.each([
+      { version: "4.5.4", lang: "en_US" },
+      { version: "4.6.0", lang: "mul_Latn" },
+    ])("should start the session in the Latin language as server $version reads it", async ({ version, lang }) => {
+      const conf = structuredClone(configuration)
+      conf.server.host = `lang-test-${version}`
+      conf.server.version = version
+      conf.recognition.lang = "mul_Latn"
+      wsClient = new WebSocketClient(conf)
+      mockServer = new ServerWebSocketMock(wsClient.url)
+      mockServer.init()
+
+      await wsClient.init()
+
+      const initSession = JSON.parse(mockServer.getMessages("initSession")[0] as string)
+      expect(initSession.configuration.lang).toEqual(lang)
+    })
+  })
+
   describe("importPackage", () => {
     const conf = structuredClone(configuration)
     conf.server.host = "import-package-test"

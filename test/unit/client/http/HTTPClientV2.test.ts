@@ -66,6 +66,26 @@ describe("HTTPClientV2.ts", () => {
     expect(sentBody.configuration.text.eraser).toEqual(eraser)
   })
 
+  test.each([
+    { version: "4.5.4", lang: "en_US" },
+    { version: "4.6.0", lang: "mul_Latn" },
+  ])("should send the Latin language as server $version reads it", async ({ version, lang }) => {
+    const model = new Model(width, height)
+    model.initCurrentStroke({ dt: 1, p: 1, x: 1, y: 1 }, "pen", DefaultPenStyle)
+    model.endCurrentStroke({ dt: 10, p: 1, x: 100, y: 1 })
+    const newConf: THTTPClientV2Configuration = structuredClone(DefaultHTTPClientV2Configuration)
+    newConf.server = { ...newConf.server, host: "lang-test", applicationKey: "app", hmacKey: "hmac", version }
+    newConf.recognition.type = "Raw Content"
+    newConf.recognition.lang = "mul_Latn"
+    const rr = new HTTPClientV2(newConf)
+
+    await rr.send(model.symbols)
+
+    const request = fetchMock.mock.calls[0][0] as Request
+    const sentBody = await request.clone().json()
+    expect(sentBody.configuration.lang).toEqual(lang)
+  })
+
   test("should send t0 and dt instead of t to a server from 4.6.0", async () => {
     const model = new Model(width, height)
     model.initCurrentStroke({ dt: 1, p: 1, x: 1, y: 1 }, "pen", DefaultPenStyle)

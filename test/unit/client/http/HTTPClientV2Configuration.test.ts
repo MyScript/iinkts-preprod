@@ -10,6 +10,18 @@ describe("HTTPClientV2Configuration.ts", () => {
     expect(conf.recognition.export.jiix.text.lines).toEqual(false)
   })
 
+  test("should default to the Latin language for Raw Content", () => {
+    const conf = new HTTPClientV2Configuration({ recognition: { type: "Raw Content" } })
+
+    expect(conf.recognition.lang).toEqual("mul_Latn")
+  })
+
+  test("should keep the language given for Raw Content", () => {
+    const conf = new HTTPClientV2Configuration({ recognition: { type: "Raw Content", lang: "en_US" } })
+
+    expect(conf.recognition.lang).toEqual("en_US")
+  })
+
   test("should merge a partial configuration onto the defaults", () => {
     const conf = new HTTPClientV2Configuration({ recognition: { lang: "fr_FR" } })
 

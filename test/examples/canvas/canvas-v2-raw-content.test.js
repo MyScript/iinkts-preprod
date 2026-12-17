@@ -31,6 +31,15 @@ test.describe('Ink Canvas v2 Raw Content', () => {
     await expect(page.locator('#result')).toContainText('"type": "Raw Content"')
   })
 
+  test('should recognize in the Latin language by default', async ({ page }) => {
+    const [request] = await Promise.all([
+      page.waitForRequest((req) => req.url().includes('/api/v4.0/iink/recognize') && req.method() === 'POST'),
+      writeStrokes(page, line.strokes)
+    ])
+    expect(request.postDataJSON().configuration.lang).toEqual('mul_Latn')
+    await expect(page.locator('#language')).toHaveValue('mul_Latn')
+  })
+
   test.describe('Request sent', () => {
     let mimeTypeRequest = []
     const countMimeType = async (request) => {

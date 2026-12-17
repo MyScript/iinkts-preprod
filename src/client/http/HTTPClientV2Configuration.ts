@@ -1,6 +1,7 @@
 import type { TPartialDeep } from "@/core"
 import { isVersionSuperiorOrEqual, mergeDeep } from "@/core"
 
+import { LATIN_LANGUAGE } from "../language"
 import type {
   TConvertionConfiguration,
   TExportConfiguration,
@@ -83,6 +84,10 @@ export class HTTPClientV2Configuration implements THTTPClientV2Configuration {
       DefaultHTTPClientV2Configuration.recognition,
       configuration?.recognition
     )
+
+    if (this.recognition.type === "Raw Content" && !configuration?.recognition?.lang) {
+      this.recognition.lang = LATIN_LANGUAGE
+    }
 
     if (configuration?.recognition?.text?.mimeTypes) {
       this.recognition.text.mimeTypes = configuration.recognition.text.mimeTypes.filter((t) => !!t)

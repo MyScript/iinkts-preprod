@@ -1,4 +1,5 @@
 import type { TPartialDeep } from "@/core"
+import { isVersionSuperiorOrEqual } from "@/core"
 
 import { getJSON } from "./shared/getJSON"
 import { assertServerConfig, type TServerHTTPConfiguration } from "./shared/ServerConfiguration"
@@ -40,4 +41,28 @@ export async function getAvailableLanguageList(
     Object.entries(filter).filter((entry): entry is [string, string] => entry[1] !== undefined)
   )
   return getJSON(configuration.server, "availableLanguageList", query)
+}
+
+/**
+ * The Latin script Seq2Seq language, default of the Raw Content recognition from server 4.6.0
+ * @group Client
+ */
+export const LATIN_LANGUAGE = "mul_Latn"
+
+/** What a server without the Seq2Seq resources recognizes in place of {@link LATIN_LANGUAGE} */
+const LATIN_LANGUAGE_FALLBACK = "en_US"
+
+const LATIN_LANGUAGE_SERVER_VERSION = "4.6.0"
+
+/**
+ * The language as a server of this version reads it: before 4.6.0, or for an unknown version,
+ * {@link LATIN_LANGUAGE} does not exist and becomes `en_US`. Any other language is kept.
+ * @group Client
+ */
+export function langForServer(lang: string, serverVersion: string | undefined): string {
+  if (lang !== LATIN_LANGUAGE) {
+    return lang
+  }
+  const hasLatin = !!serverVersion && isVersionSuperiorOrEqual(serverVersion, LATIN_LANGUAGE_SERVER_VERSION)
+  return hasLatin ? lang : LATIN_LANGUAGE_FALLBACK
 }
