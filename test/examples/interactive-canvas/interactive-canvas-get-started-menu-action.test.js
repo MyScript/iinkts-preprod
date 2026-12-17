@@ -172,12 +172,12 @@ test.describe("Interactive ink canvas Get Started Menu Action", { tag: ["@touch"
       await expect(page.locator(locator.menu.action.language.trigger)).toBeHidden()
       await page.locator(locator.menu.action.triggerBtn).click()
       await page.locator(locator.menu.action.language.trigger).click()
-      await page.locator(locator.menu.action.language.inputSelect).click()
-      const languageOptions = await page.locator(locator.menu.action.language.inputSelect + " option").all()
-      expect(languageOptions.length).toBeGreaterThan(0)
-      // Close the dropdown with its own trigger, or the action list stays over the canvas
+      await expect(page.locator(locator.menu.action.language.grid)).toBeVisible()
+      await expect(page.locator(locator.menu.action.language.tile("fr_FR"))).toBeVisible()
+      // Close the panel, then the dropdown with its own trigger, or the action list stays over the canvas
+      await page.locator(locator.menu.action.language.filter).press("Escape")
+      await expect(page.locator(locator.menu.action.language.grid)).toBeHidden()
       await page.locator(locator.menu.action.triggerBtn).click()
-      await expect(page.locator(locator.menu.action.language.inputSelect)).toBeHidden()
     })
 
     await test.step("should open a new session configured with the selected language", async () => {
@@ -195,7 +195,7 @@ test.describe("Interactive ink canvas Get Started Menu Action", { tag: ["@touch"
         (async () => {
           await page.locator(locator.menu.action.triggerBtn).click()
           await page.locator(locator.menu.action.language.trigger).click()
-          await page.locator(locator.menu.action.language.inputSelect).selectOption({ value: "fr_FR" })
+          await page.locator(locator.menu.action.language.tile("fr_FR")).click()
         })()
       ])
 
@@ -212,6 +212,71 @@ test.describe("Interactive ink canvas Get Started Menu Action", { tag: ["@touch"
 
       await expect.poll(() => findSessionConfiguration()?.lang, { timeout: 10000 }).toEqual("fr_FR")
     })
+  })
+
+  test("language grid of the multi-language entries", async ({ page }) => {
+    // Servers before IIC-2346 do not tell which languages a multi-language entry replaces: added here
+    await page.route("**/availableLanguageList*", async (route) => {
+      const response = await route.fetch()
+      const json = await response.json()
+      const offered = (codes) => codes.filter((code) => code in json.result)
+      json.result = { mul_Latn: "Multiple latin script languages", ...json.result }
+      json.supports = { mul_Latn: offered(["en_US", "fr_FR", "de_DE"]) }
+      await route.fulfill({ response, json })
+    })
+    // The credentials are kept: no modal on reload
+    await page.reload()
+    await expect.poll(() => page.evaluate(() => !!rootEl.iink?.client?.partId), { timeout: 30000 }).toBe(true)
+    const language = locator.menu.action.language
+
+    await test.step("should show the multi-language entry with the languages it replaces, then every language", async () => {
+      await page.locator(locator.menu.action.triggerBtn).click()
+      await page.locator(language.trigger).click()
+      const latin = page.locator(language.tile("mul_Latn"))
+      await expect(latin).toContainText("Français (France)")
+      await expect(latin.locator("xpath=ancestor::*[@data-section]")).toHaveAttribute("data-section", "composite")
+      const french = page.locator(language.tile("fr_FR"))
+      await expect(french.locator("xpath=ancestor::*[@data-section]")).toHaveAttribute("data-section", "language")
+      await expect(page.locator(`${language.grid} .ms-menu-tile-badge`)).toHaveCount(0)
+    })
+
+    await test.step("should filter the tiles, ignoring case and accents", async () => {
+      await page.locator(language.filter).fill("FRANCAIS")
+      await expect(page.locator(language.tile("mul_Latn"))).toBeVisible()
+      await expect(page.locator(language.tile("fr_FR"))).toBeVisible()
+      await expect(page.locator(language.tile("de_DE"))).toBeHidden()
+      await page.locator(language.filter).fill("")
+    })
+
+    await test.step("should check the picked tile and open a session in its language", async () => {
+      await Promise.all([
+        waitForLoadedEvent(page),
+        page.locator(language.tile("de_DE")).click(),
+      ])
+      await expect(page.locator(language.grid)).toBeHidden()
+      await expect.poll(async () => (await getCanvasConfiguration(page)).recognition.lang).toEqual("de_DE")
+      // The canvas is veiled until the new session is open, then rebuilds its menus: the dropdown comes back closed
+      await expect(page.locator(".ms-ink-veil")).not.toHaveClass(/open/)
+      await expect(page.locator(language.trigger)).toBeHidden()
+      await page.locator(locator.menu.action.triggerBtn).click()
+      await page.locator(language.trigger).click()
+      await expect(page.locator(language.tile("de_DE"))).toHaveAttribute("aria-checked", "true")
+      await expect(page.locator(language.tile("mul_Latn"))).toHaveAttribute("aria-checked", "false")
+    })
+  })
+
+  test("language panel as a sheet over the canvas on small screens", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 780 })
+    const language = locator.menu.action.language
+    await page.locator(locator.menu.action.triggerBtn).click()
+    await page.locator(language.trigger).click()
+
+    const canvasBox = await page.locator("#rootEl").boundingBox()
+    const sheetBox = await page.locator("#ms-menu-action-language .sub-menu-content").boundingBox()
+    expect(sheetBox).toEqual(canvasBox)
+
+    await page.locator(language.close).click()
+    await expect(page.locator(language.grid)).toBeHidden()
   })
 
   test("gesture strikethrough", async ({ page }) => {

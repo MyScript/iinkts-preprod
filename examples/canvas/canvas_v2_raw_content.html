@@ -16,6 +16,7 @@
     <link rel="stylesheet" href="../assets/style/inputs.css" />
     <link rel="stylesheet" href="../assets/style/panel.css" />
     <link rel="stylesheet" href="../components/code-viewer/code-viewer.css" />
+    <link rel="stylesheet" href="../components/language-grid/language-grid.css" />
     <link rel="stylesheet" href="../assets/style/renderjson.css" />
 
     <script type="text/javascript" src="../assets/renderjson/renderjson.js"></script>
@@ -71,7 +72,7 @@
         </label>
       </div>
 
-      <select id="language"></select>
+      <div id="language"></div>
     </nav>
 
     <div class="ex-page-layout">
@@ -108,8 +109,9 @@
     </div>
 
     <script type="module">
-      import { Canvas, getAvailableLanguageList } from '../../dist/iink.esm.js'
+      import { Canvas, getAvailableLanguageList, groupLanguages } from '../../dist/iink.esm.js'
       import { ModalCanvasOptions } from '../components/modal/modalCanvasOptions.js'
+      import { createLanguageGrid } from '../components/language-grid/language-grid.js'
       const rootElement = document.getElementById('rootEl')
       const resultElement = document.getElementById('result')
       const languageElement = document.getElementById('language')
@@ -184,10 +186,7 @@
         }
       }
 
-      languageElement.addEventListener('change', (e) => {
-        canvasOptions.configuration.recognition.lang = e.target.value
-        loadCanvas(canvasOptions)
-      })
+      let languageGrid
 
       async function loadCanvas(options) {
         resultElement.innerHTML = ''
@@ -205,13 +204,19 @@
           clearElement.disabled = !event.detail.canClear
         })
 
-        if (!languageElement.options.length) {
-          const currentLanguage = canvas.configuration.recognition.lang
-          const availableLanguageListResponse = await getAvailableLanguageList(canvas.configuration, { endpoint: "recognize", contentType: "Raw Content" })
-          Object.keys(availableLanguageListResponse.result).forEach((key) => {
-            const selected = currentLanguage === key
-            languageElement.options[languageElement.options.length] = new Option(availableLanguageListResponse.result[key], key, selected, selected)
+        if (!languageGrid) {
+          const languageList = await getAvailableLanguageList(canvas.configuration, { endpoint: "recognize", contentType: "Raw Content" })
+          // The multi-language entries first with the languages they replace, then every other language
+          languageGrid = createLanguageGrid({
+            id: 'language-grid',
+            groups: groupLanguages(languageList),
+            value: canvas.configuration.recognition.lang,
+            onChange: (lang) => {
+              canvasOptions.configuration.recognition.lang = lang
+              loadCanvas(canvasOptions)
+            },
           })
+          languageElement.appendChild(languageGrid.element)
         }
 
         canvas.event.addEventListener('exported', (evt) => {

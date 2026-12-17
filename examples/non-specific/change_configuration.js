@@ -1,5 +1,6 @@
 import * as iink from "../../dist/iink.esm.js"
 import { ModalCanvasOptions } from "../components/modal/modalCanvasOptions.js"
+import { createLanguageGrid } from "../components/language-grid/language-grid.js"
 
 const iinkCanvasConfiguration = iink.DefaultInteractiveInkCanvasConfiguration
 const inkCanvasConfiguration = iink.DefaultInkCanvasConfiguration
@@ -36,8 +37,9 @@ const inputMap = {
     })),
   },
   "recognition.lang": {
-    type: "select",
-    values: [],
+    // Filled by loadLanguages with the sections of groupLanguages
+    type: "language",
+    groups: [],
   },
   "recognition.math.undo-redo.mode": {
     type: "select",
@@ -257,6 +259,28 @@ function buildSelect(path, name, values, options, multiple = false) {
   return label
 }
 
+/**
+ * The language as a grid of tiles: the multi-language entries with the languages they replace, then every other language
+ * @param {string} path
+ * @param {string} name
+ * @param {string} value
+ * @param {Array} groups the sections of groupLanguages
+ */
+function buildLanguageGrid(path, name, value, groups) {
+  // Not a label: a click on the panel would go to the trigger, closing it
+  const field = document.createElement("div")
+  field.classList.add("config-field")
+  field.innerText = name
+  const grid = createLanguageGrid({
+    id: path.replaceAll(".", "-"),
+    groups,
+    value,
+    onChange: (lang) => setDeep(canvasOptions.configuration, path, lang),
+  })
+  field.appendChild(grid.element)
+  return field
+}
+
 function loadCanvasType() {
   ;["INTERACTIVE_INK", "INTERACTIVE_INK_SSR", "INK_V1", "INK_V2"].forEach((type) => {
     const selected = type === (canvas?.type || "INTERACTIVE_INK")
@@ -284,6 +308,9 @@ function renderPartialConfiguration(conf, currentPath = "") {
           break
         case "color":
           fragment.appendChild(buildInput(localPath, key, "color", value))
+          break
+        case "language":
+          fragment.appendChild(buildLanguageGrid(localPath, key, value, mapping.groups))
           break
         default:
           break
@@ -368,7 +395,7 @@ async function loadLanguages(configuration) {
   if (key === languageFilterKey) return
   const languageList = await iink.getAvailableLanguageList(configuration, filter)
   languageFilterKey = key
-  inputMap["recognition.lang"].values = Object.entries(languageList.result).map(([value, label]) => ({ label, value }))
+  inputMap["recognition.lang"].groups = iink.groupLanguages(languageList)
 }
 
 const canvasOptions = {

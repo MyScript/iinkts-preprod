@@ -19,6 +19,8 @@ import type { TMenuSelect } from "./SelectMenuItem"
 import { SelectMenuItem } from "./SelectMenuItem"
 import type { TMenuTextInput } from "./TextInputMenuItem"
 import { TextInputMenuItem } from "./TextInputMenuItem"
+import type { TMenuTileGrid } from "./TileGridMenuItem"
+import { TileGridMenuItem } from "./TileGridMenuItem"
 
 /**
  * @group Menu
@@ -271,7 +273,7 @@ export class SubMenuItem extends BaseMenuItem<HTMLDivElement> {
  * @group Menu
  * @remarks Type union enriched with all menu item types
  */
-export type TAllMenuItems = TSubMenuItems | TMenuSubMenu | TMenuColorList | TMenuRange | TMenuFileInput
+export type TAllMenuItems = TSubMenuItems | TMenuSubMenu | TMenuColorList | TMenuRange | TMenuFileInput | TMenuTileGrid
 
 /**
  * @group Menu
@@ -297,6 +299,8 @@ export function createMenuItemInstance(config: TAllMenuItems, canvas: TInteracti
       return new FileInputMenuItem(config, canvas)
     case "textinput":
       return new TextInputMenuItem(config, canvas)
+    case "tilegrid":
+      return new TileGridMenuItem(config, canvas)
     default:
       throw new Error(`Unknown menu item type: ${(config as TGenericMenuItem).type}`)
   }
