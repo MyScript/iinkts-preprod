@@ -1,0 +1,2 @@
+import{ClientError as r}from"../shared/ClientError.js";const e=/not supported by basic solver/i;class MathSolverError extends Error{code;action;blockId;serverMessage;constructor(s,o,t){super(function explain(s){return s&&e.test(s)?r.SYMBOLIC_SOLVER_NOT_LICENSED:s||r.UNKNOWN}(t.message)),this.name="MathSolverError",this.code=t.code,this.action=s,this.blockId=o,this.serverMessage=t.message}}export{MathSolverError};
+//# sourceMappingURL=MathSolverError.js.map

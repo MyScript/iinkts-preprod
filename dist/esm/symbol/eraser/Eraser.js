@@ -1,0 +1,2 @@
+import{SymbolType as o}from"../Symbol.js";import{mergeSymbolStyle as r}from"../../style/Style.js";import{BoxOps as t}from"../../core/geometry/Box.js";import{createUUID as e}from"../../core/std/uuid.js";const s={create(t=5){const s=r({color:"grey",fill:"none",opacity:.2,width:t});return{type:o.Eraser,id:`${o.Eraser}-${e()}`,style:s,pointers:[]}},getBounds:o=>t.createFromPoints(o.pointers)};export{s as EraserOps};
+//# sourceMappingURL=Eraser.js.map

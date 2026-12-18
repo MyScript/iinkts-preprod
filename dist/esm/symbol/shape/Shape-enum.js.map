@@ -1,0 +1,1 @@
+{"version":3,"file":"Shape-enum.js","sources":["../../../../src/symbol/shape/Shape-enum.ts"],"sourcesContent":["/**\n * @group Symbol\n */\nexport enum ShapeKind {\n  Circle = \"circle\",\n  Ellipse = \"ellipse\",\n  Polygon = \"polygon\",\n  Table = \"table\",\n}\n"],"names":["ShapeKind"],"mappings":"AAGO,IAAKA,EAAAA,SAAAA,GAAAA,iFAAAA,CAKX,CALWA,CAKX,CAAA"}

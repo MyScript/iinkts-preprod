@@ -1,0 +1,2 @@
+import{FontData as t,mergeOptions as a}from"../common/FontData.js";export{HFUZZ,NOSTRETCH,VFUZZ}from"../common/FontData.js";class SvgFontData extends t{static charOptions(t,a){return super.charOptions(t,a)}static addExtension(t,n=""){super.addExtension(t,n),a(this,"variantCacheIds",t.cacheIds)}}SvgFontData.OPTIONS=Object.assign(Object.assign({},t.OPTIONS),{dynamicPrefix:"./svg/dynamic"}),SvgFontData.JAX="SVG";export{t as FontData,SvgFontData,a as mergeOptions};
+//# sourceMappingURL=FontData.js.map

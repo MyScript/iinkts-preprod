@@ -1,0 +1,2 @@
+function computeAngleAxeRadian(t,n){return Math.atan2(n.y-t.y,n.x-t.x)}function computeAngleRadian(t,n,o){const a=Math.hypot(n.x-t.x,n.y-t.y),e=Math.hypot(n.x-o.x,n.y-o.y),x=Math.hypot(o.x-t.x,o.y-t.y);return Math.acos((e*e+a*a-x*x)/(2*e*a))}function computeRotatedPoint(t,n,o){const a=t.x-n.x,e=t.y-n.y,x=Math.cos(o),y=Math.sin(o);return{x:+(n.x+x*a-y*e).toFixed(3),y:+(n.y+y*a+x*e).toFixed(3)}}export{computeAngleAxeRadian,computeAngleRadian,computeRotatedPoint};
+//# sourceMappingURL=angle.js.map

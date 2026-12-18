@@ -1,0 +1,2 @@
+import e from"../TexError.js";import{BaseItem as t}from"../StackItem.js";class BeginEnvItem extends t{get kind(){return"beginEnv"}get isOpen(){return!0}checkItem(t){if(t.isKind("end")){if(t.getName()!==this.getName())throw new e("EnvBadEnd","\\begin{%1} ended with \\end{%2}",this.getName(),t.getName());return[[this.factory.create("mml",this.toMml())],!0]}if(t.isKind("stop"))throw new e("EnvMissingEnd","Missing \\end{%1}",this.getName());return super.checkItem(t)}}export{BeginEnvItem};
+//# sourceMappingURL=NewcommandItems.js.map

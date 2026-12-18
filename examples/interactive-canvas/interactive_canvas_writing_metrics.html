@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="HandheldFriendly" content="true" />
+
+    <title>Interactive Ink Canvas - Writing Metrics</title>
+
+    <link rel="stylesheet" href="../assets/style/reset.css" />
+    <link rel="stylesheet" href="../assets/style/components.css" />
+    <link rel="stylesheet" href="../assets/style/examples.css" />
+    <link rel="stylesheet" href="../assets/style/inputs.css" />
+    <link rel="stylesheet" href="../assets/style/panel.css" />
+    <link rel="stylesheet" href="../components/code-viewer/code-viewer.css" />
+    <style>
+      .metrics-controls {
+        padding: var(--ex-space-md);
+        align-items: center;
+      }
+
+      .metrics-controls label {
+        color: var(--ex-text-muted);
+      }
+
+      #pauseThreshold {
+        width: 90px;
+      }
+
+      .metrics-layout {
+        display: flex;
+        gap: var(--ex-space-md);
+        height: calc(100dvh - 190px);
+      }
+
+      #rootEl {
+        flex: 1;
+        min-width: 0;
+        height: 100%;
+      }
+
+      .metrics-result {
+        width: 380px;
+        overflow: auto;
+        padding: 0 var(--ex-space-md) var(--ex-space-md) 0;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .metrics-scope {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        min-height: 32px;
+        color: var(--ex-text-muted);
+        margin-bottom: var(--ex-space-sm);
+      }
+
+      #showAll[hidden] {
+        display: none;
+      }
+
+      .insights {
+        border: 1px solid var(--ex-border);
+        border-radius: var(--ex-radius-md);
+        padding: var(--ex-space-sm) var(--ex-space-md);
+        margin-bottom: var(--ex-space-md);
+      }
+
+      .insights h2 {
+        font-size: 0.95rem;
+        margin: 0 0 var(--ex-space-sm);
+        color: var(--ex-text);
+      }
+
+      .insight {
+        padding: var(--ex-space-sm) 0;
+        border-top: 1px solid var(--ex-border);
+      }
+
+      .insight:first-of-type {
+        border-top: none;
+      }
+
+      .insight-head {
+        display: flex;
+        justify-content: space-between;
+        gap: var(--ex-space-sm);
+        color: var(--ex-text);
+        font-weight: 600;
+      }
+
+      .insight p {
+        margin: 2px 0 0;
+        font-size: 0.8rem;
+        color: var(--ex-text-muted);
+      }
+
+      .time-bar {
+        display: flex;
+        height: 8px;
+        border-radius: var(--ex-radius-md);
+        overflow: hidden;
+        margin-top: 6px;
+        background: var(--ex-surface-alt);
+      }
+
+      .time-bar .thinking {
+        background: var(--reflection-color);
+      }
+
+      .time-bar .writing {
+        background: var(--ex-primary);
+      }
+
+      .moments {
+        list-style: none;
+        margin: 4px 0 0;
+        padding: 0;
+      }
+
+      .moments button {
+        width: 100%;
+        text-align: left;
+        background: none;
+        border: none;
+        padding: 2px 0;
+        color: var(--reflection-color);
+        cursor: pointer;
+        font: inherit;
+        font-size: 0.8rem;
+      }
+
+      .moments button:hover {
+        text-decoration: underline;
+      }
+
+      :root {
+        --hesitation-color: #e08a00;
+        --reflection-color: #8e44ad;
+        --hovered-stroke-color: #e53935;
+      }
+
+      .metrics-summary {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: var(--ex-space-sm);
+        margin-bottom: var(--ex-space-md);
+      }
+
+      .metrics-tile {
+        background: var(--ex-surface-alt);
+        border-radius: var(--ex-radius-md);
+        padding: var(--ex-space-sm);
+      }
+
+      .metrics-tile span {
+        display: block;
+        font-size: 0.75rem;
+        color: var(--ex-text-muted);
+      }
+
+      .metrics-tile strong {
+        font-size: 1.1rem;
+        color: var(--ex-text);
+      }
+
+      .metrics-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.85rem;
+      }
+
+      .metrics-table th,
+      .metrics-table td {
+        padding: 4px 6px;
+        text-align: right;
+        border-bottom: 1px solid var(--ex-border);
+      }
+
+      .metrics-table th {
+        color: var(--ex-text-muted);
+        font-weight: normal;
+        position: sticky;
+        top: 0;
+        background: var(--ex-surface);
+      }
+
+      .metrics-table tbody tr {
+        cursor: pointer;
+      }
+
+      .metrics-table tbody tr:hover {
+        background: var(--ex-hover);
+      }
+
+      #rootEl .metrics-hovered,
+      #rootEl .metrics-hovered * {
+        fill: var(--hovered-stroke-color);
+        stroke: var(--hovered-stroke-color);
+        filter: drop-shadow(0 0 4px var(--hovered-stroke-color));
+      }
+
+      .metrics-table tr.pause-row td {
+        text-align: left;
+        color: var(--hesitation-color);
+        cursor: default;
+        font-style: italic;
+      }
+
+      .metrics-table tr.pause-row.reflection td {
+        color: var(--reflection-color);
+      }
+
+      .metrics-empty {
+        color: var(--ex-text-muted);
+      }
+
+      @media (max-width: 800px) {
+        .metrics-layout {
+          flex-direction: column;
+          height: auto;
+        }
+
+        #rootEl {
+          height: 60dvh;
+        }
+
+        .metrics-result {
+          width: auto;
+          padding: 0 var(--ex-space-md);
+        }
+      }
+    </style>
+    <script src="../assets/js/theme-init.js"></script>
+  </head>
+
+  <body>
+    <header class="header-main">
+      <button id="panelToggleBtn" class="btn-panel-toggle" aria-expanded="false" aria-controls="info-panel">
+        💡 Info
+      </button>
+      <button id="showModalBtn" class="btn-keys">
+        API Keys
+      </button>
+      <h1 class="header-title">
+        Interactive Ink Canvas - Writing Metrics
+      </h1>
+    </header>
+
+    <div class="ex-page-layout">
+      <aside id="info-panel" class="ex-panel">
+        <p class="ex-panel-heading">Writing metrics</p>
+        <p class="ex-panel-intro"><code>canvas.metrics()</code> tells <em>how</em> the ink was written — speed, pauses, stroke order — from the timing every point already carries. Nothing is sent to the server.</p>
+        <div class="ex-panel-divider"></div>
+        <div class="ex-panel-item">
+          <div class="ex-panel-item-desc">Write: the figures update after each stroke. <strong>Load sample</strong> restores a handwritten session (<code>canvas.session.restore()</code>) with its real timing.</div>
+        </div>
+        <div class="ex-panel-item">
+          <div class="ex-panel-item-desc">Strokes are listed in the order they were written. A gap between two strokes longer than the <strong>pause threshold</strong> shows as a pause — a hesitation.</div>
+        </div>
+        <div class="ex-panel-item">
+          <div class="ex-panel-item-desc">Select some ink to measure only that part (<code>canvas.metrics(symbolIds)</code>). Click a row to select its stroke.</div>
+        </div>
+        <div class="ex-panel-item">
+          <div class="ex-panel-item-desc">Use case: edtech — stroke order when learning letters, hesitations before a step of a calculation, writing fluency.</div>
+        </div>
+      </aside>
+      <div class="page-content">
+        <nav class="flex-container wrap gap metrics-controls">
+          <button class="classic-btn primary" id="loadSample" disabled title="Handwritten session, recorded with its real timing">
+            Load sample
+          </button>
+          <label for="pauseThreshold">Pause threshold (ms)</label>
+          <input id="pauseThreshold" type="number" min="0" step="50" value="500" />
+        </nav>
+        <div class="metrics-layout">
+          <div id="rootEl"></div>
+          <section class="metrics-result" aria-label="Writing metrics">
+            <div class="metrics-scope"><span id="metricsScope">All strokes</span> <button id="showAll" class="classic-btn" hidden>Show all</button></div>
+            <div class="insights" aria-live="polite">
+              <h2>What it tells a teacher</h2>
+              <div class="insight">
+                <div class="insight-head"><span>Thinking vs writing</span><span id="thinkingShare">–</span></div>
+                <div class="time-bar"><span id="thinkingBar" class="thinking"></span><span id="writingBar" class="writing"></span></div>
+                <p>Time between strokes is time spent reading, planning or solving — not moving the pen.</p>
+              </div>
+              <div class="insight">
+                <div class="insight-head"><span>Hesitations</span><span id="hesitationCount">0</span></div>
+                <p id="hesitationText">Short stops, under 2 s: doubt about a letter, a spelling or the next step.</p>
+              </div>
+              <div class="insight">
+                <div class="insight-head"><span>Reflection moments</span><span id="reflectionCount">0</span></div>
+                <p>Stops of 2 s or more: the learner rereads or thinks the next step through. Click one to select what was written right after.</p>
+                <ul id="reflectionMoments" class="moments"></ul>
+              </div>
+              <div class="insight">
+                <div class="insight-head"><span>Fluency</span><span id="fluencyLabel">–</span></div>
+                <p id="fluencyText">Steady speed from stroke to stroke means automated writing; uneven speed means each stroke costs effort.</p>
+              </div>
+            </div>
+            <div class="metrics-summary">
+              <div class="metrics-tile"><span>Strokes</span><strong id="strokeCount">0</strong></div>
+              <div class="metrics-tile"><span>Pauses</span><strong id="pauseCount">0</strong></div>
+              <div class="metrics-tile"><span>Length</span><strong id="length">0 px</strong></div>
+              <div class="metrics-tile"><span>Duration</span><strong id="duration">0 s</strong></div>
+              <div class="metrics-tile"><span>Writing time</span><strong id="writingTime">0 s</strong></div>
+              <div class="metrics-tile"><span>Avg / max speed</span><strong id="speed">0 / 0</strong></div>
+            </div>
+            <table class="metrics-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Start</th>
+                  <th>Duration</th>
+                  <th>Length</th>
+                  <th>Avg px/s</th>
+                  <th>Max px/s</th>
+                </tr>
+              </thead>
+              <tbody id="strokeRows"></tbody>
+            </table>
+            <p id="metricsEmpty" class="metrics-empty">Write something to see how it was written.</p>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <script type="module">
+      import { Canvas } from '../../dist/iink.esm.js'
+      import { ModalCanvasOptions } from "../components/modal/modalCanvasOptions.js";
+
+      const panelToggleBtn = document.getElementById('panelToggleBtn')
+      const infoPanel = document.getElementById('info-panel')
+      panelToggleBtn.addEventListener('click', () => {
+        const open = infoPanel.classList.toggle('open')
+        panelToggleBtn.setAttribute('aria-expanded', open)
+      })
+
+      const rootElement = document.getElementById("rootEl");
+      const showModalBtn = document.getElementById("showModalBtn");
+      const loadSampleBtn = document.getElementById("loadSample");
+      const pauseThresholdInput = document.getElementById("pauseThreshold");
+      const scopeElement = document.getElementById("metricsScope");
+      const rowsElement = document.getElementById("strokeRows");
+      const emptyElement = document.getElementById("metricsEmpty");
+      const showAllBtn = document.getElementById("showAll");
+
+      const SAMPLE_URL = "../assets/datas/the-quick-fox.iinkts";
+
+      let canvas;
+      let selectedIds = [];
+      const canvasOptions = {};
+
+      const seconds = (ms) => `${(ms / 1000).toFixed(1)} s`;
+      const round = (n) => Math.round(n).toLocaleString("en-US");
+
+      function setText(id, text) {
+        document.getElementById(id).textContent = text;
+      }
+
+      function renderSummary(metrics) {
+        setText("strokeCount", metrics.strokes.length);
+        setText("pauseCount", metrics.pauses.length);
+        setText("length", `${round(metrics.length)} px`);
+        setText("duration", seconds(metrics.duration));
+        setText("writingTime", seconds(metrics.writingTime));
+        setText("speed", `${round(metrics.averageSpeed)} / ${round(metrics.maxSpeed)}`);
+      }
+
+      /** A stop of at least this long reads as reflection rather than hesitation. */
+      const REFLECTION_MS = 2000;
+      const isReflection = (pause) => pause.duration >= REFLECTION_MS;
+
+      function pauseRow(pause) {
+        const row = document.createElement("tr");
+        row.className = isReflection(pause) ? "pause-row reflection" : "pause-row";
+        const label = isReflection(pause) ? "💭 reflection" : "⏸ hesitation";
+        row.innerHTML = `<td colspan="6">${label} ${seconds(pause.duration)}</td>`;
+        return row;
+      }
+
+      /** The strokes written after a pause, up to the next one: the word or step that followed. */
+      function strokesAfter(metrics, pause) {
+        const start = metrics.strokes.findIndex((s) => s.id === pause.beforeStrokeId);
+        const nextPause = metrics.pauses.find((p) => metrics.strokes.findIndex((s) => s.id === p.beforeStrokeId) > start);
+        const end = nextPause ? metrics.strokes.findIndex((s) => s.id === nextPause.beforeStrokeId) : metrics.strokes.length;
+        return metrics.strokes.slice(start, end).map((s) => s.id);
+      }
+
+      function renderThinking(metrics) {
+        const thinking = Math.max(0, metrics.duration - metrics.writingTime);
+        const share = metrics.duration > 0 ? Math.round((thinking / metrics.duration) * 100) : 0;
+        setText("thinkingShare", metrics.duration > 0 ? `${share}% thinking · ${100 - share}% writing` : "–");
+        document.getElementById("thinkingBar").style.width = `${share}%`;
+        document.getElementById("writingBar").style.width = metrics.duration > 0 ? `${100 - share}%` : "0%";
+      }
+
+      function renderHesitations(metrics) {
+        const hesitations = metrics.pauses.filter((p) => !isReflection(p));
+        setText("hesitationCount", hesitations.length);
+        const perMinute = metrics.writingTime > 0 ? (hesitations.length / metrics.writingTime) * 60000 : 0;
+        setText(
+          "hesitationText",
+          hesitations.length
+            ? `${perMinute.toFixed(1)} per minute of writing, ${seconds(average(hesitations.map((p) => p.duration)))} on average. Short stops: doubt about a letter, a spelling or the next step.`
+            : "Short stops, under 2 s: doubt about a letter, a spelling or the next step."
+        );
+      }
+
+      function renderReflections(metrics) {
+        const reflections = metrics.pauses.filter(isReflection);
+        setText("reflectionCount", reflections.length);
+        const list = document.getElementById("reflectionMoments");
+        list.replaceChildren();
+        const index = new Map(metrics.strokes.map((s, i) => [s.id, i + 1]));
+        [...reflections]
+          .sort((a, b) => b.duration - a.duration)
+          .slice(0, 3)
+          .forEach((pause) => {
+            const item = document.createElement("li");
+            const button = document.createElement("button");
+            button.textContent = `💭 ${seconds(pause.duration)} before stroke #${index.get(pause.beforeStrokeId)}`;
+            button.addEventListener("click", () => canvas?.select(strokesAfter(metrics, pause)));
+            item.appendChild(button);
+            list.appendChild(item);
+          });
+      }
+
+      const average = (values) => values.reduce((sum, v) => sum + v, 0) / (values.length || 1);
+
+      /** Coefficient of variation of the stroke speeds: 0 is perfectly steady. */
+      function speedVariation(metrics) {
+        const speeds = metrics.strokes.filter((s) => s.duration > 0).map((s) => s.averageSpeed);
+        if (speeds.length < 2) return undefined;
+        const mean = average(speeds);
+        const deviation = Math.sqrt(average(speeds.map((v) => (v - mean) ** 2)));
+        return mean > 0 ? deviation / mean : undefined;
+      }
+
+      function renderFluency(metrics) {
+        const variation = speedVariation(metrics);
+        if (variation === undefined) {
+          setText("fluencyLabel", "–");
+          return;
+        }
+        const label = variation < 0.35 ? "fluent" : variation < 0.6 ? "uneven" : "effortful";
+        setText("fluencyLabel", label);
+        setText(
+          "fluencyText",
+          `Speed varies by ${Math.round(variation * 100)}% from stroke to stroke, around ${round(metrics.averageSpeed)} px/s. Steady speed means automated writing; uneven speed means each stroke costs effort.`
+        );
+      }
+
+      function renderInsights(metrics) {
+        renderThinking(metrics);
+        renderHesitations(metrics);
+        renderReflections(metrics);
+        renderFluency(metrics);
+      }
+
+      /**
+       * The renderer gives each stroke's SVG element the stroke id:
+       * a CSS class is enough to make it stand out on the canvas.
+       */
+      function highlightStroke(id) {
+        rootElement.querySelectorAll(".metrics-hovered").forEach((el) => el.classList.remove("metrics-hovered"));
+        if (id) rootElement.querySelector(`[id="${CSS.escape(id)}"]`)?.classList.add("metrics-hovered");
+      }
+
+      function strokeRow(stroke, index, origin) {
+        const row = document.createElement("tr");
+        row.dataset.strokeId = stroke.id;
+        const cells = [
+          index + 1,
+          `+${seconds(stroke.startTime - origin)}`,
+          `${round(stroke.duration)} ms`,
+          round(stroke.length),
+          round(stroke.averageSpeed),
+          round(stroke.maxSpeed),
+        ];
+        cells.forEach((value) => {
+          const cell = document.createElement("td");
+          cell.textContent = value;
+          row.appendChild(cell);
+        });
+        row.addEventListener("click", () => canvas?.select([stroke.id]));
+        row.addEventListener("mouseenter", () => highlightStroke(stroke.id));
+        row.addEventListener("mouseleave", () => highlightStroke());
+        return row;
+      }
+
+      function renderStrokes(metrics) {
+        const pauseBefore = new Map(metrics.pauses.map((p) => [p.beforeStrokeId, p]));
+        const origin = metrics.strokes[0]?.startTime ?? 0;
+        highlightStroke();
+        rowsElement.replaceChildren();
+        metrics.strokes.forEach((stroke, index) => {
+          const pause = pauseBefore.get(stroke.id);
+          if (pause) rowsElement.appendChild(pauseRow(pause));
+          rowsElement.appendChild(strokeRow(stroke, index, origin));
+        });
+        emptyElement.hidden = metrics.strokes.length > 0;
+      }
+
+      function refreshMetrics() {
+        if (!canvas) return;
+        const threshold = Number(pauseThresholdInput.value);
+        const ids = selectedIds.length ? selectedIds : undefined;
+        const metrics = canvas.metrics(ids, { pauseThreshold: Number.isFinite(threshold) ? threshold : 500 });
+        scopeElement.textContent = ids ? `Selection (${selectedIds.length} symbols)` : "All strokes";
+        showAllBtn.hidden = !ids;
+        renderInsights(metrics);
+        renderSummary(metrics);
+        renderStrokes(metrics);
+        window.lastMetrics = metrics;
+      }
+
+      async function loadCanvas(options) {
+        /**
+         * get canvas instance from type
+         * @param {Element} The DOM element to attach the ink paper
+         * @param {Object} The Canvas parameters
+         */
+        canvas = await Canvas.load(rootElement, "INTERACTIVE_INK", options);
+        selectedIds = [];
+
+        canvas.event.addEventListener("changed", refreshMetrics);
+        canvas.event.addSelectedListener((symbols) => {
+          selectedIds = symbols.map((s) => s.id);
+          refreshMetrics();
+        });
+
+        loadSampleBtn.disabled = false;
+        refreshMetrics();
+      }
+
+      loadSampleBtn.addEventListener("click", async () => {
+        if (!canvas) return;
+        const response = await fetch(SAMPLE_URL);
+        await canvas.session.restore(await response.blob());
+        refreshMetrics();
+      });
+
+      pauseThresholdInput.addEventListener("input", refreshMetrics);
+      showAllBtn.addEventListener("click", () => canvas?.unselectAll());
+
+      showModalBtn.addEventListener("click", () => {
+        ModalCanvasOptions.show(loadCanvas, canvasOptions);
+      });
+
+      ModalCanvasOptions.initConfiguration(loadCanvas, canvasOptions);
+
+      /**
+       * We expose these objects to the window use it in test
+       */
+      window.canvasOptions = canvasOptions
+      window.loadCanvas = loadCanvas
+    </script>
+    <script type="module" src="../components/code-viewer/code-viewer.js"></script>
+    <script src="../assets/js/theme.js"></script>
+  </body>
+
+</html>

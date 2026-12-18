@@ -1,0 +1,2 @@
+import{AbstractMmlLayoutNode as e,TEXCLASS as s}from"../MmlNode.js";class MmlMpadded extends e{get kind(){return"mpadded"}get linebreakContainer(){return!0}setTeXclass(e){return this.getProperty("vbox")?(this.getPrevClass(e),this.texClass=s.ORD,this.childNodes[0].setTeXclass(null),this):super.setTeXclass(e)}}MmlMpadded.defaults=Object.assign(Object.assign({},e.defaults),{width:"",height:"",depth:"",lspace:0,voffset:0});export{MmlMpadded};
+//# sourceMappingURL=mpadded.js.map

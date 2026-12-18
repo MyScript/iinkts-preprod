@@ -1,0 +1,2 @@
+import{BaseItem as t}from"./StackItem.js";import{AbstractFactory as e}from"../../core/Tree/Factory.js";class DummyItem extends t{}class StackItemFactory extends e{constructor(){super(...arguments),this.defaultKind="dummy",this.configuration=null}}StackItemFactory.DefaultStackItems={[DummyItem.prototype.kind]:DummyItem};export{StackItemFactory as default};
+//# sourceMappingURL=StackItemFactory.js.map

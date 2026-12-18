@@ -1,0 +1,2 @@
+import{SvgWrapper as t}from"../Wrapper.js";import{CommonMfencedMixin as e}from"../../common/Wrappers/mfenced.js";import{MmlMfenced as r}from"../../../core/MmlTree/MmlNodes/mfenced.js";const o=function(){var o;const s=e(t);return(o=class SvgMfenced extends s{toSVG(t){const e=this.standardSvgNodes(t);this.setChildrenParent(this.mrow),this.mrow.toSVG(e),this.setChildrenParent(this)}setChildrenParent(t){for(const e of this.childNodes)e.parent=t}}).kind=r.prototype.kind,o}();export{o as SvgMfenced};
+//# sourceMappingURL=mfenced.js.map

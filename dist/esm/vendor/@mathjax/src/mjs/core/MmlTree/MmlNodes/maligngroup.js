@@ -1,0 +1,2 @@
+import{AbstractMmlLayoutNode as t}from"../MmlNode.js";import{INHERIT as e}from"../Attributes.js";class MmlMaligngroup extends t{get kind(){return"maligngroup"}get isSpacelike(){return!0}setChildInheritedAttributes(t,e,i,r){t=this.addInheritedAttributes(t,this.attributes.getAllAttributes()),super.setChildInheritedAttributes(t,e,i,r)}}MmlMaligngroup.defaults=Object.assign(Object.assign({},t.defaults),{groupalign:e});export{MmlMaligngroup};
+//# sourceMappingURL=maligngroup.js.map

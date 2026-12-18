@@ -1,0 +1,2 @@
+import{createUUID as o}from"../core/std/uuid.js";function groupMembers(o,r){const e=o.getSymbol(r)?.groupId,p=e?o.symbolsByGroupId.get(e):void 0;return p&&p.length>1?p:[]}function expandToGroups(o,r){const e=new Set;for(const p of r)e.add(p),groupMembers(o,p).forEach(o=>e.add(o.id));return[...e]}function regroupCopies(r){const e=new Map;r.forEach(r=>{if(r.groupId){const p=e.get(r.groupId)??o();e.set(r.groupId,p),r.groupId=p}})}export{expandToGroups,groupMembers,regroupCopies};
+//# sourceMappingURL=SymbolGroups.js.map
