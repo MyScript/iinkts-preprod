@@ -111,10 +111,10 @@ export const UI = {
   next: "Next exercise",
   restart: "Start over",
   margin: "What the machine reads",
+  marginToggle: "Readings",
   solved: "Solved! Well done.",
   /** @param {number} count */
   stars: (count) => `${count} solved`,
-  rotate: "Turn your tablet to landscape to start.",
   /** A slip gets a dot, not a cross: where to look again, the hint says what */
   marks: { correct: "✓", wrong: "•", unchecked: "?", pending: "…", "after-error": "", quiet: "" },
   checkAtEnd: "Check at the end",
