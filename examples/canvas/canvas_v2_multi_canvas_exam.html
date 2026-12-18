@@ -18,6 +18,8 @@
     <link rel="stylesheet" href="../components/code-viewer/code-viewer.css" />
     <style>
       .exam-content {
+        flex: 1;
+        min-width: 0;
         padding: var(--ex-space-lg);
         overflow: auto;
       }
@@ -33,37 +35,46 @@
         font-weight: bold;
       }
 
+      /* Question text on the left, answer field taking all the remaining width; the result
+         sits under the field. Below 640px everything stacks so the field keeps the full width. */
       .exam-question {
-        display: flex;
-        align-items: center;
-        gap: var(--ex-space-md);
+        display: grid;
+        grid-template-columns: 220px minmax(0, 1fr);
+        grid-template-areas:
+          "text field"
+          ".    result";
+        column-gap: var(--ex-space-lg);
+        row-gap: var(--ex-space-sm, 6px);
         padding: var(--ex-space-md) 0;
         border-bottom: 1px solid var(--ex-border);
       }
 
       .exam-question-text {
-        width: 220px;
-        flex-shrink: 0;
+        grid-area: text;
+        padding-top: 4px;
+      }
+
+      .field-wrap {
+        grid-area: field;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        min-width: 0;
+        max-width: 720px;
       }
 
       /* Element-type selector (not just .ink-field) needed for specificity: the SDK injects its
          own `.ms-ink { width: 100%; height: 100% }` rule at runtime, same specificity as a bare
          class selector, and later in source order - it would otherwise win and force this field
-         to the size of its (unsized) parent instead of the fixed size set here. */
+         to the size of its (unsized) parent instead of the size set here. The width follows the
+         row: the canvas' ResizeObserver resizes the drawing surface with it. */
       div.ink-field {
-        width: 260px;
-        height: 90px;
-        flex-shrink: 0;
+        width: 100%;
+        height: 160px;
         border: 1px solid var(--ex-border);
         border-radius: 6px;
         overflow: hidden;
-      }
-
-      .field-wrap {
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-        flex-shrink: 0;
+        touch-action: none;
       }
 
       .field-toolbar {
@@ -72,10 +83,10 @@
       }
 
       .mini-btn {
-        width: 22px;
-        height: 22px;
+        width: 28px;
+        height: 28px;
         padding: 0;
-        font-size: 12px;
+        font-size: 14px;
         line-height: 1;
         border: 1px solid var(--ex-border);
         border-radius: 4px;
@@ -88,8 +99,12 @@
       }
 
       .exam-result {
-        min-width: 220px;
+        grid-area: result;
         font-size: 14px;
+      }
+
+      .exam-result:empty {
+        display: none;
       }
 
       .exam-result.correct {
@@ -98,6 +113,38 @@
 
       .exam-result.incorrect {
         color: var(--ex-error, crimson);
+      }
+
+      @media (max-width: 640px) {
+        .exam-content {
+          padding: var(--ex-space-md);
+        }
+
+        .exam-question {
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-areas:
+            "text"
+            "field"
+            "result";
+        }
+
+        .exam-question-text {
+          padding-top: 0;
+          font-weight: 600;
+        }
+
+        div.ink-field {
+          height: 140px;
+        }
+      }
+
+      /* Finger-sized buttons on touch screens. */
+      @media (pointer: coarse) {
+        .mini-btn {
+          width: 40px;
+          height: 40px;
+          font-size: 18px;
+        }
       }
     </style>
     <script src="../assets/js/theme-init.js"></script>
@@ -117,7 +164,7 @@
         <p class="ex-panel-intro">One <code>InkCanvas</code> instance per input field, not one shared multi-page canvas: this is the pattern to use when a page has several independent handwriting fields (a form, a quiz, a grid) instead of a single free-form canvas.</p>
         <div class="ex-panel-divider"></div>
         <div class="ex-panel-item">
-          <div class="ex-panel-item-desc">Each question gets its own small <code>InkCanvas</code> instance, all sharing the same server credentials from the configuration modal but each with its own <code>recognition</code>/<code>rendering</code> config sized for a compact field.</div>
+          <div class="ex-panel-item-desc">Each question gets its own small <code>InkCanvas</code> instance, all sharing the same server credentials from the configuration modal but each with its own <code>recognition</code>/<code>rendering</code> config sized by CSS: the field takes the row's full width and follows it on resize, down to phone widths.</div>
         </div>
         <div class="ex-panel-item">
           <div class="ex-panel-item-desc"><code>Canvas.load()</code> is not used here: it keeps a single instance per canvas type and destroys the previous one on every call, which breaks with several concurrent <code>INK_V2</code> instances. Constructing <code>new InkCanvas(fieldEl, options)</code> directly (still a public export) sidesteps that and gives each field a fully independent instance.</div>
@@ -247,7 +294,9 @@
                   lang: 'en_US',
                   text: { mimeTypes: ['text/plain'] },
                 },
-                rendering: { minWidth: 260, minHeight: 90, guides: { enable: false } },
+                // Small minimums: the renderer takes max(min, element size), so a large minWidth would
+                // overflow the field on a phone. The real size comes from the CSS.
+                rendering: { minWidth: 200, minHeight: 120, guides: { enable: false } },
                 // Hides the per-field connection-status badge - noisy clutter with many
                 // compact fields on one page; each field's connectivity still surfaces via
                 // canvas.event's own connection-state/error events if needed.
