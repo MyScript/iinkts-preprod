@@ -1,15 +1,19 @@
 import type { TInteractiveInkCanvas } from "@/canvas"
-import { getAvailableLanguageList } from "@/client"
+import type { TLanguageGroup } from "@/client"
+import { getAvailableLanguageList, groupLanguages } from "@/client"
 
 import type { TMenuSubMenu } from "../items/SubMenuItem"
 import { SubMenuItem } from "../items/SubMenuItem"
+import type { TMenuTileSection } from "../items/TileGridMenuItem"
+import { TileGridMenuItem } from "../items/TileGridMenuItem"
 
 /**
  * @group Menu
- * @remarks Menu action Language - picks the recognition language among the ones the server offers
+ * @remarks Menu action Language - picks the recognition language among the ones the server offers, in a grid of
+ * tiles: the multi-language entries with the languages they replace, then every other language
  */
 export class LanguageMenuAction extends SubMenuItem {
-  private select?: HTMLSelectElement
+  protected grid?: TileGridMenuItem
 
   constructor(canvas: TInteractiveInkCanvas, idPrefix = "ms-menu-action") {
     const config: TMenuSubMenu = {
@@ -25,23 +29,73 @@ export class LanguageMenuAction extends SubMenuItem {
 
   createElement(): HTMLDivElement {
     const wrapper = super.createElement()
-    this.select = this.dom.select({
-      id: `${this.config.id}-input`,
-      options: [],
-      className: "select-language",
-      onChange: (value) => {
-        this.logger.info(`${this.config.id}.change`)
-        this.changeLanguage(value)
+    const t = this.canvas.i18n.t.bind(this.canvas.i18n)
+    this.grid = new TileGridMenuItem(
+      {
+        type: "tilegrid",
+        id: `${this.config.id}-input`,
+        label: t("menu.action.language"),
+        sections: [],
+        initValue: this.canvas.configuration.recognition.lang,
+        filterPlaceholder: t("menu.action.language.filter"),
+        emptyText: t("menu.action.language.empty"),
+        onChange: (value) => {
+          this.logger.info(`${this.config.id}.change`)
+          this.changeLanguage(value)
+        },
       },
-    })
-    this.subMenuWrapper?.appendChild(this.select)
-    this.loadLanguages(this.select)
+      this.canvas
+    )
+    this.subMenuWrapper?.appendChild(this.grid.getElement())
+    this.subMenuItems.set(`${this.config.id}-input`, this.grid)
+    this.subMenuContent?.classList.add("ms-menu-sheet")
+    this.subMenuContent?.prepend(this.createCloseButton())
+    this.loadLanguages()
     return wrapper
+  }
+
+  /** Puts the filter under the keyboard on opening, where a pointer is precise: on touch screens a virtual keyboard would hide the grid */
+  toggle(): void {
+    super.toggle()
+    if (!this.subMenuContent?.classList.contains("open")) {
+      return
+    }
+    this.fitSheet()
+    if (window.matchMedia?.("(pointer: fine)").matches) {
+      // After the pointerdown, which focuses the trigger
+      setTimeout(() => this.grid?.focusFilter())
+    }
+  }
+
+  /**
+   * On small screens the panel covers the canvas: the page around it, such as a header, may stack above the
+   * menus, so the panel takes the canvas bounds rather than the whole screen
+   */
+  protected fitSheet(): void {
+    const rect = this.canvas.layers?.root.getBoundingClientRect()
+    if (!rect || !this.subMenuContent) {
+      return
+    }
+    const bounds = { top: rect.top, left: rect.left, width: rect.width, height: rect.height }
+    Object.entries(bounds).forEach(([key, value]) =>
+      this.subMenuContent!.style.setProperty(`--ms-sheet-${key}`, `${value}px`)
+    )
+  }
+
+  /** Closes the panel when it covers the screen, on small screens: hidden otherwise */
+  protected createCloseButton(): HTMLButtonElement {
+    return this.dom.button({
+      type: "button",
+      className: ["ms-menu-sheet-close", "square"],
+      label: "×",
+      title: this.canvas.i18n.t("common.close"),
+      onClick: () => this.close(),
+    })
   }
 
   /**
    * Opens a session in `lang`; the canvas veils itself meanwhile and rebuilds the menus in that language once done.
-   * When the server refused it, the select comes back to the current language, the error already reported.
+   * When the server refused it, the grid comes back to the current language, the error already reported.
    */
   protected async changeLanguage(lang: string): Promise<void> {
     try {
@@ -52,24 +106,31 @@ export class LanguageMenuAction extends SubMenuItem {
     }
   }
 
-  /** Fills `select` with the languages the server offers on the offscreen endpoint, the current one selected */
-  protected loadLanguages(select: HTMLSelectElement): void {
+  /** Fills the grid with the languages the server offers on the offscreen endpoint */
+  protected loadLanguages(): void {
     getAvailableLanguageList(this.canvas.configuration, { endpoint: "offscreen" })
-      .then((json) => {
-        const languages = json.result as Record<string, string>
-        for (const key in languages) {
-          const selected = key === this.canvas.configuration.recognition.lang
-          select.appendChild(new Option(languages[key], key, selected, selected))
-        }
-      })
-      // No list to pick from: the select stays empty and recognition keeps its language
+      .then((list) => this.grid?.setSections(groupLanguages(list).map((group) => this.toSection(group))))
+      // No list to pick from: the grid stays empty and recognition keeps its language
       .catch((error) => this.logger.error("getAvailableLanguageList", error))
   }
 
-  update(): void {
-    if (this.select) {
-      this.select.value = this.canvas.configuration.recognition.lang
+  protected toSection(group: TLanguageGroup): TMenuTileSection {
+    const t = this.canvas.i18n.t.bind(this.canvas.i18n)
+    return {
+      id: group.id,
+      title: t(`menu.action.language.${group.id}`),
+      tiles: group.entries.map((entry) => ({
+        value: entry.code,
+        label: entry.label,
+        hint: entry.code,
+        details: entry.replaces.map((replaced) => replaced.label),
+        wide: entry.replaces.length > 0,
+      })),
     }
+  }
+
+  update(): void {
+    this.grid?.setValue(this.canvas.configuration.recognition.lang)
     super.update()
   }
 }

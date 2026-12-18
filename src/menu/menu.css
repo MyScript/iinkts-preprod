@@ -260,3 +260,163 @@
     transform: none;
   }
 }
+
+/* Tile grid (TileGridMenuItem): one value picked among tiles, grouped in titled sections, filtered from the top */
+.ms-ink .ms-menu-tile-grid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ms-ink-spacing-sm);
+  white-space: normal;
+}
+
+.ms-ink .ms-menu-tile-grid .ms-menu-tile-filter {
+  position: sticky;
+  /* Flush with the scrolling panel's top edge, its padding covered so that no tile shows above */
+  top: -5px;
+  box-shadow: 0 0 0 5px var(--ms-ink-menu-bg);
+  z-index: 1;
+  width: 100%;
+  box-sizing: border-box;
+  color: var(--ms-ink-input-color);
+  background-color: var(--ms-ink-input-bg);
+}
+
+.ms-ink .ms-menu-tile-section-title {
+  margin: var(--ms-ink-spacing-sm) 0 var(--ms-ink-spacing-xs);
+  font-size: 12px;
+  font-weight: bold;
+  text-transform: uppercase;
+  color: var(--ms-ink-text-muted);
+}
+
+.ms-ink .ms-menu-tile-cells {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: var(--ms-ink-spacing-xs);
+}
+
+.ms-ink .ms-menu-tile-grid button.ms-menu-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 2px;
+  height: auto;
+  min-height: 3rem;
+  padding: var(--ms-ink-spacing-xs) var(--ms-ink-spacing-sm);
+  text-align: left;
+  border-color: var(--ms-ink-border-color);
+  background-color: var(--ms-ink-section-bg);
+}
+
+.ms-ink .ms-menu-tile-grid button.ms-menu-tile.wide {
+  grid-column: 1 / -1;
+}
+
+.ms-ink .ms-menu-tile-grid button.ms-menu-tile[hidden],
+.ms-ink .ms-menu-tile-grid [hidden] {
+  display: none;
+}
+
+.ms-ink .ms-menu-tile-grid button.ms-menu-tile:hover {
+  background-color: var(--ms-ink-menu-hover);
+}
+
+.ms-ink .ms-menu-tile-grid button.ms-menu-tile:focus-visible {
+  outline: 2px solid var(--ms-ink-primary);
+  outline-offset: 1px;
+}
+
+.ms-ink .ms-menu-tile-grid button.ms-menu-tile[aria-checked="true"] {
+  border: 2px solid var(--ms-ink-primary);
+}
+
+/* Check mark of the picked tile */
+.ms-ink .ms-menu-tile-grid button.ms-menu-tile[aria-checked="true"]::after {
+  content: "✓";
+  position: absolute;
+  top: 2px;
+  right: var(--ms-ink-spacing-xs);
+  font-weight: bold;
+  color: var(--ms-ink-primary);
+}
+
+.ms-ink .ms-menu-tile-label {
+  font-weight: bold;
+  padding-right: 1.2em;
+}
+
+
+
+.ms-ink .ms-menu-tile-hint {
+  font-size: 11px;
+  font-family: monospace;
+  color: var(--ms-ink-text-muted);
+}
+
+.ms-ink .ms-menu-tile-details {
+  font-size: 12px;
+  color: var(--ms-ink-text-muted);
+}
+
+/* On the line of the hint, under the label: the check mark takes the top corner */
+.ms-ink .ms-menu-tile-badge {
+  position: absolute;
+  bottom: var(--ms-ink-spacing-xs);
+  right: var(--ms-ink-spacing-xs);
+  padding: 2px 8px;
+  line-height: 1.2;
+  font-size: 10px;
+  border-radius: var(--ms-ink-radius-full);
+  color: var(--ms-ink-canvas-bg);
+  background-color: var(--ms-ink-text-muted);
+}
+
+.ms-ink .ms-menu-tile-empty {
+  margin: var(--ms-ink-spacing-sm) 0;
+  text-align: center;
+  color: var(--ms-ink-text-muted);
+}
+
+/* A sub-menu holding a large choice: wider, scrolling inside, a full-screen sheet on small screens */
+.ms-ink .sub-menu .sub-menu-content.ms-menu-sheet {
+  width: min(480px, 90vw);
+  max-height: 70vh;
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+.ms-ink .sub-menu .sub-menu-content.ms-menu-sheet .ms-menu-sheet-close {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .ms-ink .sub-menu .sub-menu-content.ms-menu-sheet {
+    /* Over the canvas, whose bounds LanguageMenuAction sets on opening */
+    position: fixed;
+    top: var(--ms-sheet-top, 0);
+    left: var(--ms-sheet-left, 0);
+    right: auto;
+    bottom: auto;
+    width: var(--ms-sheet-width, 100vw);
+    height: var(--ms-sheet-height, 100vh);
+    max-height: none;
+    transform: none;
+    border-radius: 0;
+    z-index: 1000;
+  }
+
+  /* Above the other menus and layout slots, which share its stacking level */
+  .ms-ink .ms-layout-slot:has(.sub-menu-content.ms-menu-sheet.open),
+  .ms-ink .ms-menu:has(.sub-menu-content.ms-menu-sheet.open) {
+    z-index: 1000;
+  }
+
+  .ms-ink .sub-menu .sub-menu-content.ms-menu-sheet .ms-menu-sheet-close {
+    display: flex;
+    position: absolute;
+    top: var(--ms-ink-spacing-xs);
+    right: var(--ms-ink-spacing-xs);
+    z-index: 2;
+  }
+}

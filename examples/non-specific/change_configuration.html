@@ -16,6 +16,7 @@
     <link rel="stylesheet" href="../assets/style/inputs.css" />
     <link rel="stylesheet" href="../assets/style/panel.css" />
     <link rel="stylesheet" href="../components/code-viewer/code-viewer.css" />
+    <link rel="stylesheet" href="../components/language-grid/language-grid.css" />
     <link rel="stylesheet" href="../assets/style/renderjson.css" />
 
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.12.0/dist/katex.min.css" integrity="sha384-AfEj0r4/OFrOo5t7NnNe46zW/tFgW6x/bCJG8FqQCEo3+Aro6EYUG4+cU+KJWu/X"
@@ -87,7 +88,8 @@
       }
 
       /* Form labels inside collapsible sections */
-      .configuration-container .config-section-body label:not(.toggle) {
+      .configuration-container .config-section-body label:not(.toggle),
+      .configuration-container .config-section-body .config-field {
         display: block;
         margin-top: 12px;
         color: var(--ex-text);

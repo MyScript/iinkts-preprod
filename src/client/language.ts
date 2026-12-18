@@ -26,6 +26,20 @@ export type TLanguageListFilter = {
 }
 
 /**
+ * The languages a server offers, as {@link getAvailableLanguageList} answers them
+ * @group Client
+ */
+export type TLanguageList = {
+  /** Each language code with its label, in the language itself */
+  result: { [code: string]: string }
+  /**
+   * The languages each multi-language entry (`mul_Latn`, `zh`, `zh_Hans`…) supports.
+   * Only from servers that tell it, in no particular order; a code may be missing from `result`.
+   */
+  supports?: { [code: string]: string[] }
+}
+
+/**
  * @group Client
  */
 export async function getAvailableLanguageList(
@@ -33,19 +47,62 @@ export async function getAvailableLanguageList(
     server: TServerHTTPConfiguration
   }>,
   filter: TLanguageListFilter = {}
-): Promise<{
-  result: { [key: string]: string }
-}> {
+): Promise<TLanguageList> {
   assertServerConfig(configuration?.server, "Failed to get languages")
   const query = Object.fromEntries(
     Object.entries(filter).filter((entry): entry is [string, string] => entry[1] !== undefined)
   )
-  const list = await getJSON<{ result: { [key: string]: string } }>(
-    configuration.server,
-    "availableLanguageList",
-    query
-  )
+  const list = await getJSON<TLanguageList>(configuration.server, "availableLanguageList", query)
   return { ...list, result: seq2SeqChineseFirst(list.result) }
+}
+
+/**
+ * A section of a language picker: the multi-language entries, or every other language
+ * @group Client
+ */
+export type TLanguageGroupId = "composite" | "language"
+
+/**
+ * A language of a {@link TLanguageGroup}
+ * @group Client
+ */
+export type TLanguageEntry = {
+  code: string
+  label: string
+  /** The languages a multi-language entry replaces, empty for any other */
+  replaces: { code: string; label: string }[]
+}
+
+/**
+ * @group Client
+ */
+export type TLanguageGroup = {
+  id: TLanguageGroupId
+  entries: TLanguageEntry[]
+}
+
+/**
+ * Sorts a language list into the sections of a picker: the multi-language entries, then every other
+ * language, each in the list order. Empty sections are left out; without `supports` every language is
+ * in the `language` section.
+ * @group Client
+ */
+export function groupLanguages(list: TLanguageList): TLanguageGroup[] {
+  const codes = Object.keys(list.result)
+  const supports = Object.entries(list.supports ?? {}).filter(([code]) => code in list.result)
+  const supported = new Map(supports.map(([code, replaced]) => [code, new Set(replaced)]))
+  const entry = (code: string): TLanguageEntry => ({
+    code,
+    label: list.result[code],
+    replaces: codes
+      .filter((replaced) => supported.get(code)?.has(replaced))
+      .map((replaced) => ({ code: replaced, label: list.result[replaced] })),
+  })
+  const groups: TLanguageGroup[] = [
+    { id: "composite", entries: codes.filter((code) => supported.has(code)).map(entry) },
+    { id: "language", entries: codes.filter((code) => !supported.has(code)).map(entry) },
+  ]
+  return groups.filter((group) => group.entries.length > 0)
 }
 
 /**

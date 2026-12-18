@@ -9,6 +9,7 @@ import {
   RangeMenuItem,
   SelectMenuItem,
   SubMenuItem,
+  TileGridMenuItem,
 } from "@/iink"
 
 import { asCanvas, createCanvasMock } from "../../__mocks__/createCanvasMock"
@@ -172,6 +173,7 @@ describe("createMenuItemInstance", () => {
     ["colorlist", { type: "colorlist", id: "cl", colors: [], fill: true, onChange: jest.fn() }, ColorListMenuItem],
     ["range", { type: "range", id: "r", min: 0, max: 1, step: 1, onChange: jest.fn() }, RangeMenuItem],
     ["fileinput", { type: "fileinput", id: "fi", action: jest.fn() }, FileInputMenuItem],
+    ["tilegrid", { type: "tilegrid", id: "tg", sections: [], onChange: jest.fn() }, TileGridMenuItem],
   ])("should create a %s config as %p", (_type, config, expectedClass) => {
     const item = createMenuItemInstance(config as TAllMenuItems, asCanvas(canvas))
     expect(item).toBeInstanceOf(expectedClass)

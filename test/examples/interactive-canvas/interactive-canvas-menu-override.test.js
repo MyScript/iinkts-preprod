@@ -78,7 +78,7 @@ test.describe("Interactive ink canvas menu items and overrides", { tag: "@touch"
 
     await page.locator(locator.menu.action.triggerBtn).click()
     await page.locator(locator.menu.action.language.trigger).click()
-    await page.locator(locator.menu.action.language.inputSelect).selectOption({ value: "fr_FR" })
+    await page.locator(locator.menu.action.language.tile("fr_FR")).click()
 
     // An item the example labels, a built-in label it overrides, and a built-in one
     await expect(page.locator("#download-png")).toHaveAttribute("title", "Télécharger en PNG")

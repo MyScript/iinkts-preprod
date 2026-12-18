@@ -33,7 +33,10 @@ export default {
       clearBtn: "#ms-menu-action-clear",
       language: {
         trigger: "#ms-menu-action-language-trigger",
-        inputSelect: "#ms-menu-action-language-input"
+        grid: "#ms-menu-action-language-input",
+        filter: "#ms-menu-action-language-input-filter",
+        close: "#ms-menu-action-language .ms-menu-sheet-close",
+        tile: (code) => `#ms-menu-action-language-input [data-value="${code}"]`
       },
       export: {
         triggerBtn: "#ms-menu-action-export-trigger",

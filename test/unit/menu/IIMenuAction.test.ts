@@ -8,7 +8,8 @@ import { StubMenuItem } from "../helpers"
 describe("IIMenuAction.ts", () => {
   global.fetch = jest.fn(() =>
     Promise.resolve({
-      json: () => Promise.resolve({ result: { fr: "fr_FR" } }),
+      ok: true,
+      json: () => Promise.resolve({ result: { fr_FR: "Français" } }),
     })
   ) as jest.Mock
   Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, value: 500 })
@@ -110,14 +111,12 @@ describe("IIMenuAction.ts", () => {
       canvas.layers.ui.root.querySelector("#ms-menu-action-clear")?.dispatchEvent(pointerEvt)
       expect(canvas.clear).toHaveBeenCalled()
     })
-    test("should call canvas.updateRecognitionConfiguration on change", () => {
+    test("should call canvas.updateRecognitionConfiguration when a language is picked", async () => {
       expect(canvas.updateRecognitionConfiguration).not.toHaveBeenCalled()
       canvas.tool = CanvasTool.Select
-      const changeEvt = new ChangeEventMock({
-        target: { value: "fr_FR" } as unknown as HTMLInputElement,
-      })
-      canvas.layers.ui.root.querySelector("#ms-menu-action-language-input")?.dispatchEvent(changeEvt)
-      expect(canvas.updateRecognitionConfiguration).toHaveBeenCalled()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      canvas.layers.ui.root.querySelector<HTMLElement>('#ms-menu-action-language-input [data-value="fr_FR"]')?.click()
+      expect(canvas.updateRecognitionConfiguration).toHaveBeenCalledWith({ lang: "fr_FR" })
     })
     test("should call canvas.undo on pointerup", () => {
       expect(canvas.undo).not.toHaveBeenCalled()

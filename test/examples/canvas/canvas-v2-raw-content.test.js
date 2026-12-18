@@ -37,14 +37,44 @@ test.describe('Ink Canvas v2 Raw Content', () => {
       writeStrokes(page, line.strokes)
     ])
     expect(request.postDataJSON().configuration.lang).toEqual('mul_Latn')
-    await expect(page.locator('#language')).toHaveValue('mul_Latn')
+    await expect(page.locator('#language-grid [data-value="mul_Latn"]')).toHaveAttribute('aria-checked', 'true')
   })
 
   test('should list the Seq2Seq Chinese languages first', async ({ page }) => {
-    await expect(page.locator('#language option').nth(3)).toBeAttached()
-    const codes = await page.locator('#language option').evaluateAll((options) => options.map((o) => o.value))
+    const tiles = page.locator('#language-grid [role="radio"]')
+    await expect(tiles.nth(3)).toBeAttached()
+    const codes = await tiles.evaluateAll((elements) => elements.map((element) => element.dataset.value))
     expect(codes.slice(0, 3)).toEqual(['zh', 'zh_Hans', 'zh_Hant'])
     expect(codes).toContain('zh_CN')
+  })
+
+  test('should pick the language in a grid showing what the multi-language entries replace', async ({ page }) => {
+    // Servers before IIC-2346 do not tell which languages a multi-language entry replaces: added here
+    await page.route('**/availableLanguageList*', async (route) => {
+      const response = await route.fetch()
+      const json = await response.json()
+      json.supports = { mul_Latn: ['en_US', 'fr_FR'].filter((code) => code in json.result) }
+      await route.fulfill({ response, json })
+    })
+    await page.reload()
+    const grid = page.locator('#language-grid')
+    await grid.locator('.lg-trigger').click()
+    await expect(grid.locator('[data-value="mul_Latn"]')).toContainText('Français (France)')
+    await expect(grid.locator('[data-section="language"] [data-value="fr_FR"]')).toBeVisible()
+
+    await grid.locator('.lg-filter').fill('FRANCAIS')
+    await expect(grid.locator('[data-value="es_ES"]')).toBeHidden()
+
+    const [request] = await Promise.all([
+      page.waitForRequest((req) => req.url().includes('/api/v4.0/iink/recognize') && req.method() === 'POST'),
+      (async () => {
+        await grid.locator('[data-value="fr_FR"]').click()
+        await expect(grid.locator('.lg-panel')).toBeHidden()
+        await writeStrokes(page, line.strokes)
+      })(),
+    ])
+    expect(request.postDataJSON().configuration.lang).toEqual('fr_FR')
+    await expect(grid.locator('.lg-trigger')).toHaveText('Français (France)')
   })
 
   test.describe('Request sent', () => {
