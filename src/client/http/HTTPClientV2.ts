@@ -11,7 +11,7 @@ import type {
   TRawContentConfiguration,
   TTextConfiguration,
 } from "../recognition"
-import { eraserForServer } from "../recognition"
+import { dropCustomSkForServer, eraserForServer } from "../recognition"
 import { ensureServerVersion } from "../shared/infos"
 import { redactServerSecrets, serverUrl } from "../shared/ServerConfiguration"
 import type { TRecognitionStroke, TWireStroke } from "../shared/StrokeSerializer"
@@ -118,6 +118,7 @@ export class HTTPClientV2 {
       delete this.configuration.recognition.export.jiix.text.lines
     }
     this.adaptEraserToServer(version)
+    this.adaptCustomSkToServer(version)
     return postRecognition({ url: this.url, server: this.configuration.server, accept: mimeType, data })
   }
 
@@ -128,6 +129,17 @@ export class HTTPClientV2 {
       if (conf.eraser) {
         conf.eraser = eraserForServer(conf.eraser, version)
       }
+    }
+  }
+
+  /** `custom-sk` left out for a server older than 4.6.0, which ignores it */
+  protected adaptCustomSkToServer(version: string): void {
+    const { text, math } = this.configuration.recognition
+    if (dropCustomSkForServer([text.configuration, math], version)) {
+      this.logger.warn(
+        "adaptCustomSkToServer",
+        `custom-sk not sent: server ${version} does not support it, 4.6.0+ does`
+      )
     }
   }
 

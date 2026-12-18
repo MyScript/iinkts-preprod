@@ -66,6 +66,51 @@ describe("HTTPClientV2.ts", () => {
     expect(sentBody.configuration.text.eraser).toEqual(eraser)
   })
 
+  describe("custom-sk", () => {
+    const customSk = { type: "Enabled Subset" as const, content: "elo" }
+    const sendWith = async (version: string, type: TRecognitionTypeV2) => {
+      const model = new Model(width, height)
+      model.initCurrentStroke({ dt: 1, p: 1, x: 1, y: 1 }, "pen", DefaultPenStyle)
+      model.endCurrentStroke({ dt: 10, p: 1, x: 100, y: 1 })
+      const newConf: THTTPClientV2Configuration = structuredClone(DefaultHTTPClientV2Configuration)
+      newConf.server = {
+        ...newConf.server,
+        host: "custom-sk-test",
+        applicationKey: "app",
+        hmacKey: "hmac",
+        version,
+      }
+      newConf.recognition.type = type
+      newConf.recognition.text.configuration = { "custom-sk": customSk }
+      newConf.recognition.math["custom-sk"] = customSk
+      const rr = new HTTPClientV2(newConf)
+      rr["logger"].warn = jest.fn()
+      await rr.send(model.symbols)
+      const request = fetchMock.mock.calls[0][0] as Request
+      return { rr, sentBody: await request.clone().json() }
+    }
+
+    test("should send the text custom-sk to a server from 4.6.0", async () => {
+      const { rr, sentBody } = await sendWith("4.6.0", "TEXT")
+      expect(sentBody.configuration.text.configuration["custom-sk"]).toEqual(customSk)
+      expect(rr["logger"].warn).not.toHaveBeenCalled()
+    })
+
+    test("should send the math custom-sk to a server from 4.6.0", async () => {
+      const { sentBody } = await sendWith("4.6.0", "MATH")
+      expect(sentBody.configuration.math["custom-sk"]).toEqual(customSk)
+    })
+
+    test.each(["TEXT", "MATH"] as const)(
+      "should leave the %s custom-sk out for a server below 4.6.0, and warn",
+      async (type) => {
+        const { rr, sentBody } = await sendWith("4.5.4", type)
+        expect(JSON.stringify(sentBody)).not.toContain("custom-sk")
+        expect(rr["logger"].warn).toHaveBeenCalledWith("adaptCustomSkToServer", expect.stringContaining("4.5.4"))
+      }
+    )
+  })
+
   test.each([
     { version: "4.5.4", lang: "en_US" },
     { version: "4.6.0", lang: "mul_Latn" },

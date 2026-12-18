@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="HandheldFriendly" content="true" />
+    <title>Ink Canvas v2 Text Custom SK</title>
+    <link rel="stylesheet" href="../assets/style/reset.css" />
+    <link rel="stylesheet" href="../assets/style/components.css" />
+    <link rel="stylesheet" href="../assets/style/examples.css" />
+    <link rel="stylesheet" href="../assets/style/inputs.css" />
+    <link rel="stylesheet" href="../assets/style/panel.css" />
+    <link rel="stylesheet" href="../components/code-viewer/code-viewer.css" />
+    <script src="../assets/js/theme-init.js"></script>
+</head>
+
+  <body>
+    <header class="header-main">
+      <button id="panelToggleBtn" class="btn-panel-toggle" aria-expanded="false" aria-controls="info-panel">
+        💡 Info
+      </button>
+      <button id="showModalBtn" class="btn-keys">
+        API Keys
+      </button>
+      <h1 class="header-title">
+        Ink Canvas v2 Text Custom SK
+      </h1>
+    </header>
+
+    <nav class="flex-container gap between">
+      <div class="flex-container wrap gap">
+        <button id="clear" class="nav-btn btn-fab-mini btn-lightBlue" disabled>
+          <img src="../assets/img/clear.svg" />
+        </button>
+        <button id="undo" class="nav-btn btn-fab-mini btn-lightBlue" disabled>
+          <img src="../assets/img/undo.svg" />
+        </button>
+        <button id="redo" class="nav-btn btn-fab-mini btn-lightBlue" disabled>
+          <img src="../assets/img/redo.svg" />
+        </button>
+      </div>
+      <select id="language"></select>
+    </nav>
+
+    <div class="ex-page-layout">
+      <aside id="custom-sk-panel" class="ex-panel">
+        <p class="ex-panel-heading">Filter characters through a subset knowledge</p>
+        <p class="ex-panel-intro">
+          A custom subset knowledge (SK) restricts the characters the recognizer can return,
+          for a field that only takes digits or a code made of a few letters.
+          It is set inline in <code>recognition.text.configuration["custom-sk"]</code>,
+          without uploading a resource to the server.
+        </p>
+
+        <div class="ex-panel-divider"></div>
+
+        <div class="ex-panel-item">
+          <div class="flex-container gap between">
+            <label class="ex-panel-item-label" for="customSkEnabled">Filter characters</label>
+            <label class="toggle">
+              <input type="checkbox" id="customSkEnabled" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <label class="ex-panel-item-desc" for="customSkContent">Characters allowed</label>
+          <input type="text" id="customSkContent" value="0123456789" />
+        </div>
+
+        <div class="ex-panel-hint">
+          Write a word, then turn the filter on: the same strokes are recognized again, with
+          only the allowed characters. Needs iink server 4.6+; an older server does not get
+          the filter, and a warning is logged in the console.
+        </div>
+
+        <div class="ex-panel-divider"></div>
+
+        <p class="ex-panel-subtitle">Recognized text</p>
+        <div id="result"></div>
+      </aside>
+
+      <div id="rootEl"></div>
+    </div>
+
+    <script type="module">
+      import { getAvailableLanguageList, Canvas } from "../../dist/iink.esm.js"
+      import { ModalCanvasOptions } from "../components/modal/modalCanvasOptions.js"
+      const rootElement = document.getElementById("rootEl")
+      const resultElement = document.getElementById("result")
+      const languageElement = document.getElementById("language")
+      const clearElement = document.getElementById("clear")
+      const undoElement = document.getElementById("undo")
+      const redoElement = document.getElementById("redo")
+      const showModalBtn = document.getElementById("showModalBtn")
+      const customSkEnabledElement = document.getElementById("customSkEnabled")
+      const customSkContentElement = document.getElementById("customSkContent")
+
+      const panelToggleBtn = document.getElementById('panelToggleBtn');
+      const customSkPanel = document.getElementById('custom-sk-panel');
+      panelToggleBtn.addEventListener('click', () => {
+        const open = customSkPanel.classList.toggle('open')
+        panelToggleBtn.setAttribute('aria-expanded', open)
+      })
+
+      let canvas
+
+      clearElement.addEventListener("click", async () => {
+        canvas?.clear()
+      })
+
+      undoElement.addEventListener("click", () => {
+        canvas?.undo()
+      })
+
+      redoElement.addEventListener("click", () => {
+        canvas?.redo()
+      })
+      const canvasOptions = {
+        configuration: {
+          recognition: {
+            type: "TEXT",
+            lang: "en_US",
+            export: {
+              jiix: {
+                ranges: true,
+                "bounding-box": true,
+              },
+            },
+            text: {
+              mimeTypes: ["text/plain"],
+              configuration: {},
+            },
+          },
+        },
+      }
+      let languageList
+
+      showModalBtn.addEventListener("click", () => {
+        ModalCanvasOptions.show(loadCanvas, canvasOptions)
+      })
+
+      /**
+       * Sets or removes the subset knowledge, then recognizes the strokes already written again
+       */
+      async function applyCustomSk() {
+        const content = customSkContentElement.value
+        const textConfiguration = canvasOptions.configuration.recognition.text.configuration
+        if (customSkEnabledElement.checked && content) {
+          textConfiguration["custom-sk"] = { type: "Enabled Subset", content }
+        } else {
+          delete textConfiguration["custom-sk"]
+        }
+        const strokes = canvas?.model.strokes ?? []
+        await loadCanvas(canvasOptions)
+        if (strokes.length) {
+          const exports = await canvas.importStrokes(strokes)
+          resultElement.innerHTML = exports?.["text/plain"] || ""
+        }
+      }
+
+      customSkEnabledElement.addEventListener("change", applyCustomSk)
+      customSkContentElement.addEventListener("change", () => {
+        if (customSkEnabledElement.checked) applyCustomSk()
+      })
+
+      languageElement.addEventListener("change", (e) => {
+        canvasOptions.configuration.recognition.lang = e.target.value
+        loadCanvas(canvasOptions)
+      })
+
+      async function loadCanvas(options) {
+        resultElement.innerHTML = ""
+        await canvas?.destroy()
+
+        if (!languageList) {
+          const currentLanguage = options.configuration.recognition.lang
+          languageList = await getAvailableLanguageList(
+            { server: options.configuration.server },
+            { endpoint: "recognize", contentType: "Text" }
+          )
+          Object.keys(languageList.result).forEach(function (key) {
+            const selected = currentLanguage === key
+            languageElement.options[languageElement.options.length] =
+              new Option(languageList.result[key], key, selected, selected)
+          })
+        }
+
+        /**
+         * get canvas instance from type
+         * @param {Element} The DOM element to attach the ink paper
+         * @param {Object} The Canvas parameters
+         */
+        canvas = await Canvas.load(rootElement, "INK_V2", options)
+
+        canvas.event.addEventListener("changed", (event) => {
+          undoElement.disabled = !event.detail.canUndo
+          redoElement.disabled = !event.detail.canRedo
+          clearElement.disabled = !event.detail.canClear
+        })
+
+        canvas.event.addEventListener("exported", (event) => {
+          resultElement.innerHTML = event.detail?.["text/plain"] || ""
+        })
+      }
+
+      ModalCanvasOptions.initConfiguration(loadCanvas, canvasOptions)
+
+      /**
+       * We expose these objects to the window use it in test
+       */
+      window.canvasOptions = canvasOptions
+      window.loadCanvas = loadCanvas
+    </script>
+    <script type="module" src="../components/code-viewer/code-viewer.js"></script>
+    <script src="../assets/js/theme.js"></script>
+</body>
+</html>

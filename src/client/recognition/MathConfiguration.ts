@@ -1,3 +1,4 @@
+import type { TCustomSubsetKnowledgeHolder } from "./CustomSubsetKnowledge"
 import type { TEraserConfiguration } from "./EraserConfiguration"
 import { DefaultEraserConfiguration } from "./EraserConfiguration"
 import type { TMarginConfiguration } from "./MarginConfiguration"
@@ -78,7 +79,7 @@ export const DefaultMathUndoRedoConfiguration: TMathUndoRedoConfiguration = {
 /**
  * @group Client
  */
-export type TMathConfiguration = {
+export type TMathConfiguration = TCustomSubsetKnowledgeHolder & {
   mimeTypes: ("application/x-latex" | "application/mathml+xml" | "application/vnd.myscript.jiix")[]
   solver?: TSolverConfiguration
   margin: TMarginConfiguration

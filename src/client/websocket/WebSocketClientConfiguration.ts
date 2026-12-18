@@ -5,6 +5,7 @@ import { LATIN_LANGUAGE } from "../language"
 import {
   DefaultSolverConfiguration,
   type TAutoVariableManagement,
+  type TCustomSubsetKnowledgeHolder,
   type TExportConfiguration,
   type TSolverConfiguration,
   type TTextConfConfiguration,
@@ -46,11 +47,15 @@ export type TRecognitionWebSocketConfiguration = {
     enable: boolean
     ignoreGestureStrokes: boolean
   }
-  math?: TSolverConfiguration & {
-    solver?: TSolverConfiguration & {
-      "auto-variable-management"?: TAutoVariableManagement
-    }
+  text?: {
+    configuration?: TTextConfConfiguration
   }
+  math?: TSolverConfiguration &
+    TCustomSubsetKnowledgeHolder & {
+      solver?: TSolverConfiguration & {
+        "auto-variable-management"?: TAutoVariableManagement
+      }
+    }
 }
 
 /**

@@ -1,3 +1,4 @@
+import type { TCustomSubsetKnowledgeHolder } from "./CustomSubsetKnowledge"
 import type { TEraserConfiguration } from "./EraserConfiguration"
 import { DefaultEraserConfiguration } from "./EraserConfiguration"
 import type { TMarginConfiguration } from "./MarginConfiguration"
@@ -25,7 +26,7 @@ export const DefaultTextGuidesConfigurationV2: TTextGuidesConfigurationV2 = {
 /**
  * @group Client
  */
-export type TTextHTTPClientV2ConfConfiguration = {
+export type TTextHTTPClientV2ConfConfiguration = TCustomSubsetKnowledgeHolder & {
   customResources?: string[]
   customLexicon?: string[]
   addLKText?: boolean
