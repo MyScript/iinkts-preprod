@@ -1980,6 +1980,55 @@ describe("WebSocketClient.ts", () => {
     })
   })
 
+  describe("custom-sk", () => {
+    const customSk = { type: "Enabled Subset" as const, content: "elo" }
+    let mockServer: ServerWebSocketMock
+    let wsClient: WebSocketClient
+    const startWith = async (version: string) => {
+      const conf = structuredClone(configuration)
+      conf.server.host = `custom-sk-test-${version}`
+      conf.server.version = version
+      conf.recognition.text = { configuration: { "custom-sk": customSk } }
+      conf.recognition.math = { "custom-sk": customSk }
+      wsClient = new WebSocketClient(conf)
+      wsClient["logger"].warn = jest.fn()
+      mockServer = new ServerWebSocketMock(wsClient.url)
+      mockServer.init()
+      await wsClient.init()
+      return JSON.parse(mockServer.getMessages("initSession")[0] as string)
+    }
+    afterEach(async () => {
+      await wsClient.destroy()
+      mockServer.close()
+    })
+
+    test("should start the session with the custom-sk on a server from 4.6.0", async () => {
+      const initSession = await startWith("4.6.0")
+
+      expect(initSession.configuration.text.configuration["custom-sk"]).toEqual(customSk)
+      expect(initSession.configuration.math["custom-sk"]).toEqual(customSk)
+      expect(wsClient["logger"].warn).not.toHaveBeenCalled()
+    })
+
+    test("should start the session without the custom-sk on a server below 4.6.0, and warn", async () => {
+      const initSession = await startWith("4.5.4")
+
+      expect(JSON.stringify(initSession)).not.toContain("custom-sk")
+      expect(wsClient["logger"].warn).toHaveBeenCalledWith("adaptCustomSkToServer", expect.stringContaining("4.5.4"))
+    })
+
+    test("should leave the custom-sk out of a configuration change on a server below 4.6.0", async () => {
+      await startWith("4.5.4")
+      wsClient.send = jest.fn(async () => {
+        setTimeout(() => wsClient["manageConfigurationChanged"]())
+      })
+
+      await wsClient.changeConfiguration({ recognition: { text: { configuration: { "custom-sk": customSk } } } })
+
+      expect(JSON.stringify(jest.mocked(wsClient.send).mock.calls[0][0])).not.toContain("custom-sk")
+    })
+  })
+
   describe("importPackage", () => {
     const conf = structuredClone(configuration)
     conf.server.host = "import-package-test"
@@ -2315,6 +2364,17 @@ describe("WebSocketClient.ts", () => {
     afterEach(async () => {
       await wsClient.destroy()
       mockServer.close()
+    })
+
+    test("should resolve an export asked while the session closes, which is not sent", async () => {
+      await wsClient.init()
+      const closing = wsClient.close(1000, "new-session")
+
+      const exported = await wsClient.export()
+      await closing
+
+      expect(exported).toEqual({})
+      expect(mockServer.getMessages("export")).toHaveLength(0)
     })
 
     test("should send export", async () => {

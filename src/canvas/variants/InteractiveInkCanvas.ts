@@ -558,29 +558,41 @@ export class InteractiveInkCanvas extends AbstractCanvas {
     return this.#recognitionUpdate
   }
 
+  /**
+   * Whether the override needs a new session: the server reads the language and the `custom-sk`
+   * only when a session starts, a `changeConfiguration` leaves them as they were
+   */
+  #needsNewSession(override: TPartialDeep<TRecognitionWebSocketConfiguration>): boolean {
+    const isLangChanged = !!override.lang && override.lang !== this.configuration.recognition.lang
+    const isCustomSkChanged = [override.text?.configuration, override.math].some(
+      (conf) => !!conf && "custom-sk" in conf
+    )
+    return isLangChanged || isCustomSkChanged
+  }
+
   async #applyPendingRecognitionOverride(): Promise<void> {
     const override = this.#pendingRecognitionOverride ?? {}
     this.#pendingRecognitionOverride = undefined
     const snapshot = structuredClone(this.configuration.recognition)
     const wasReadOnly = this.readOnly
     // Read before overrideDeep: afterwards the override's lang always equals the configured one
-    const isLangChanged = !!override.lang && override.lang !== this.configuration.recognition.lang
+    const needsNewSession = this.#needsNewSession(override)
     try {
       this.logger.info("updateRecognitionConfiguration", { override })
       this.readOnly = true
       overrideDeep(this.configuration.recognition, override)
       // A new session resends every stroke, which can take seconds: show the canvas is busy
-      if (isLangChanged) {
+      if (needsNewSession) {
         this.layers.showVeil()
       }
-      await this.#resynchronizeSession(isLangChanged)
+      await this.#resynchronizeSession(needsNewSession)
       // The UI follows the recognition language only once the server accepted it
       this.i18n.setLanguage(this.configuration.recognition.lang)
     } catch (error) {
       this.configuration.recognition = snapshot
       this.#reportAndThrow("updateRecognitionConfiguration", error)
     } finally {
-      if (isLangChanged) {
+      if (needsNewSession) {
         this.layers.hideVeil()
       }
       this.readOnly = wasReadOnly
@@ -600,6 +612,8 @@ export class InteractiveInkCanvas extends AbstractCanvas {
     this.model.invalidateExports()
     if (needNewSession) {
       await this.session.replay()
+      // An export of the previous session, still in flight, may have landed while this one opened
+      this.model.invalidateExports()
     } else {
       await this.client.changeConfiguration(this.configuration)
     }

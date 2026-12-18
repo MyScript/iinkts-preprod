@@ -1191,6 +1191,39 @@ describe("InteractiveInkCanvas.ts", () => {
       expect(canvas.client.newSession).not.toHaveBeenCalled()
     })
 
+    test.each([
+      {
+        name: "text custom-sk set",
+        partial: { text: { configuration: { "custom-sk": { type: "Enabled Subset" as const, content: "elo" } } } },
+      },
+      { name: "text custom-sk removed", partial: { text: { configuration: { "custom-sk": undefined } } } },
+      {
+        name: "math custom-sk set",
+        partial: { math: { "custom-sk": { type: "Enabled Subset" as const, content: "0123456789" } } },
+      },
+    ])(
+      "should open a new session for the $name, which the server reads only when a session starts",
+      async ({ partial }) => {
+        const canvas = await buildCanvas()
+
+        await canvas.updateRecognitionConfiguration(partial)
+
+        expect(canvas.client.newSession).toHaveBeenCalledWith(canvas.configuration)
+        expect(canvas.client.changeConfiguration).not.toHaveBeenCalled()
+      }
+    )
+
+    test("should drop an export of the previous session that lands while the new one opens", async () => {
+      const canvas = await buildCanvas()
+      canvas.client.newSession = jest.fn(async () => {
+        canvas.model.mergeExport({ "text/plain": "recognized by the previous session" })
+      })
+
+      await canvas.updateRecognitionConfiguration({ lang: "fr_FR" })
+
+      expect(canvas.model.exports?.["text/plain"]).toBeUndefined()
+    })
+
     test("should change the configuration of the current session when the language is the current one", async () => {
       const canvas = await buildCanvas()
       const lang = canvas.configuration.recognition.lang

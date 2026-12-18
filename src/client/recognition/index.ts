@@ -1,4 +1,5 @@
 export * from "./ConvertionConfiguration"
+export * from "./CustomSubsetKnowledge"
 export * from "./DiagramConfiguration"
 export * from "./EraserConfiguration"
 export * from "./ExportConfiguration"

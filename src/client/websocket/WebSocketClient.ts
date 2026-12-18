@@ -17,6 +17,7 @@ import { createPingWorker } from "@/worker"
 import { parseExportedJIIX, type TExport } from "../jiix/JIIX"
 import type { TJIIXMathElement } from "../jiix/JIIXMath"
 import { langForServer } from "../language"
+import { dropCustomSkForServer } from "../recognition"
 import { ClientError, mapCloseCodeToMessage, mapErrorCodeToMessage } from "../shared/ClientError"
 import { ClientEvent } from "../shared/ClientEvent"
 import { resolveHmac } from "../shared/HmacAuth"
@@ -629,6 +630,7 @@ export class WebSocketClient {
     }
     const { recognition, server } = this.configuration
     recognition.lang = langForServer(recognition.lang, server.version)
+    this.adaptCustomSkToServer()
     if (this.packageImport) {
       if (this.lostSession) {
         this.lostSession.packageTried = true
@@ -641,6 +643,17 @@ export class WebSocketClient {
       iinkSessionId: this.sessionId,
       ...this.sessionStartFields(),
     })
+  }
+
+  /** `custom-sk` left out for a server older than 4.6.0, which ignores it; kept while the version is unknown */
+  protected adaptCustomSkToServer(): void {
+    const { recognition, server } = this.configuration
+    if (server.version && dropCustomSkForServer([recognition.text?.configuration, recognition.math], server.version)) {
+      this.logger.warn(
+        "adaptCustomSkToServer",
+        `custom-sk not sent: server ${server.version} does not support it, 4.6.0+ does`
+      )
+    }
   }
 
   /** Fields of the messages starting a session; serverSideRecovery only when off, unknown to older servers */
@@ -859,6 +872,7 @@ export class WebSocketClient {
 
   async changeConfiguration(config: TPartialDeep<TWebSocketClientConfiguration>): Promise<void> {
     this.mergeConfiguration(config)
+    this.adaptCustomSkToServer()
     await this.send({ type: "changeConfiguration", configuration: this.configuration.recognition })
     return this.waitForAnswer<void>("configurationChanged", undefined).promise
   }
@@ -1272,8 +1286,13 @@ export class WebSocketClient {
 
   protected async sendExport(requestedMimeTypes?: string[]): Promise<TExport> {
     const mimeTypes: string[] = requestedMimeTypes || this.mimeTypes.slice()
-    await this.send({ type: "export", partId: this.currentPartId, mimeTypes })
     const none: TExport = {}
+    // send() drops a message asked during a deliberate close: no answer would come, as for an export close() settled
+    if (this.closingPromise) {
+      await this.closingPromise
+      return none
+    }
+    await this.send({ type: "export", partId: this.currentPartId, mimeTypes })
     const deferreds = mimeTypes.map((mt) => this.waitForAnswer(`export:${mt}`, none))
     const exports = await Promise.all(deferreds.map((deferred) => deferred.promise))
     return Object.assign({}, ...exports)
