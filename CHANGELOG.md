@@ -55,11 +55,19 @@ Full record: [changelog/5.1.0.md](changelog/5.1.0.md)
 - **behaviour** surround gesture draws one decorator around the whole enclosed set; decorator gestures now decorate math; converting math keeps its decorators · [details](changelog/5.1.0.md#surround-gesture-decorates-the-enclosed-set)
 - **behaviour** Decorator context menu acts on every selected stroke, text and math in one undo step; **type** `DecoratorContextMenu.symbolsDecorable` returns `TDecorable[]`, `hasSingleMathSymbol` removed · [details](changelog/5.1.0.md#decorator-context-menu-on-strokes-texts-and-maths)
 - **behaviour** `MathDiagnosticMessages` maps a code to its severity only, read the text with `getMathDiagnosticMessage(code, i18n?)`; built-in list labels are translation keys · [details](changelog/5.1.0.md#ui-translations)
-- **behaviour** Language menu moves into the action dropdown (`LanguageMenuAction` extends `SubMenuItem`, select id `ms-menu-action-language-input`); action bar order: Convert, Undo/Redo, Clear · [details](changelog/5.1.0.md#narrower-action-bar)
+- **behaviour** Language menu moves into the action dropdown (`LanguageMenuAction` extends `SubMenuItem`, `#ms-menu-action-language-input` is the tile grid); action bar order: Convert, Undo/Redo, Clear · [details](changelog/5.1.0.md#narrower-action-bar)
 - **behaviour** the `CAPTURE` layer is a `<canvas>`, no longer an `<svg>`: `[data-layer="CAPTURE"]` still matches it, `svg[data-layer="CAPTURE"]` does not; **type** `SVGRenderer.drawCurrentSymbol` returns nothing; **subclass** `AbstractWriterManager.start()`/`continue()` draw on that layer, once per frame · [details](changelog/5.1.0.md#low-latency-ink-interactive_ink-ink_v2)
 - **behaviour** menus refresh themselves from the canvas events, once per frame; `tool-changed` also fires when the write tool changes; `updateLayerUI()` no longer refreshes the menus · [details](changelog/5.1.0.md#menus-follow-the-canvas-events)
 - **behaviour** a math solver request the server answers with an error rejects with a `MathSolverError` (`code`, `action`, `blockId`, `serverMessage`) instead of resolving `undefined`; a server whose certificate does not enable the symbolic solver gets an explicit message (`ClientError.SYMBOLIC_SOLVER_NOT_LICENSED`) · [details](changelog/5.1.0.md#math-solver-errors-reject)
 - **behaviour** a reorder is recorded as an `updated` pair (the symbol's `index` before and after); **type** `TIIHistoryChanges.order` removed; `SVGRenderer.changeOrderSymbol` removed, the renderer places every element by its `index`; symbols replacing others (gesture, conversion, `replaceSymbols`) take the place of what they replace instead of going on top · [details](changelog/5.1.0.md#stacking-order-on-the-symbol-interactive_ink)
+- **behaviour** `recognition.lang` is `mul_Latn` by default on INTERACTIVE_INK and on INK_V2 in Raw Content (was `en_US`); set `en_US` to keep the former recognition · [details](changelog/5.1.0.md#latin-by-default-in-raw-content-interactive_ink-ink_v2)
+- **behaviour** the language menu is a tile grid instead of a `<select>`; **subclass** `LanguageMenuAction.loadLanguages()` takes no argument and fills `grid`, the private `select` is gone · [details](changelog/5.1.0.md#language-picker-as-a-tile-grid-interactive_ink)
+- **behaviour** `configuration.server.serverSideRecovery` is `false` by default: the server no longer autosaves the session, the client snapshots replace it; set it to `true` to keep the server recovery · [details](changelog/5.1.0.md#resume-automatically-once-the-server-session-expired)
+- **behaviour** the session is saved in the browser (IndexedDB) by default: content written in a canvas stays in the browser storage of the page's origin; `configuration.persistence.storage: false` turns it off · [details](changelog/5.1.0.md#resume-after-reloading-the-page-browser-storage)
+- **behaviour** `DefaultEraserConfiguration` is empty, no eraser option is sent unless set; **type** `TEraserConfiguration["erase-precisely"]` is optional · [details](changelog/5.1.0.md#erase-policy-interactive_ink_ssr-ink_v2)
+- **behaviour** `clear()` keeps locked symbols · [details](changelog/5.1.0.md#lock-symbols-interactive_ink)
+- **behaviour** Ctrl+C and Ctrl+X on the canvas empty the system clipboard (secure contexts only) · [details](changelog/5.1.0.md#images-interactive_ink)
+- **type** `TSymbol` gains `TImage` and `SymbolType` gains `Image`; `TExportFormat` and `TDownloadFormat` gain `"session"`: an exhaustive `switch` over them has one more case · [details](changelog/5.1.0.md#images-interactive_ink)
 - **type** symbol type guards (`isStroke`, `isText`, `ShapeUtil.isCircleShape`…) and `cloneSymbol` are generic: a read-only symbol stays read-only once narrowed; **subclass** `IIWriterManager.updateCurrentSymbolShape(shape, pointer)` / `updateCurrentSymbolEdge(edge, pointer)` · [details](changelog/5.1.0.md#generic-symbol-type-guards)
 - **type** `TInteractiveInkCanvas` and `TInkCanvas` are derived from their class and carry all its public members; new `TPenStyleAccessor` · [details](changelog/5.1.0.md#canvas-types-derived-from-their-class)
 
@@ -80,15 +88,19 @@ Full record: [changelog/5.1.0.md](changelog/5.1.0.md)
 - A stroke read back from a `.iinkts` session, the browser storage or `createSymbols` lost its group and its lock (`groupId`, `locked`) · [details](changelog/5.1.0.md#bug-fixes)
 - A restored session converted nothing until something was written: its strokes lost their block type (`jiixBlockType`) · [details](changelog/5.1.0.md#bug-fixes)
 - A converted edge read back from a session lost its anchors: moving a shape no longer dragged the arrows connected to it · [details](changelog/5.1.0.md#bug-fixes)
+
 **Canvas**
 - The error message of INK_V2 could not be closed: clicking it drew a stroke that raised the same error again · [details](changelog/5.1.0.md#bug-fixes)
+- `InteractiveInkCanvas.destroy()` left up to three timers armed: the menu update and `ui-updated` event after a selection change, the stroke recognition and the export retry ran on the destroyed canvas · [details](changelog/5.1.0.md#bug-fixes)
 
 **Rendering**
 - A symbol scrolled out of view then back in came back on top of the others: a picture imported under the ink covered it after a pan · [details](changelog/5.1.0.md#bug-fixes)
 
 **Gestures**
 - The insert gesture on converted text did nothing: the text was not split and the gesture stroke vanished · [details](changelog/5.1.0.md#bug-fixes)
-- `InteractiveInkCanvas.destroy()` left up to three timers armed: the menu update and `ui-updated` event after a selection change, the stroke recognition and the export retry ran on the destroyed canvas · [details](changelog/5.1.0.md#bug-fixes)
+
+**Conversion**
+- Converting math left on the page the strokes of a script written on a variable or a symbol (`F_{z}`): they were never tagged as math; they are now, and indexed, highlighted and found by search · [details](changelog/5.1.0.md#bug-fixes)
 
 # [v5.0.0](https://github.com/MyScript/iinkTS/tree/v5.0.0)
 
