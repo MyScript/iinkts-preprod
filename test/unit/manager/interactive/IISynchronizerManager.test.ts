@@ -180,10 +180,13 @@ describe("IISynchronizerManager.ts", () => {
       restoreRaf()
     })
 
-    test("should not yield at all when there are fewer elements than one chunk", async () => {
+    test("should not yield on a small document whose pass fits in the budget", async () => {
       const { manager, rafSpy, restoreRaf } = setup(3)
+      // A frozen clock: under the load of the whole suite, 3 elements took longer than the budget
+      const clock = jest.spyOn(performance, "now").mockReturnValue(0)
       await manager.synchronize()
       expect(rafSpy).not.toHaveBeenCalled()
+      clock.mockRestore()
       restoreRaf()
     })
 
