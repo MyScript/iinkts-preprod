@@ -156,34 +156,29 @@
           },
         },
         menu: {
+          style: { enable: false },
+          context: { enable: false },
+          tool: { write: true, move: false, select: false, erase: true, shape: false, edge: false },
           action: {
+            clear: false,
             language: false,
+            undoRedo: true,
+            zoom: false,
+            convert: false,
             gesture: false,
+            guide: false,
             snap: false,
+            math: true,
+            overlay: false,
+            selection: false,
             export: false,
             import: false,
-            convert: false,
-            math: true,
-            debug: false,
-            guide: false,
-            selection: false
+            minimap: false,
+            pen: false,
+            diagram: false,
+            search: false,
+            session: false,
           },
-          tool: {
-            write: true,
-            move: true,
-            select: true,
-            erase: true,
-            shape: false,
-            edge: false
-          },
-          style: false,
-          context: {
-            edit: false,
-            decorator: false,
-            reorder: false,
-            export: false,
-            convert: false,
-          }
         },
         math: {
           interaction: {
