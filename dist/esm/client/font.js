@@ -1,0 +1,2 @@
+import{getJSON as o}from"./shared/getJSON.js";import{assertServerConfig as t}from"./shared/ServerConfiguration.js";async function getAvailableFontList(e){if(t(e?.server,"Failed to get fonts"),!e?.recognition?.lang)throw new Error("Failed to get fonts: configuration.recognition.lang is required!");const{result:r}=await o(e.server,`font/google/language/${e.recognition.lang}`);return r.sort()}export{getAvailableFontList};
+//# sourceMappingURL=font.js.map

@@ -1,0 +1,2 @@
+import t from"../../assets/svg/translate.svg.js";import{ButtonMenuItem as e}from"../items/ButtonMenuItem.js";class ConvertMenuAction extends e{constructor(e,o="ms-menu-action"){super({type:"button",id:`${o}-convert`,label:e.i18n.t("menu.action.convert"),icon:t,action:t=>t.convert(),disabled:t=>!t.extractStrokesFromSymbols(t.model.symbols).length},e)}}export{ConvertMenuAction};
+//# sourceMappingURL=ConvertMenuAction.js.map

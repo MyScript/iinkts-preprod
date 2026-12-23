@@ -1,0 +1,2 @@
+import{VERSION as o}from"./components/version.js";import{HandlerList as r}from"./core/HandlerList.js";import{retryAfter as n,handleRetriesFor as t}from"./util/Retries.js";import{context as e}from"./util/context.js";const s={version:o,context:e,handlers:new r,document:function(o,r){return s.handlers.document(o,r)},handleRetriesFor:t,retryAfter:n,asyncLoad:null,asyncIsSynchronous:!1};export{s as mathjax};
+//# sourceMappingURL=mathjax.js.map

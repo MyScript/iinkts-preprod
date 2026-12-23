@@ -1,0 +1,2 @@
+import{AbstractMmlBaseNode as t}from"../MmlNode.js";class MathChoice extends t{get kind(){return"MathChoice"}get arity(){return 4}get notParent(){return!0}setInheritedAttributes(t,e,r,i){const h=e?0:Math.max(0,Math.min(r,2))+1,s=this.childNodes[h]||this.factory.create("mrow");this.parent.replaceChild(s,this),s.setInheritedAttributes(t,e,r,i)}}MathChoice.defaults=Object.assign({},t.defaults);export{MathChoice};
+//# sourceMappingURL=mathchoice.js.map

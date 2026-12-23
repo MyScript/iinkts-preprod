@@ -1,0 +1,2 @@
+import{SvgWrapper as o}from"../Wrapper.js";import{CommonTeXAtomMixin as t}from"../../common/Wrappers/TeXAtom.js";import{TeXAtom as e}from"../../../core/MmlTree/MmlNodes/TeXAtom.js";import{TEXCLASSNAMES as r}from"../../../core/MmlTree/MmlNode.js";const s=function(){var s;const m=t(o);return(s=class SvgTeXAtom extends m{toSVG(o){super.toSVG(o),this.adaptor.setAttribute(this.dom[0],"data-mjx-texclass",r[this.node.texClass])}}).kind=e.prototype.kind,s}();export{s as SvgTeXAtom};
+//# sourceMappingURL=TeXAtom.js.map

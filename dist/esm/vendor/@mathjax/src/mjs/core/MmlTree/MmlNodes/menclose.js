@@ -1,0 +1,2 @@
+import{AbstractMmlNode as e,TEXCLASS as s}from"../MmlNode.js";class MmlMenclose extends e{constructor(){super(...arguments),this.texclass=s.ORD}get kind(){return"menclose"}get arity(){return-1}get linebreakContainer(){return!0}setTeXclass(e){return e=this.childNodes[0].setTeXclass(e),this.updateTeXclass(this.childNodes[0]),e}}MmlMenclose.defaults=Object.assign(Object.assign({},e.defaults),{notation:"longdiv"});export{MmlMenclose};
+//# sourceMappingURL=menclose.js.map

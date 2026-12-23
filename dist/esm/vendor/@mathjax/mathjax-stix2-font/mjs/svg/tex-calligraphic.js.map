@@ -1,0 +1,1 @@
+{"version":3,"file":"tex-calligraphic.js","sources":["../../../../../../../node_modules/@mathjax/mathjax-stix2-font/mjs/svg/tex-calligraphic.js"],"sourcesContent":["export const texCalligraphic = {};\n//# sourceMappingURL=tex-calligraphic.js.map"],"names":["texCalligraphic"],"mappings":"AAAY,MAACA,EAAkB,CAAA","x_google_ignoreList":[0]}

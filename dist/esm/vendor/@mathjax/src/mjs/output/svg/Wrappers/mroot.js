@@ -1,0 +1,2 @@
+import{CommonMrootMixin as o}from"../../common/Wrappers/mroot.js";import{MmlMroot as t}from"../../../core/MmlTree/MmlNodes/mroot.js";import{SvgMsqrt as r}from"./msqrt.js";const e=function(){var e;const s=o(r);return(e=class SvgMroot extends s{addRoot(o,t,r,e){t.toSVG(o);const[s,m,n]=this.getRootDimens(r,e),c=t.getOuterBBox();return t.place(n*c.rscale,m),s}}).kind=t.prototype.kind,e}();export{e as SvgMroot};
+//# sourceMappingURL=mroot.js.map

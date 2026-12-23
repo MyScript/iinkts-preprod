@@ -1,0 +1,2 @@
+import{LoggerManager as t}from"../../logger/LoggerManager.js";class IIAbstractManager{canvas;logger;constructor(r,e){this.canvas=r,this.logger=t.getLogger(e),this.onInit&&this.onInit()}get model(){return this.canvas.model}get renderer(){return this.canvas.renderer}get client(){return this.canvas.client}get configuration(){return this.canvas.configuration}destroy(){this.onDestroy&&this.onDestroy()}}export{IIAbstractManager};
+//# sourceMappingURL=IIAbstractManager.js.map

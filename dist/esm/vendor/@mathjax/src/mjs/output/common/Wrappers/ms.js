@@ -1,0 +1,2 @@
+function CommonMsMixin(t){return class CommonMsMixin extends t{createText(t){const e=this.wrap(this.mmlText(t));return e.parent=this,e}constructor(t,e,s=null){super(t,e,s);const o=this.node.attributes,i=o.getList("lquote","rquote");"monospace"!==this.variant&&(o.isSet("lquote")||'"'!==i.lquote||(i.lquote="“"),o.isSet("rquote")||'"'!==i.rquote||(i.rquote="”")),this.childNodes.unshift(this.createText(i.lquote)),this.childNodes.push(this.createText(i.rquote))}}}export{CommonMsMixin};
+//# sourceMappingURL=ms.js.map

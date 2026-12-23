@@ -1,0 +1,2 @@
+class FontCache{constructor(t){this.cache=new Map,this.defs=null,this.localID="",this.nextID=0,this.jax=t}cachePath(t,a,s){const h="MJX-"+this.localID+(this.jax.font.getVariant(t).cacheID||"")+"-"+a;return this.cache.has(h)||(this.cache.set(h,s),this.jax.adaptor.append(this.defs,this.jax.svg("path",{id:h,d:s}))),h}clearLocalID(){this.localID=""}useLocalID(t=null){this.localID=(null==t?++this.nextID:t)+(""===t?"":"-")}clearCache(){this.cache=new Map,this.defs=this.jax.svg("defs")}getCache(){return this.defs}}export{FontCache};
+//# sourceMappingURL=FontCache.js.map

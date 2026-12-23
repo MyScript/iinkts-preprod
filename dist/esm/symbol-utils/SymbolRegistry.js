@@ -1,0 +1,2 @@
+const t=new class SymbolRegistryClass{#t=new Map;register(t){return this.#t.set(t.type,t),this}getUtil(t){return this.#t.get(t)}getUtilFor(t){const e=this.getUtil(t.type);if(!e)throw new Error(`No util is registered for type "${t.type}". Registered types: ${this.registeredTypes().join(", ")||"none"}.`);return e}has(t){return this.#t.has(t)}registeredTypes(){return[...this.#t.keys()]}};export{t as symbolRegistry};
+//# sourceMappingURL=SymbolRegistry.js.map
