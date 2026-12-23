@@ -69,8 +69,8 @@ export type TLanguageGroupId = "composite" | "language"
 export type TLanguageEntry = {
   code: string
   label: string
-  /** The languages a multi-language entry replaces, empty for any other */
-  replaces: { code: string; label: string }[]
+  /** The languages a multi-language entry covers, empty for any other */
+  covers: { code: string; label: string }[]
 }
 
 /**
@@ -90,13 +90,13 @@ export type TLanguageGroup = {
 export function groupLanguages(list: TLanguageList): TLanguageGroup[] {
   const codes = Object.keys(list.result)
   const supports = Object.entries(list.supports ?? {}).filter(([code]) => code in list.result)
-  const supported = new Map(supports.map(([code, replaced]) => [code, new Set(replaced)]))
+  const supported = new Map(supports.map(([code, covered]) => [code, new Set(covered)]))
   const entry = (code: string): TLanguageEntry => ({
     code,
     label: list.result[code],
-    replaces: codes
-      .filter((replaced) => supported.get(code)?.has(replaced))
-      .map((replaced) => ({ code: replaced, label: list.result[replaced] })),
+    covers: codes
+      .filter((covered) => supported.get(code)?.has(covered))
+      .map((covered) => ({ code: covered, label: list.result[covered] })),
   })
   const groups: TLanguageGroup[] = [
     { id: "composite", entries: codes.filter((code) => supported.has(code)).map(entry) },

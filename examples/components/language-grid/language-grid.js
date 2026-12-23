@@ -2,14 +2,14 @@
 /**
  * A language picker for pages that have no iinkTS menu: a button showing the current language, opening a
  * panel with a filter and a grid of tiles, the multi-language entries first with the languages they
- * replace, then every other language. Under 600px the panel covers the screen.
+ * cover, then every other language. Under 600px the panel covers the screen.
  *
  * The library is not imported here: the caller hands over the sections `groupLanguages` sorted the
  * language list into, so that the classification stays the library's.
  */
 
 /**
- * @typedef {{ code: string, label: string, replaces: { code: string, label: string }[] }} TLanguageEntry
+ * @typedef {{ code: string, label: string, covers: { code: string, label: string }[] }} TLanguageEntry
  * @typedef {{ id: "composite" | "language", entries: TLanguageEntry[] }} TLanguageGroup
  */
 
@@ -42,11 +42,11 @@ function detailsText(labels) {
  * @param {string} id
  */
 function createTile(entry, id) {
-  const tile = /** @type {HTMLButtonElement} */ (el("button", entry.replaces.length ? "lg-tile wide" : "lg-tile"))
+  const tile = /** @type {HTMLButtonElement} */ (el("button", entry.covers.length ? "lg-tile wide" : "lg-tile"))
   tile.type = "button"
   tile.setAttribute("role", "radio")
   tile.dataset.value = entry.code
-  const details = entry.replaces.map((replaced) => replaced.label)
+  const details = entry.covers.map((covered) => covered.label)
   tile.dataset.search = normalize([entry.code, entry.label, ...details].join(" "))
   const label = el("span", "lg-tile-label", entry.label)
   label.id = `${id}-label`

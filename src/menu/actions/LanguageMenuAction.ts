@@ -10,7 +10,7 @@ import { TileGridMenuItem } from "../items/TileGridMenuItem"
 /**
  * @group Menu
  * @remarks Menu action Language - picks the recognition language among the ones the server offers, in a grid of
- * tiles: the multi-language entries with the languages they replace, then every other language
+ * tiles: the multi-language entries with the languages they cover, then every other language
  */
 export class LanguageMenuAction extends SubMenuItem {
   protected grid?: TileGridMenuItem
@@ -123,8 +123,8 @@ export class LanguageMenuAction extends SubMenuItem {
         value: entry.code,
         label: entry.label,
         hint: entry.code,
-        details: entry.replaces.map((replaced) => replaced.label),
-        wide: entry.replaces.length > 0,
+        details: entry.covers.map((covered) => covered.label),
+        wide: entry.covers.length > 0,
       })),
     }
   }
