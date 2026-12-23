@@ -215,7 +215,7 @@ test.describe("Interactive ink canvas Get Started Menu Action", { tag: ["@touch"
   })
 
   test("language grid of the multi-language entries", async ({ page }) => {
-    // Servers before IIC-2346 do not tell which languages a multi-language entry replaces: added here
+    // Servers before IIC-2346 do not tell which languages a multi-language entry covers: added here
     await page.route("**/availableLanguageList*", async (route) => {
       const response = await route.fetch()
       const json = await response.json()
@@ -229,7 +229,7 @@ test.describe("Interactive ink canvas Get Started Menu Action", { tag: ["@touch"
     await expect.poll(() => page.evaluate(() => !!rootEl.iink?.client?.partId), { timeout: 30000 }).toBe(true)
     const language = locator.menu.action.language
 
-    await test.step("should show the multi-language entry with the languages it replaces, then every language", async () => {
+    await test.step("should show the multi-language entry with the languages it covers, then every language", async () => {
       await page.locator(locator.menu.action.triggerBtn).click()
       await page.locator(language.trigger).click()
       const latin = page.locator(language.tile("mul_Latn"))

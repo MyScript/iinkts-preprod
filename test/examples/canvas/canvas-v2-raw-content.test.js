@@ -48,8 +48,8 @@ test.describe('Ink Canvas v2 Raw Content', () => {
     expect(codes).toContain('zh_CN')
   })
 
-  test('should pick the language in a grid showing what the multi-language entries replace', async ({ page }) => {
-    // Servers before IIC-2346 do not tell which languages a multi-language entry replaces: added here
+  test('should pick the language in a grid showing what the multi-language entries cover', async ({ page }) => {
+    // Servers before IIC-2346 do not tell which languages a multi-language entry covers: added here
     await page.route('**/availableLanguageList*', async (route) => {
       const response = await route.fetch()
       const json = await response.json()
