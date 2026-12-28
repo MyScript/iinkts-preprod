@@ -2111,6 +2111,8 @@ export class InteractiveInkCanvas extends AbstractCanvas {
     this.layers.root.removeEventListener("wheel", this.handleWheel)
     this.layers.root.removeEventListener("dragover", this.handleDragOver)
     this.layers.root.removeEventListener("drop", this.handleDrop)
+    // Before the timers are cleared: a gesture interrupted here re-arms the synchronization it had deferred
+    this.#detachToolManagers()
     this.#wheelZoomCoalescer.cancel()
     clearTimeout(this.#layerUITimer)
     clearTimeout(this.#recognizeStrokeTimer)
@@ -2118,7 +2120,6 @@ export class InteractiveInkCanvas extends AbstractCanvas {
     this.#stopRetypesettingMath?.()
 
     this.layers.root.classList.remove(...this.cursorClasses)
-    this.#detachToolManagers()
 
     this.#destroyManagers()
     this.exportManager.destroy()

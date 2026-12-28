@@ -42,6 +42,8 @@ export class PointerEventGrabber {
   protected layerCapture!: HTMLElement
   protected capturing: boolean = false
   protected pointerType?: string
+  /** The pointer of the gesture being captured: every other one is ignored until it is released */
+  protected pointerId?: number
   protected prevent = (e: Event) => e.preventDefault()
 
   /**
@@ -62,6 +64,11 @@ export class PointerEventGrabber {
   onPointerDown?: (info: TPointerInfo) => void
   onPointerMove?: (info: TPointerInfo) => void
   onPointerUp?: (info: TPointerInfo) => void
+  /**
+   * The gesture opened by `onPointerDown` stops without a release: the grabber is detached (the tool
+   * changed) or a pen takes over. `onPointerUp` will not be called: drop what was in progress.
+   */
+  onPointerCancel?: () => void
   onContextMenu?: (info: TPointerInfo) => void
 
   constructor(configuration: TGrabberConfiguration) {
@@ -229,10 +236,35 @@ export class PointerEventGrabber {
     }
   }
 
+  /**
+   * Whether `evt` may open a gesture while another one is captured: a pen always wins over a finger
+   * or a palm; the same pointer pressed again, or another primary one of its type, means the release
+   * of the captured one was lost.
+   */
+  protected canTakeOver(evt: PointerEvent): boolean {
+    if (evt.pointerType !== this.pointerType) {
+      return evt.pointerType === "pen"
+    }
+    return evt.isPrimary || evt.pointerId === this.pointerId
+  }
+
+  protected isCapturedPointer(evt: PointerEvent): boolean {
+    return this.capturing && this.pointerType === evt.pointerType && this.pointerId === evt.pointerId
+  }
+
+  /** Ends the gesture being captured, if any, without a release */
+  protected cancelGesture(): void {
+    if (!this.capturing) {
+      return
+    }
+    this.stopPointerEvent()
+    this.onPointerCancel?.()
+  }
+
   protected pointerDownHandler = (evt: PointerEvent) => {
-    // Checked before anything else: a rejected palm landing during a pen stroke must leave that
-    // stroke's time origin and capture state untouched.
-    if (!this.acceptsPointerType(evt.pointerType)) {
+    // Checked before anything else: a rejected palm or second finger landing during a stroke must
+    // leave that stroke's time origin and capture state untouched.
+    if (!this.acceptsPointerType(evt.pointerType) || (this.capturing && !this.canTakeOver(evt))) {
       return
     }
     // Reparenting layerCapture (e.g. moving one editor's DOM between several
@@ -251,8 +283,10 @@ export class PointerEventGrabber {
     if (pointerInfo.button !== 0 || evt.buttons !== 1) {
       return
     }
+    this.cancelGesture()
     this.capturing = true
     this.pointerType = evt.pointerType
+    this.pointerId = evt.pointerId
     this.capturePointer(evt)
 
     if (this.onPointerDown) {
@@ -273,7 +307,7 @@ export class PointerEventGrabber {
   }
 
   protected pointerMoveHandler = (evt: PointerEvent) => {
-    if (!this.capturing || this.pointerType !== evt.pointerType) {
+    if (!this.isCapturedPointer(evt)) {
       return
     }
     // The browser may coalesce several physical samples into one pointermove
@@ -309,12 +343,11 @@ export class PointerEventGrabber {
   protected pointerUpHandler = (evt: PointerEvent) => {
     const pointerInfo = this.getPointerInfos(evt)
     this.#logger.debug("pointerUpHandler", pointerInfo)
-    if (this.capturing && this.pointerType === evt.pointerType) {
+    if (this.isCapturedPointer(evt)) {
       if (this.#logger.level === LoggerLevel.INFO) {
         this.#logger.info("pointerUpHandler", pointerInfo)
       }
-      this.pointerType = undefined
-      this.capturing = false
+      this.stopPointerEvent()
       if (this.onPointerUp) {
         this.onPointerUp(pointerInfo)
       }
@@ -324,16 +357,11 @@ export class PointerEventGrabber {
   protected pointerOutHandler = (evt: PointerEvent) => {
     const pointerInfo = this.getPointerInfos(evt)
     this.#logger.debug("pointerOutHandler", pointerInfo)
-    if (
-      this.capturing &&
-      this.pointerType === evt.pointerType &&
-      !this.layerCapture.contains(evt.target as HTMLElement)
-    ) {
+    if (this.isCapturedPointer(evt) && !this.layerCapture.contains(evt.target as HTMLElement)) {
       if (this.#logger.level === LoggerLevel.INFO) {
         this.#logger.info("pointerOutHandler", pointerInfo)
       }
-      this.pointerType = undefined
-      this.capturing = false
+      this.stopPointerEvent()
       if (this.onPointerUp) {
         this.onPointerUp(pointerInfo)
       }
@@ -365,6 +393,7 @@ export class PointerEventGrabber {
   stopPointerEvent(): void {
     this.capturing = false
     this.pointerType = undefined
+    this.pointerId = undefined
   }
 
   attach(layerCapture: HTMLElement) {
@@ -390,6 +419,8 @@ export class PointerEventGrabber {
 
   detach() {
     this.#logger.info("detach")
+    // The release will not be heard any more
+    this.cancelGesture()
     window.removeEventListener("scroll", this.#scrollHandler, { capture: true })
     this.layerCapture?.style.removeProperty("touch-action")
     this.layerCapture?.removeEventListener("pointerdown", this.pointerDownHandler, this.configuration.listenerOptions)

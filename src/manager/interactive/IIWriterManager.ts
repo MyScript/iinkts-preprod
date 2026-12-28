@@ -72,13 +72,6 @@ export class IIWriterManager extends AbstractWriterManager {
     return this.canvas.client
   }
 
-  attach(layer: HTMLElement): void {
-    this.grabber.attach(layer)
-    this.grabber.onPointerDown = this.start.bind(this)
-    this.grabber.onPointerMove = this.continue.bind(this)
-    this.grabber.onPointerUp = this.end.bind(this)
-  }
-
   protected needContextLessGesture(stroke: TStroke): boolean {
     const strokeBoundsWithMargin = this.canvas.getSymbolsBounds([stroke], 2 * SELECTION_PADDING)
     return (
@@ -246,6 +239,14 @@ export class IIWriterManager extends AbstractWriterManager {
       // handled by IIGestureManager itself — not tied to this call's return value.
       await this.#sendStroke(localStroke)
     }
+  }
+
+  override cancel(): void {
+    super.cancel()
+    this.currentSymbolOrigin = undefined
+    this.snaps.clearSnapToElementLines()
+    // Left active, it would hold every later synchronization: they wait for the gesture to end
+    this.canvas.endOperation("Writing")
   }
 
   async end(info: TPointerInfo): Promise<void> {

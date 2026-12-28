@@ -336,4 +336,23 @@ describe("partial erase of typeset math", () => {
     // Only what goes is greyed, not the whole math
     expect(canvas.renderer.layer.querySelector(".ms-deleting")).toBe(one)
   })
+
+  test("leaves the math whole and nothing greyed when the gesture is interrupted", () => {
+    const canvas = createCanvasMock()
+    const manager = new EraseManager(asCanvas(canvas))
+    const math = drawnMath(canvas, "x^{2}+1")
+    const one = leaf(rootOf(canvas, math), "1")
+    const parts = [mathNodePath(one)]
+    manager.currentEraser = buildIIEraser()
+    manager.deletingIds.add(math.id)
+    manager.mathUnitsToDelete.set(math.id, parts)
+    manager.typesetMath.showErasing(math, parts)
+    expect(canvas.renderer.layer.querySelector(".ms-deleting")).toBe(one)
+
+    manager.cancel()
+
+    expect(canvas.renderer.layer.querySelector(".ms-deleting")).toBeNull()
+    expect(manager.mathUnitsToDelete.size).toBe(0)
+    expect(manager.currentEraser).toBeUndefined()
+  })
 })

@@ -67,4 +67,9 @@ export class IWriterManager extends AbstractWriterManager {
       )
     }
   }
+
+  override cancel(): void {
+    super.cancel()
+    this.model.currentStroke = undefined
+  }
 }

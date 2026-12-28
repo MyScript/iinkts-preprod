@@ -78,6 +78,9 @@ Full record: [changelog/5.1.0.md](changelog/5.1.0.md)
 
 ## 🐛 Bug fixes
 
+**Writing**
+- A second finger or a palm landing during a stroke, or Ctrl pressed during one, lost the stroke and stopped the recognition for the rest of the session; other pointers are now ignored until the first is released (a pen still takes over from a finger), and changing the tool drops the gesture in progress; new `PointerEventGrabber.onPointerCancel` · [details](changelog/5.1.0.md#bug-fixes)
+
 **Export**
 - `canvas.export([mimeType])` never settled for a mime type the part does not have (LaTeX of a Raw Content part), and every later export and conversion waited behind it; it now resolves without that mime type (INTERACTIVE_INK); **type**: `TWebSocketClientMessageExport["exports"]` is optional · [details](changelog/5.1.0.md#bug-fixes)
 - `exportAs("text")` / `download("text")` added the id of a shape's block (`raw-content 31`) to the recognized text · [details](changelog/5.1.0.md#bug-fixes)
