@@ -66,7 +66,7 @@ export class PointerEventGrabber {
   onPointerUp?: (info: TPointerInfo) => void
   /**
    * The gesture opened by `onPointerDown` stops without a release: the grabber is detached (the tool
-   * changed) or a pen takes over. `onPointerUp` will not be called: drop what was in progress.
+   * changed) or its release was lost. `onPointerUp` will not be called: drop what was in progress.
    */
   onPointerCancel?: () => void
   onContextMenu?: (info: TPointerInfo) => void
@@ -236,16 +236,18 @@ export class PointerEventGrabber {
     }
   }
 
+  /** Whether a gesture is in progress: a pointer went down and is not released yet */
+  get isCapturing(): boolean {
+    return this.capturing
+  }
+
   /**
-   * Whether `evt` may open a gesture while another one is captured: a pen always wins over a finger
-   * or a palm; the same pointer pressed again, or another primary one of its type, means the release
-   * of the captured one was lost.
+   * Whether `evt` may open a gesture while another one is captured. A second pointer never does; the
+   * same pointer pressed again, or another primary one of its type, means the release of the captured
+   * one was lost.
    */
   protected canTakeOver(evt: PointerEvent): boolean {
-    if (evt.pointerType !== this.pointerType) {
-      return evt.pointerType === "pen"
-    }
-    return evt.isPrimary || evt.pointerId === this.pointerId
+    return evt.pointerType === this.pointerType && (evt.isPrimary || evt.pointerId === this.pointerId)
   }
 
   protected isCapturedPointer(evt: PointerEvent): boolean {

@@ -37,7 +37,7 @@ describe("InteractiveInkCanvas interrupted gesture", () => {
     Object.defineProperty(event, "isPrimary", { value: isPrimary })
     canvas.layers.rendering.dispatchEvent(event)
   }
-  const pressCtrl = () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Control", ctrlKey: true }))
+  const pressCtrl = (key = "Control") => window.dispatchEvent(new KeyboardEvent("keydown", { key, ctrlKey: true }))
   const releaseCtrl = () => window.dispatchEvent(new KeyboardEvent("keyup", { key: "Control" }))
   const writtenXs = () => canvas.model.symbols.map((s) => (s.type === "stroke" ? s.pointers.map((p) => p.x) : []))
 
@@ -66,39 +66,101 @@ describe("InteractiveInkCanvas interrupted gesture", () => {
     expect(synchronized).toHaveBeenCalledTimes(1)
   })
 
-  test("a pen landing after the palm takes over", () => {
+  test("a pen landing while a finger writes is ignored too", () => {
     fire("pointerdown", 1)
     fire("pointerdown", 50, { id: 2, pointerType: "pen" })
-    fire("pointerup", 1)
+    fire("pointermove", 55, { id: 2, pointerType: "pen" })
+    fire("pointermove", 10)
     fire("pointerup", 60, { id: 2, pointerType: "pen" })
+    fire("pointerup", 20)
 
-    expect(writtenXs()).toEqual([[50, 60]])
+    expect(writtenXs()).toEqual([[1, 10, 20]])
     expect(canvas.hasOperation("Writing")).toBe(false)
   })
 
-  test("Ctrl pressed while writing drops the stroke and leaves nothing in progress", () => {
+  test("Ctrl pressed and released while writing leaves the stroke going", () => {
     fire("pointerdown", 1)
     pressCtrl()
-    expect(canvas.tool).toBe(CanvasTool.Move)
-    fire("pointerup", 10)
+    expect(canvas.tool).toBe(CanvasTool.Write)
+    fire("pointermove", 10)
     releaseCtrl()
     fire("pointermove", 20)
+    fire("pointerup", 30)
 
+    expect(writtenXs()).toEqual([[1, 10, 20, 30]])
+    expect(canvas.hasOperation("Writing")).toBe(false)
+  })
+
+  test("a Ctrl shortcut does nothing while writing", async () => {
+    await canvas.addSymbol(buildIIStroke())
+    const undo = jest.spyOn(canvas, "undo")
+    fire("pointerdown", 1)
+    pressCtrl("z")
+    pressCtrl("v")
+    await delay(0)
+    fire("pointerup", 10)
+
+    expect(undo).not.toHaveBeenCalled()
     expect(canvas.tool).toBe(CanvasTool.Write)
+    expect(writtenXs()[1]).toEqual([1, 10])
+  })
+
+  test("Ctrl switches to the move tool again once the stroke is written", () => {
+    fire("pointerdown", 1)
+    pressCtrl()
+    fire("pointerup", 10)
+    releaseCtrl()
+
+    pressCtrl()
+    expect(canvas.tool).toBe(CanvasTool.Move)
+    releaseCtrl()
+    expect(canvas.tool).toBe(CanvasTool.Write)
+  })
+
+  test("Ctrl pressed while erasing leaves the erasing going", async () => {
+    await canvas.addSymbol(buildIIStroke({ box: { x: 0, y: 0, width: 20, height: 20 } }))
+    canvas.tool = CanvasTool.Erase
+    fire("pointerdown", 0)
+    fire("pointermove", 10)
+    pressCtrl()
+    releaseCtrl()
+
+    expect(canvas.tool).toBe(CanvasTool.Erase)
+    expect(canvas.eraser.deletingIds.size).toBe(1)
+  })
+
+  test("Ctrl pressed while selecting leaves the selection rectangle", () => {
+    canvas.tool = CanvasTool.Select
+    fire("pointerdown", 1)
+    fire("pointermove", 10)
+    pressCtrl()
+    releaseCtrl()
+
+    expect(canvas.tool).toBe(CanvasTool.Select)
+    expect(canvas.renderer.layer.querySelector("#selecting-rect")).not.toBeNull()
+  })
+
+  test("changing the tool while writing drops the stroke and leaves nothing in progress", () => {
+    fire("pointerdown", 1)
+    canvas.tool = CanvasTool.Move
+    fire("pointerup", 10)
+    canvas.tool = CanvasTool.Write
+    fire("pointermove", 20)
+
     expect(canvas.hasOperation("Writing")).toBe(false)
     expect(canvas.writer.currentSymbol).toBeUndefined()
     expect(canvas.model.symbols).toEqual([])
   })
 
-  test("Ctrl pressed while erasing removes the trail and erases nothing, then or later", async () => {
+  test("changing the tool while erasing removes the trail and erases nothing, then or later", async () => {
     const stroke = buildIIStroke({ box: { x: 0, y: 0, width: 20, height: 20 } })
     await canvas.addSymbol(stroke)
     canvas.tool = CanvasTool.Erase
     fire("pointerdown", 0)
     fire("pointermove", 10)
     expect(canvas.eraser.deletingIds.size).toBe(1)
-    pressCtrl()
-    releaseCtrl()
+    canvas.tool = CanvasTool.Move
+    canvas.tool = CanvasTool.Erase
 
     expect(canvas.renderer.layer.querySelector("[type=eraser]")).toBeNull()
     expect(canvas.renderer.getElementById(stroke.id)?.classList.contains("ms-deleting")).toBe(false)
@@ -108,13 +170,12 @@ describe("InteractiveInkCanvas interrupted gesture", () => {
     expect(canvas.model.symbolCount).toBe(1)
   })
 
-  test("Ctrl pressed while selecting removes the selection rectangle", () => {
+  test("changing the tool while selecting removes the selection rectangle", () => {
     canvas.tool = CanvasTool.Select
     fire("pointerdown", 1)
     fire("pointermove", 10)
     expect(canvas.renderer.layer.querySelector("#selecting-rect")).not.toBeNull()
-    pressCtrl()
-    releaseCtrl()
+    canvas.tool = CanvasTool.Move
 
     expect(canvas.renderer.layer.querySelector("#selecting-rect")).toBeNull()
     expect(canvas.selector.startSelectionPoint).toBeUndefined()
