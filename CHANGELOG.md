@@ -104,6 +104,7 @@ Full record: [changelog/5.1.0.md](changelog/5.1.0.md)
 
 **Gestures**
 - A stroke written over a shape or converted content was never sent to the server, so never recognized, when the connection dropped or the server failed while it checked for a gesture · [details](changelog/5.1.0.md#bug-fixes)
+- Writing on before the server had detected a gesture made undo lose the stroke written after it, and `changes-committed` announce that stroke as erased; new `IIHistoryManager.retract(symbol)` · [details](changelog/5.1.0.md#bug-fixes)
 - The insert gesture on converted text did nothing: the text was not split and the gesture stroke vanished · [details](changelog/5.1.0.md#bug-fixes)
 
 **Conversion**

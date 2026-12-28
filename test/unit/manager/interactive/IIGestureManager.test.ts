@@ -49,13 +49,13 @@ describe("IIGestureManager.ts", () => {
         strokeAfterIds: [],
       }
       jest.mocked(canvas.removeSymbol).mockClear()
-      jest.mocked(canvas.history.pop).mockClear()
+      jest.mocked(canvas.history.retract).mockClear()
 
       await gestMan.apply(gesture)
 
       const removed = jest.mocked(canvas.removeSymbol).mock.invocationCallOrder[0]
-      const popped = jest.mocked(canvas.history.pop).mock.invocationCallOrder[0]
-      expect(removed).toBeLessThan(popped)
+      const retracted = jest.mocked(canvas.history.retract).mock.invocationCallOrder[0]
+      expect(removed).toBeLessThan(retracted)
     })
     test("should handle SCRATCH gesture", async () => {
       const gesture: TGesture = {
