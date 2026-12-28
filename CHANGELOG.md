@@ -93,6 +93,7 @@ Full record: [changelog/5.1.0.md](changelog/5.1.0.md)
 - A converted edge read back from a session lost its anchors: moving a shape no longer dragged the arrows connected to it · [details](changelog/5.1.0.md#bug-fixes)
 
 **Canvas**
+- Strokes added or removed that could not be sent to the server left the state badge on "Recognizing" and an unhandled promise rejection (INTERACTIVE_INK) · [details](changelog/5.1.0.md#bug-fixes)
 - The error message of INK_V2 could not be closed: clicking it drew a stroke that raised the same error again · [details](changelog/5.1.0.md#bug-fixes)
 - `InteractiveInkCanvas.destroy()` left up to three timers armed: the menu update and `ui-updated` event after a selection change, the stroke recognition and the export retry ran on the destroyed canvas · [details](changelog/5.1.0.md#bug-fixes)
 
