@@ -104,7 +104,14 @@ export class ServerWebSocketMock extends Server {
       withIdle,
       importError,
       sessionLost,
-    }: { withHMAC?: boolean; withIdle?: boolean; importError?: object; sessionLost?: boolean } = {
+      refusedLang,
+    }: {
+      withHMAC?: boolean
+      withIdle?: boolean
+      importError?: object
+      sessionLost?: boolean
+      refusedLang?: string
+    } = {
       withHMAC: true,
       withIdle: true,
     }
@@ -129,7 +136,13 @@ export class ServerWebSocketMock extends Server {
             socket.send(JSON.stringify(sessionLost ? sessionNotFoundMessage : sessionDescriptionMessage))
             break
           case "initSession":
-            socket.send(JSON.stringify(sessionDescriptionMessage))
+            socket.send(
+              JSON.stringify(
+                refusedLang && (parsedMessage.configuration as { lang?: string }).lang === refusedLang
+                  ? { type: "error", code: "bad.configuration", message: "Refused language" }
+                  : sessionDescriptionMessage
+              )
+            )
             break
           case "newContentPart":
           case "openContentPart":

@@ -862,19 +862,44 @@ export class WebSocketClient {
     this.messageHandlers[type](message)
   }
 
+  /**
+   * Closes the session and opens an empty one with `config` merged into the configuration.
+   * @throws If it fails to open: the previous configuration is back then, and the next change
+   * reconnects with it and brings the content back (see {@link setSessionRecovery})
+   */
   async newSession(config: TPartialDeep<TWebSocketClientConfiguration>): Promise<void> {
     await this.close(1000, "new-session")
+    const previous = this.configuration
     this.mergeConfiguration(config)
     this.sessionId = undefined
     this.currentPartId = undefined
-    await this.init()
+    // The caller fills this session: recovering a lost one as well would send the content twice
+    this.lostSession = undefined
+    try {
+      await this.init()
+    } catch (error) {
+      this.configuration = previous
+      this.forgetServerSession()
+      // Refused without being closed, it would take the next changes for an open session
+      if (!this.isDisconnected()) {
+        this.socket.close(1000, "new-session-failed")
+      }
+      throw error
+    }
   }
 
+  /** @throws If the server refuses `config`: the previous configuration is back then */
   async changeConfiguration(config: TPartialDeep<TWebSocketClientConfiguration>): Promise<void> {
+    const previous = this.configuration
     this.mergeConfiguration(config)
     this.adaptCustomSkToServer()
-    await this.send({ type: "changeConfiguration", configuration: this.configuration.recognition })
-    return this.waitForAnswer<void>("configurationChanged", undefined).promise
+    try {
+      await this.send({ type: "changeConfiguration", configuration: this.configuration.recognition })
+      await this.waitForAnswer<void>("configurationChanged", undefined).promise
+    } catch (error) {
+      this.configuration = previous
+      throw error
+    }
   }
 
   protected mergeConfiguration(config: TPartialDeep<TWebSocketClientConfiguration>): void {
@@ -1262,6 +1287,8 @@ export class WebSocketClient {
     }
     this.sessionId = undefined
     this.currentPartId = partId
+    // This package replaces the lost session's content, if any: nothing to recover
+    this.lostSession = undefined
     this.packageImport = sessionPackage
     try {
       await this.init()

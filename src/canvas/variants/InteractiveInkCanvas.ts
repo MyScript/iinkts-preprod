@@ -577,6 +577,7 @@ export class InteractiveInkCanvas extends AbstractCanvas {
     const wasReadOnly = this.readOnly
     // Read before overrideDeep: afterwards the override's lang always equals the configured one
     const needsNewSession = this.#needsNewSession(override)
+    let isAccepted = false
     try {
       this.logger.info("updateRecognitionConfiguration", { override })
       this.readOnly = true
@@ -586,10 +587,14 @@ export class InteractiveInkCanvas extends AbstractCanvas {
         this.layers.showVeil()
       }
       await this.#resynchronizeSession(needsNewSession)
+      isAccepted = true
       // The UI follows the recognition language only once the server accepted it
       this.i18n.setLanguage(this.configuration.recognition.lang)
+      await this.math.tryAutoSolve()
     } catch (error) {
-      this.configuration.recognition = snapshot
+      if (!isAccepted) {
+        this.configuration.recognition = snapshot
+      }
       this.#reportAndThrow("updateRecognitionConfiguration", error)
     } finally {
       if (needsNewSession) {
@@ -619,7 +624,6 @@ export class InteractiveInkCanvas extends AbstractCanvas {
     }
     this.layers.hideLoader()
     this.event.emitLoaded()
-    await this.math.tryAutoSolve()
   }
 
   /**

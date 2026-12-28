@@ -82,6 +82,7 @@ Full record: [changelog/5.1.0.md](changelog/5.1.0.md)
 - `canvas.export([mimeType])` never settled for a mime type the part does not have (LaTeX of a Raw Content part), and every later export and conversion waited behind it; it now resolves without that mime type (INTERACTIVE_INK); **type**: `TWebSocketClientMessageExport["exports"]` is optional · [details](changelog/5.1.0.md#bug-fixes)
 - `exportAs("text")` / `download("text")` added the id of a shape's block (`raw-content 31`) to the recognized text · [details](changelog/5.1.0.md#bug-fixes)
 
+- After a failed `updateRecognitionConfiguration` (language refused, connection down), the next stroke was recognized in the refused language, in a session without the ink written before; the previous configuration and the content now come back at the next change (INTERACTIVE_INK) · [details](changelog/5.1.0.md#bug-fixes)
 - After `updateRecognitionConfiguration` opened a new session (language, `custom-sk`), the content was sometimes never exported again: an export asked while the previous session closed waited forever, and every later synchronization behind it (INTERACTIVE_INK) · [details](changelog/5.1.0.md#bug-fixes)
 
 **Languages**
