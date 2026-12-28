@@ -5,6 +5,7 @@ import type { TPoint, TPointer } from "@/core"
 import { OBBOps } from "@/core"
 import type { TPointerInfo } from "@/grabber"
 import type { IIHistoryManager } from "@/history"
+import { LoggerCategory, LoggerManager } from "@/logger"
 import type { IIModel } from "@/model"
 import type { SVGRenderer } from "@/renderer"
 import type { TStyle } from "@/style"
@@ -22,6 +23,7 @@ import type { IISnapManager } from "./IISnapManager"
  * @group Manager
  */
 export class IIWriterManager extends AbstractWriterManager {
+  #logger = LoggerManager.getLogger(LoggerCategory.WRITE)
   #tool: CanvasWriteTool = CanvasWriteTool.Pencil
   detectGesture: boolean = true
   canvas: TInteractiveInkCanvas
@@ -221,6 +223,15 @@ export class IIWriterManager extends AbstractWriterManager {
     this.scheduleRender()
   }
 
+  /** Never rejects: nobody waits for a pen stroke, and the client reports a lost connection itself */
+  async #sendStroke(stroke: TStroke): Promise<void> {
+    try {
+      await this.client.addStrokes([stroke], this.detectGesture)
+    } catch (error) {
+      this.#logger.error("sendStroke", error)
+    }
+  }
+
   protected async interactWithBackend(stroke: TStroke): Promise<void> {
     const localStroke = cloneSymbol(stroke)
     let gestureFromContextLess: TGesture | undefined
@@ -228,12 +239,12 @@ export class IIWriterManager extends AbstractWriterManager {
       gestureFromContextLess = await this.gestureManager.getGestureFromContextLess(localStroke)
     }
     if (gestureFromContextLess) {
-      this.client.addStrokes([localStroke], this.detectGesture)
+      void this.#sendStroke(localStroke)
       await this.gestureManager.apply(gestureFromContextLess)
     } else {
       // Any server-detected gesture arrives asynchronously via client.event.addGestureDetectedListener,
       // handled by IIGestureManager itself — not tied to this call's return value.
-      await this.client.addStrokes([localStroke], this.detectGesture)
+      await this.#sendStroke(localStroke)
     }
   }
 

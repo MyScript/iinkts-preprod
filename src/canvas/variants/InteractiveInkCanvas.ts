@@ -636,6 +636,23 @@ export class InteractiveInkCanvas extends AbstractCanvas {
   }
 
   /**
+   * Sends strokes to the server without making the caller wait: the page already shows the change,
+   * and while disconnected it only goes once reconnected.
+   * Never rejects: the client reports a lost connection itself, and a deliberate close is no error.
+   */
+  async #sendStrokes(send: () => Promise<void>): Promise<void> {
+    this.startOperation("Recognizing")
+    try {
+      await send()
+    } catch (error) {
+      // The server's contentChanged normally ends it, and never comes for a change that was not sent.
+      // Only this one: an earlier change may still be recognized
+      this.endOperation("Recognizing")
+      this.logger.error("sendStrokes", error)
+    }
+  }
+
+  /**
    * Optimizes client calls by comparing old and new strokes
    * and calling the most appropriate method (erase, add, or replace)
    * @param oldStrokes - Strokes before the change
@@ -650,14 +667,11 @@ export class InteractiveInkCanvas extends AbstractCanvas {
     const removedStrokeIds = oldStrokes.filter((s) => !newStrokeIds.has(s.id)).map((s) => s.id)
 
     if (removedStrokeIds.length > 0 && addedStrokes.length > 0) {
-      this.startOperation("Recognizing")
-      this.client.replaceStrokes(removedStrokeIds, addedStrokes)
+      this.#sendStrokes(() => this.client.replaceStrokes(removedStrokeIds, addedStrokes))
     } else if (removedStrokeIds.length > 0) {
-      this.startOperation("Recognizing")
-      this.client.eraseStrokes(removedStrokeIds)
+      this.#sendStrokes(() => this.client.eraseStrokes(removedStrokeIds))
     } else if (addedStrokes.length > 0) {
-      this.startOperation("Recognizing")
-      this.client.addStrokes(addedStrokes, false)
+      this.#sendStrokes(() => this.client.addStrokes(addedStrokes, false))
     }
     return removedStrokeIds.length > 0 || addedStrokes.length > 0
   }
@@ -750,9 +764,11 @@ export class InteractiveInkCanvas extends AbstractCanvas {
     })
     const strokes = this.extractStrokesFromSymbols(symList)
     if (strokes.length > 0) {
-      this.startOperation("Recognizing")
+      this.#sendStrokes(() => this.client.addStrokes(strokes, false))
+    } else {
+      // Nothing to recognize, so no operation to wait for
+      this.client.addStrokes(strokes, false)
     }
-    this.client.addStrokes(strokes, false)
     if (addToHistory) {
       this.history.push({
         added: symList,
@@ -1250,8 +1266,7 @@ export class InteractiveInkCanvas extends AbstractCanvas {
     const symbol = this.model.getSymbol(id)
     if (symbol) {
       this.manageIdleState(false)
-      this.startOperation("Recognizing")
-      this.client.eraseStrokes([id])
+      this.#sendStrokes(() => this.client.eraseStrokes([id]))
       this.#clearGhostOf(symbol)
       this.model.removeSymbol(symbol.id)
       this.renderer.removeSymbol(symbol.id)
@@ -1262,8 +1277,7 @@ export class InteractiveInkCanvas extends AbstractCanvas {
       this.updateLayerUI()
     } else {
       this.renderer.removeSymbol(id)
-      this.startOperation("Recognizing")
-      this.client.eraseStrokes([id])
+      this.#sendStrokes(() => this.client.eraseStrokes([id]))
     }
     this.selector.removeSelectedGroup()
   }
@@ -1300,8 +1314,7 @@ export class InteractiveInkCanvas extends AbstractCanvas {
       }
     })
     if (strokesIds.length > 0) {
-      this.startOperation("Recognizing")
-      this.client.eraseStrokes(strokesIds)
+      this.#sendStrokes(() => this.client.eraseStrokes(strokesIds))
     }
 
     const cleanup = this.#cleanupAfterRemoval(symbolsRemoved)
@@ -1412,8 +1425,7 @@ export class InteractiveInkCanvas extends AbstractCanvas {
       this.renderer.drawSymbol(s)
     })
     if (strokes.length > 0) {
-      this.startOperation("Recognizing")
-      this.client.addStrokes(strokes, false)
+      this.#sendStrokes(() => this.client.addStrokes(strokes, false))
     }
     this.history.push({ added: strokes })
     this.logger.debug("importPointEvents", this.model)
