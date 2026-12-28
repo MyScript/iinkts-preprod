@@ -137,6 +137,11 @@ describe("IIGestureManager.ts", () => {
       expect(await gestMan.getGestureFromContextLess(gestureStroke)).toBeUndefined()
     })
 
+    test("should return undefined when recognizeGesture fails", async () => {
+      gestMan.client.recognizeGesture = jest.fn(() => Promise.reject(new Error("connection lost")))
+      expect(await gestMan.getGestureFromContextLess(buildIIStroke())).toBeUndefined()
+    })
+
     test("should return undefined when recognizeGesture finds no gesture", async () => {
       gestMan.client.recognizeGesture = jest.fn((stroke: TStroke) =>
         Promise.resolve({
