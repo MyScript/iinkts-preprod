@@ -1761,6 +1761,18 @@ export class InteractiveInkCanvas extends AbstractCanvas {
     }
   }
 
+  async #sendHistoryStep(direction: "undo" | "redo", actions: TIIHistoryBackendChanges): Promise<void> {
+    this.startOperation("Recognizing")
+    try {
+      await this.client[direction](actions)
+    } catch (error) {
+      // The server's contentChanged normally ends it, and never comes for a step that was not sent.
+      // Only this one: an earlier change may still be recognized
+      this.endOperation("Recognizing")
+      throw error
+    }
+  }
+
   /** Steps the history back or forth: locally first, then on the backend as one consolidated message. */
   async #replayHistory(direction: "undo" | "redo"): Promise<IIModel> {
     const changes = direction === "undo" ? this.history.undo() : this.history.redo()
@@ -1776,8 +1788,7 @@ export class InteractiveInkCanvas extends AbstractCanvas {
     try {
       if (hasBackendActions) {
         invalidatedGhostBlocks.forEach((jiixBlockId) => this.math.clearGhostStrokes(jiixBlockId))
-        this.startOperation("Recognizing")
-        await this.client[direction](actionsToBackend)
+        await this.#sendHistoryStep(direction, actionsToBackend)
       }
       if (changes.variables?.length) {
         await this.math.replayVariableChanges(changes.variables, hasBackendActions)

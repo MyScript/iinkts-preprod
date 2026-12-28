@@ -1779,6 +1779,29 @@ describe("InteractiveInkCanvas.ts", () => {
       await expect(canvas.undo()).rejects.toThrow("socket closed")
       expect(canvas.updateLayerUI).toHaveBeenCalledTimes(1)
     })
+    test("should not leave the Recognizing operation active when client.undo rejects", async () => {
+      canvas.history.undo = jest.fn(() => ({ added: [buildIIStroke()] }))
+      canvas.history.context.canUndo = true
+      canvas.client.undo = jest.fn(() => Promise.reject(new Error("socket closed")))
+      await expect(canvas.undo()).rejects.toThrow("socket closed")
+      expect(canvas.hasOperation("Recognizing")).toBe(false)
+    })
+    test("should keep the Recognizing operation of an earlier stroke active when client.undo rejects", async () => {
+      canvas.startOperation("Recognizing")
+      canvas.history.undo = jest.fn(() => ({ added: [buildIIStroke()] }))
+      canvas.history.context.canUndo = true
+      canvas.client.undo = jest.fn(() => Promise.reject(new Error("socket closed")))
+      await expect(canvas.undo()).rejects.toThrow("socket closed")
+      expect(canvas.hasOperation("Recognizing")).toBe(true)
+    })
+    test("should keep the Recognizing operation active when only the variable replay rejects", async () => {
+      const variables = [{ strokeIds: ["s1"], name: "x", before: 4, after: 2 }]
+      canvas.history.undo = jest.fn(() => ({ added: [buildIIStroke()], variables }))
+      canvas.history.context.canUndo = true
+      canvas.math.replayVariableChanges = jest.fn(() => Promise.reject(new Error("no such variable")))
+      await expect(canvas.undo()).rejects.toThrow("no such variable")
+      expect(canvas.hasOperation("Recognizing")).toBe(true)
+    })
   })
 
   describe("redo", () => {
@@ -1861,6 +1884,13 @@ describe("InteractiveInkCanvas.ts", () => {
       canvas.updateLayerUI = jest.fn()
       await expect(canvas.redo()).rejects.toThrow("socket closed")
       expect(canvas.updateLayerUI).toHaveBeenCalledTimes(1)
+    })
+    test("should not leave the Recognizing operation active when client.redo rejects", async () => {
+      canvas.history.redo = jest.fn(() => ({ added: [buildIIStroke()] }))
+      canvas.history.context.canRedo = true
+      canvas.client.redo = jest.fn(() => Promise.reject(new Error("socket closed")))
+      await expect(canvas.redo()).rejects.toThrow("socket closed")
+      expect(canvas.hasOperation("Recognizing")).toBe(false)
     })
   })
 
