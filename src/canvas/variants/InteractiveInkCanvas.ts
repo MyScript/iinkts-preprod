@@ -121,6 +121,8 @@ export type TInteractiveInkCanvasOptions = TPartialDeep<
 export class InteractiveInkCanvas extends AbstractCanvas {
   static readonly PASTE_OFFSET = 20
   static readonly ZOOM_FIT_MARGIN = 40
+  static readonly ZOOM_FIT_MIN = 0.1
+  static readonly ZOOM_FIT_MAX = 10
 
   #configuration: InteractiveInkCanvasConfiguration
   #model: IIModel
@@ -1472,7 +1474,7 @@ export class InteractiveInkCanvas extends AbstractCanvas {
 
   /**
    * Zoom and pan the view to fit the given symbols (or all symbols) within the viewport.
-   * Resets to zoom 1 if there are no symbols.
+   * The zoom stays between 0.1 and 10; it resets to 1 if there are no symbols.
    * @param symbols - Symbols to fit (default: all model symbols)
    */
   zoomToFit(symbols?: TSymbol[]): void {
@@ -1488,7 +1490,12 @@ export class InteractiveInkCanvas extends AbstractCanvas {
 
     const bounds = this.getSymbolsBounds(targets, 0)
     const margin = InteractiveInkCanvas.ZOOM_FIT_MARGIN
-    const zoom = Math.max(0.1, Math.min((vpW - margin * 2) / bounds.width, (vpH - margin * 2) / bounds.height))
+    // A dot has no size, and a line none on one axis: never divide by it
+    const fit = Math.min(
+      (vpW - margin * 2) / Math.max(bounds.width, 1),
+      (vpH - margin * 2) / Math.max(bounds.height, 1)
+    )
+    const zoom = Math.max(InteractiveInkCanvas.ZOOM_FIT_MIN, Math.min(fit, InteractiveInkCanvas.ZOOM_FIT_MAX))
 
     const vbW = vpW / zoom
     const vbH = vpH / zoom
