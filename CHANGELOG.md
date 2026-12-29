@@ -98,6 +98,7 @@ Full record: [changelog/5.1.0.md](changelog/5.1.0.md)
 
 **Canvas**
 - With `serverSideRecovery: true`, the changes made while disconnected were never sent to the server past the 50th, nor any of them once the client had given up reconnecting · [details](changelog/5.1.0.md#bug-fixes)
+- The Clear button was wrong after an undo or a redo: enabled on an empty canvas, disabled once the content was back (INTERACTIVE_INK) · [details](changelog/5.1.0.md#bug-fixes)
 - Delete, Backspace and the Ctrl shortcuts typed in a rich text editor (`contenteditable`) of the page, or in a web component, acted on the canvas and removed its selection (INTERACTIVE_INK) · [details](changelog/5.1.0.md#bug-fixes)
 - Erasing part of a converted text could not be undone: undo reverted the change before it (INTERACTIVE_INK) · [details](changelog/5.1.0.md#bug-fixes)
 - Undo did nothing after dragging a handle of an edge: it stayed where it was dropped (INTERACTIVE_INK) · [details](changelog/5.1.0.md#bug-fixes)
