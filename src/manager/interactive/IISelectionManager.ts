@@ -1173,31 +1173,23 @@ export class IISelectionManager extends IIAbstractManager {
     return updatedSymbols
   }
 
-  protected async onContextMenu(info: TPointerInfo): Promise<void> {
-    let found = false
-    let currentEl = info.target as HTMLElement | null
-    const symbolTypesAllowed = [
-      SymbolType.Decorator,
-      SymbolType.Edge,
-      SymbolType.Shape,
-      SymbolType.Stroke,
-      SymbolType.Text,
-    ]
-    while (currentEl && currentEl.tagName !== "svg" && !found) {
-      if (symbolTypesAllowed.includes(currentEl.getAttribute("type") as SymbolType)) {
-        found = true
-      } else {
-        currentEl = currentEl.parentElement
+  /** The symbol `target` is drawn for, whatever its type: the closest parent the document knows */
+  #symbolDrawnBy(target: Element | null): TSymbol | undefined {
+    // Up to the layer rather than to the first `svg`: the drawing of a symbol can nest its own
+    for (let element = target; element && element !== this.renderer.layer; element = element.parentElement) {
+      const symbol = this.model.getSymbol(element.id)
+      if (symbol) {
+        return symbol
       }
     }
+    return undefined
+  }
+
+  protected async onContextMenu(info: TPointerInfo): Promise<void> {
+    const symbol = this.#symbolDrawnBy(info.target)
     this.canvas.unselectAll()
-    if (currentEl?.id) {
-      const sym = this.canvas.model.symbols.find((s) => s.id === currentEl!.id)
-      if (sym && isDecorator(sym)) {
-        this.canvas.select(sym.targetIds)
-      } else {
-        this.canvas.select([currentEl.id])
-      }
+    if (symbol) {
+      this.canvas.select(isDecorator(symbol) ? symbol.targetIds : [symbol.id])
     } else {
       // Use clientX/clientY relative to the menu's parent container
       // The menu is attached to the UI layer, so we need its bounding rect
