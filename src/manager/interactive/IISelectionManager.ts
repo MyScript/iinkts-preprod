@@ -1,4 +1,4 @@
-import type { TInteractiveInkCanvas } from "@/canvas"
+import type { TInteractiveInkCanvas, TSymbolUpdate } from "@/canvas"
 import { SELECTION_PADDING } from "@/constants"
 import type { TBox, TDraft, TPoint } from "@/core"
 import { applyInverseMatrixToPoint, BoxOps, OBBOps } from "@/core"
@@ -573,6 +573,18 @@ export class IISelectionManager extends IIAbstractManager {
   }
 
   /**
+   * Ends the drag of an edge handle as one history step. Every frame of the drag is already in the
+   * document, so `updateSymbol` would record the last of them as the state to undo to: the step is
+   * recorded here, from `before`, the edge as it was when the drag started.
+   */
+  async #commitEdgeDrag(id: string, before: TSymbol | undefined, patch: TSymbolUpdate): Promise<void> {
+    const after = await this.canvas.updateSymbol(id, patch, false)
+    if (before && after) {
+      this.canvas.history.push({ updated: [{ before, after }] })
+    }
+  }
+
+  /**
    * `edge` positions the handles and nothing more. The drag handlers take a **fresh draft on every
    * frame**: a draft is frozen the moment it is committed, so one draft reused across the gesture
    * would throw on the second `pointermove`.
@@ -621,9 +633,11 @@ export class IISelectionManager extends IIAbstractManager {
       }
     }
     const bindEl = (el: SVGCircleElement, pointIndex: number) => {
+      let beforeDrag: TSymbol | undefined
       this.#bindPointerDrag(
         el,
         () => {
+          beforeDrag = this.model.getSymbol(edge.id)
           this.renderer.layer.style.cursor = "grabbing"
         },
         (ev) => {
@@ -643,7 +657,7 @@ export class IISelectionManager extends IIAbstractManager {
           const { x, y } = this.canvas.snaps.snapResize(point)
           this.canvas.connector.clearAnchorHint()
           this.renderer.layer.style.cursor = ""
-          this.canvas.updateSymbol(edge.id, (draft) => {
+          this.#commitEdgeDrag(edge.id, beforeDrag, (draft) => {
             if (EdgeUtil.isEdge(draft)) {
               moveVertex(draft, pointIndex, x, y)
               this.canvas.connector.applyEndpointAnchor(draft, pointIndex, { x, y })
@@ -688,6 +702,7 @@ export class IISelectionManager extends IIAbstractManager {
         // call — coalescing to one commit per animation frame, instead of one per native
         // pointermove, keeps that search from running far more often than it can be seen.
         const dragCoalescer = new RafCoalescer()
+        let beforeDrag: TSymbol | undefined
         const runHandler = (ev: PointerEvent) => {
           const draft = draftArc()
           if (!draft) {
@@ -705,6 +720,7 @@ export class IISelectionManager extends IIAbstractManager {
         this.#bindPointerDrag(
           el,
           () => {
+            beforeDrag = this.model.getSymbol(arc.id)
             this.renderer.layer.style.cursor = "grabbing"
           },
           (ev) => dragCoalescer.schedule(() => runHandler(ev)),
@@ -714,7 +730,7 @@ export class IISelectionManager extends IIAbstractManager {
             const { x, y } = this.canvas.snaps.snapResize(point)
             this.canvas.connector.clearAnchorHint()
             this.renderer.layer.style.cursor = ""
-            this.canvas.updateSymbol(arc.id, (draft) => {
+            this.#commitEdgeDrag(arc.id, beforeDrag, (draft) => {
               if (!EdgeUtil.isEdge(draft) || !EdgeUtil.isArcEdge(draft)) {
                 return
               }
