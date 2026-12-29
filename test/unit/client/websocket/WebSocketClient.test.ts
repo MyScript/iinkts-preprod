@@ -2278,6 +2278,88 @@ describe("WebSocketClient.ts", () => {
       expect(recovery.recover).toHaveBeenCalledWith(false)
     })
 
+    test("should recover the content on the next connection when closed with changes still queued", async () => {
+      const recovery = recoveryWith()
+      const keptConf = structuredClone(conf)
+      keptConf.server.host = "session-recovery-closed-test"
+      keptConf.server.serverSideRecovery = true
+      wsClient = new WebSocketClient(keptConf)
+      wsClient.setSessionRecovery(recovery)
+      await loseSession({})
+      const queued = wsClient.addStrokes(strokes)
+      const sentBeforeClose = mockServer.messages.length
+
+      await Promise.all([expect(queued).rejects.toThrow("Client closed"), wsClient.close(1000, "test")])
+      await wsClient.init()
+
+      expect(types().slice(sentBeforeClose)).toContain("initSession")
+      expect(types().slice(sentBeforeClose)).not.toContain("restoreSession")
+      expect(recovery.recover).toHaveBeenCalledTimes(1)
+    })
+
+    describe("when more changes are made than the offline queue can hold", () => {
+      const add = () => wsClient.addStrokes(strokes)
+      /** Opens a session the server keeps, then drops the connection with the queue full */
+      const fillQueue = async (recovery?: ReturnType<typeof recoveryWith>) => {
+        const fullConf = structuredClone(conf)
+        fullConf.server.host = "session-recovery-overflow-test"
+        fullConf.server.serverSideRecovery = true
+        fullConf.server.websocket.offlineQueueMaxSize = 1
+        fullConf.server.websocket.maxReconnectAttempts = 1
+        wsClient = new WebSocketClient(fullConf)
+        wsClient.setSessionRecovery(recovery)
+        mockServer = new ServerWebSocketMock(wsClient.url)
+        mockServer.init()
+        await wsClient.init()
+        const [client] = mockServer.server.clients()
+        client.close({ code: 1006, reason: "network drop", wasClean: false })
+        await delay(10)
+        return { sentBeforeDrop: mockServer.messages.length, queued: add() }
+      }
+
+      test("should start a new session and recover the content instead of replaying the queue", async () => {
+        const recovery = recoveryWith()
+        const { sentBeforeDrop, queued } = await fillQueue(recovery)
+
+        await expect(Promise.all([queued, add(), add()])).toResolve()
+        await delay(50)
+
+        const sent = types().slice(sentBeforeDrop)
+        expect(sent).toContain("initSession")
+        expect(sent).not.toContain("restoreSession")
+        expect(sent).not.toContain("addStrokes")
+        expect(recovery.recover).toHaveBeenCalledTimes(1)
+      })
+
+      // The server may already be restoring the session: recovering on top would send the content twice
+      test("should keep queuing, and replay, the changes made while the session is being restored", async () => {
+        const recovery = recoveryWith()
+        const { sentBeforeDrop, queued } = await fillQueue(recovery)
+        const late = new Promise<void>((resolve, reject) => {
+          mockServer.on("connection", () => add().then(resolve, reject))
+        })
+
+        await expect(Promise.all([queued, late])).toResolve()
+        await delay(50)
+
+        const sent = types().slice(sentBeforeDrop)
+        expect(sent).toContain("restoreSession")
+        expect(sent.filter((type) => type === "addStrokes")).toHaveLength(2)
+        expect(recovery.recover).not.toHaveBeenCalled()
+      })
+
+      test("should reject every change once the client gives up reconnecting", async () => {
+        const { queued } = await fillQueue(recoveryWith())
+        mockServer.on("connection", (socket) => {
+          socket.close({ code: 1006, reason: "network down", wasClean: false })
+        })
+
+        const results = await Promise.allSettled([queued, add()])
+
+        expect(results.map(({ status }) => status)).toEqual(["rejected", "rejected"])
+      })
+    })
+
     test("should let the requests waiting for the reconnection go once the new session is up to date", async () => {
       const order: string[] = []
       wsClient.setSessionRecovery({
