@@ -98,6 +98,7 @@ Full record: [changelog/5.1.0.md](changelog/5.1.0.md)
 
 **Canvas**
 - With `serverSideRecovery: true`, the changes made while disconnected were never sent to the server past the 50th, nor any of them once the client had given up reconnecting · [details](changelog/5.1.0.md#bug-fixes)
+- Erasing part of a converted text could not be undone: undo reverted the change before it (INTERACTIVE_INK) · [details](changelog/5.1.0.md#bug-fixes)
 - Undo did nothing after dragging a handle of an edge: it stayed where it was dropped (INTERACTIVE_INK) · [details](changelog/5.1.0.md#bug-fixes)
 - `removeSymbol` of a shape, an edge or a converted text turned the state badge to "Recognizing" with nothing to recognize (INTERACTIVE_INK) · [details](changelog/5.1.0.md#bug-fixes)
 - Strokes added or removed that could not be sent to the server left the state badge on "Recognizing" and an unhandled promise rejection (INTERACTIVE_INK) · [details](changelog/5.1.0.md#bug-fixes)
