@@ -531,6 +531,37 @@ describe("SVGRenderer.ts", () => {
       const nbGuideAfter = renderer.horizontalGuides.length * renderer.verticalGuides.length
       expect(nbGuideBefore).not.toEqual(nbGuideAfter)
     })
+
+    test.each([
+      { zoom: 2, width: 400, height: 300 },
+      { zoom: 0.5, width: 1600, height: 1200 },
+    ])("should keep the zoom $zoom and the top-left corner of the view", ({ zoom, width, height }) => {
+      const zoomed = new SVGRenderer(DefaultIIRendererConfiguration)
+      zoomed.init(document.createElement("div"))
+      zoomed.setZoom(zoom)
+      zoomed.pan(30, 40)
+      const { x, y } = zoomed.getViewBox()
+
+      zoomed.resize(600, 800)
+
+      expect(zoomed.layer.getAttribute("width")).toEqual("800px")
+      expect(zoomed.getZoom()).toEqual(zoom)
+      expect(zoomed.getViewBox()).toEqual({ x, y, width, height })
+    })
+
+    test("should show the symbols that enter the view, and drop the ones that leave it", () => {
+      const resized = new SVGRenderer(DefaultIIRendererConfiguration)
+      resized.init(document.createElement("div"))
+      const far = buildIIStroke({ box: { x: 2000, y: 10, width: 10, height: 10 } })
+      resized.drawSymbol(far)
+      expect(resized.getElementById(far.id)?.parentNode).toBeNull()
+
+      resized.resize(400, 2500)
+      expect(resized.getElementById(far.id)?.parentNode).not.toBeNull()
+
+      resized.resize(400, 400)
+      expect(resized.getElementById(far.id)?.parentNode).toBeNull()
+    })
   })
 
   describe("onViewChanged", () => {

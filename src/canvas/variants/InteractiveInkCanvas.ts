@@ -1270,8 +1270,10 @@ export class InteractiveInkCanvas extends AbstractCanvas {
     const symbol = this.model.getSymbol(id)
     if (symbol) {
       this.manageIdleState(false)
-      this.#sendStrokes(() => this.client.eraseStrokes([id]))
-      this.#clearGhostOf(symbol)
+      if (isStroke(symbol)) {
+        this.#sendStrokes(() => this.client.eraseStrokes([id]))
+        this.#clearGhostOf(symbol)
+      }
       this.model.removeSymbol(symbol.id)
       this.renderer.removeSymbol(symbol.id)
       const cleanup = this.#cleanupAfterRemoval([symbol])
