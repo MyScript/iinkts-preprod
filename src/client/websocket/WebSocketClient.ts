@@ -404,13 +404,32 @@ export class WebSocketClient {
   }
 
   protected enqueueOfflineMessage(message: TWebSocketClientMessage, deferred: DeferredPromise<void>): void {
-    if (this.offlineQueue.length >= this.configuration.server.websocket.offlineQueueMaxSize) {
+    const isFull = this.offlineQueue.length >= this.configuration.server.websocket.offlineQueueMaxSize
+    if (isFull && !this.sessionRecovery) {
       deferred.reject(new Error("Offline queue full: unable to queue a change while disconnected"))
       return
     }
-    this.offlineQueue.push({ message, deferred })
+    // Not during a handshake: the server may already be restoring the session, and recovering the
+    // content on top would send it twice. The change is queued past the limit then
+    if (isFull && this.isDisconnected()) {
+      this.recoverInsteadOfReplaying(deferred)
+    } else {
+      this.offlineQueue.push({ message, deferred })
+      this.startReconnectLoop()
+    }
     this.event.emitConnectionStatusChanged("offline")
-    this.startReconnectLoop()
+  }
+
+  /**
+   * More changes than the queue holds: gives up the session, so that the next connection starts a
+   * new one and brings the whole content back. `deferred` settles with that reconnection.
+   */
+  protected recoverInsteadOfReplaying(deferred: DeferredPromise<void>): void {
+    this.giveUpSession()
+    this.waitForReconnection().then(
+      () => deferred.resolve(),
+      (error: Error) => deferred.reject(error)
+    )
   }
 
   protected startReconnectLoop(): void {
@@ -532,8 +551,22 @@ export class WebSocketClient {
   }
 
   protected clearOfflineQueue(error: Error): void {
+    if (this.offlineQueue.length) {
+      // Restored later, the session would lack these changes
+      this.giveUpSession()
+    }
     this.offlineQueue.forEach((item) => item.deferred.reject(error))
     this.offlineQueue = []
+  }
+
+  /**
+   * The session misses changes that will not be sent: the next connection starts a new one and
+   * recovers the whole content. Without a session recovery, the session stays as it is.
+   */
+  protected giveUpSession(): void {
+    if (this.sessionRecovery && !this.lostSession) {
+      this.forgetServerSession()
+    }
   }
 
   protected clearReconnectLoop(): void {

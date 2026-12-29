@@ -112,7 +112,7 @@ sequenceDiagram
 
 ## Reconnection & offline queue
 
-One path in `WebSocketClient.ts`, switched by `configuration.server.websocket.autoReconnect` (default true): every change made while disconnected is queued (max `offlineQueueMaxSize`, 50) and replayed in order on reconnection; requests that wait on an answer wait for the reconnection and go after the replay. A timer retries every `reconnectDelay` (default 3000ms) up to `maxReconnectAttempts` (default 10), then rejects the queue and the waiting requests and emits `CONNECTION_STATUS_CHANGED("error")`. With `autoReconnect` false, both reject at once while disconnected.
+One path in `WebSocketClient.ts`, switched by `configuration.server.websocket.autoReconnect` (default true): every change made while disconnected is queued (max `offlineQueueMaxSize`, 50) and replayed in order on reconnection; past that limit the session is given up and the session recovery sends the whole content to a new one (without a recovery, further changes reject); requests that wait on an answer wait for the reconnection and go after the replay. A timer retries every `reconnectDelay` (default 3000ms) up to `maxReconnectAttempts` (default 10), then rejects the queue and the waiting requests and emits `CONNECTION_STATUS_CHANGED("error")`. With `autoReconnect` false, both reject at once while disconnected.
 
 ## Source files
 

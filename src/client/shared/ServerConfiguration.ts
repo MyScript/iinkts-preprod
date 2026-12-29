@@ -70,7 +70,10 @@ export type TServerWebsocketConfiguration = TServerHTTPConfiguration & {
     /** `WebSocketSSRClient` only: reconnection attempts per send. `WebSocketClient` uses `maxReconnectAttempts`. */
     maxRetryCount: number
     fileChunkSize: number
-    /** Max number of changes queued while disconnected; further changes reject once reached. */
+    /**
+     * Max number of changes queued while disconnected. Once reached, a canvas starts a new session on
+     * reconnection and sends its whole content; a client used without one rejects further changes.
+     */
     offlineQueueMaxSize: number
     /** Delay in ms between reconnection attempts while offline. */
     reconnectDelay: number
