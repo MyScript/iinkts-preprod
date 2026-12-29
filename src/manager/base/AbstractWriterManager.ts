@@ -37,6 +37,7 @@ export abstract class AbstractWriterManager {
     this.grabber.onPointerDown = this.start.bind(this)
     this.grabber.onPointerMove = this.continue.bind(this)
     this.grabber.onPointerUp = this.end.bind(this)
+    this.grabber.onPointerCancel = this.cancel.bind(this)
   }
 
   detach(): void {
@@ -103,4 +104,13 @@ export abstract class AbstractWriterManager {
   }
 
   abstract end(info: TPointerInfo): Promise<void>
+
+  /** Drops the symbol being drawn: its gesture was interrupted, `end` will not be called */
+  cancel(): void {
+    this.#logger.info("cancelWriting")
+    this.cancelScheduledRender()
+    this.currentSymbol = undefined
+    this.predictedPointers = undefined
+    this.renderer.clearCurrentSymbolLayer()
+  }
 }

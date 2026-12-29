@@ -24,6 +24,17 @@ describe("IWriterManager.ts", () => {
     expect(clear).toHaveBeenCalledTimes(1)
   })
 
+  test("should drop the stroke in progress when the gesture is interrupted", () => {
+    const canvas = buildCanvas()
+    canvas.writer.start(pointerInfo)
+    expect(canvas.model.currentStroke).toBeDefined()
+
+    canvas.writer.cancel()
+
+    expect(canvas.model.currentStroke).toBeUndefined()
+    expect(canvas.model.strokes).toEqual([])
+  })
+
   describe("the debounced auto-export", () => {
     beforeEach(() => {
       jest.useFakeTimers()

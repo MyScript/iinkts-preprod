@@ -139,6 +139,7 @@ export class EraseManager {
     this.grabber.onPointerDown = this.start.bind(this)
     this.grabber.onPointerMove = this.continue.bind(this)
     this.grabber.onPointerUp = this.end.bind(this)
+    this.grabber.onPointerCancel = this.cancel.bind(this)
   }
 
   detach(): void {
@@ -270,5 +271,27 @@ export class EraseManager {
       this.deletingIds.clear()
     }
     this.currentEraser = undefined
+  }
+
+  /** Drops the erasing in progress, nothing is erased: its gesture was interrupted, `end` will not be called */
+  cancel(): void {
+    this.#logger.info("cancelErasing")
+    if (this.currentEraser) {
+      this.renderer.removeSymbol(this.currentEraser.id)
+      this.currentEraser = undefined
+    }
+    const symbols = this.#isTInteractiveInkCanvas(this.canvas) ? this.canvas.model.symbols : this.canvas.model.strokes
+    symbols
+      .filter((s) => this.deletingIds.has(s.id))
+      .forEach((s) => {
+        if (isMath(s) && this.mathUnitsToDelete.has(s.id)) {
+          this.typesetMath.showErasing(s, [])
+        } else {
+          this.renderer.updateDeletingState(s, false)
+        }
+      })
+    this.deletingIds.clear()
+    this.charsToDelete.clear()
+    this.mathUnitsToDelete.clear()
   }
 }

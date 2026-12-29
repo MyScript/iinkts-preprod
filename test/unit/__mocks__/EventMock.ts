@@ -40,7 +40,8 @@ export class EventMock extends Event {
     this.pressure = props.pressure
     this.button = props.button
     this.buttons = props.buttons
-    this.pointerId = props.pointerId || Math.floor(Math.random() * 100)
+    // One pointer unless told otherwise: the grabber only follows the one that opened the gesture
+    this.pointerId = props.pointerId ?? 1
     this.coalescedEvents = props.coalescedEvents
     this.predictedEvents = props.predictedEvents
     if (props.timeStamp !== undefined) {

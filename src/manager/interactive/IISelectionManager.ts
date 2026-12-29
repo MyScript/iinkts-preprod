@@ -85,6 +85,7 @@ export class IISelectionManager extends IIAbstractManager {
     this.grabber.onPointerDown = this.start.bind(this)
     this.grabber.onPointerMove = this.continue.bind(this)
     this.grabber.onPointerUp = this.end.bind(this)
+    this.grabber.onPointerCancel = this.cancel.bind(this)
     this.grabber.onContextMenu = this.onContextMenu.bind(this)
   }
 
@@ -1124,6 +1125,13 @@ export class IISelectionManager extends IIAbstractManager {
         this.renderer.updateSelectedState(symbol, true)
       }
     })
+  }
+
+  /** Drops the selection rectangle being drawn: its gesture was interrupted, `end` will not be called */
+  cancel(): void {
+    this.startSelectionPoint = undefined
+    this.endSelectionPoint = undefined
+    this.clearSelectingRect()
   }
 
   end(info: TPointerInfo): TSymbol[] {

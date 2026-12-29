@@ -15,7 +15,9 @@ function buildMockCanvas() {
     removeSymbols: jest.fn(() => Promise.resolve()),
     groupSymbols: jest.fn(() => Promise.resolve([])),
     ungroupSymbols: jest.fn(() => Promise.resolve([])),
-    selector: { drawSelectedGroup: jest.fn() },
+    writer: { grabber: { isCapturing: false } },
+    eraser: { grabber: { isCapturing: false } },
+    selector: { drawSelectedGroup: jest.fn(), grabber: { isCapturing: false } },
     zoomToFit: jest.fn(),
     renderer: {
       getZoom: jest.fn(() => 1),

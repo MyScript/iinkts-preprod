@@ -199,9 +199,16 @@ export class IIKeyboardManager extends IIAbstractManager {
     }
   }
 
+  /** Whether the user is writing, erasing or selecting right now: Ctrl/Cmd must not interrupt it */
+  #isToolInUse(): boolean {
+    const { writer, eraser, selector } = this.canvas
+    return [writer, eraser, selector].some(({ grabber }) => grabber.isCapturing)
+  }
+
   /**
    * Handle keydown events
-   * Handles copy/paste/cut shortcuts and Delete key; switches to Move tool when Ctrl/Cmd is pressed
+   * Handles copy/paste/cut shortcuts and Delete key; switches to Move tool when Ctrl/Cmd is pressed.
+   * Ctrl/Cmd is ignored while the user is writing, erasing or selecting
    */
   protected handleKeyDown = (event: KeyboardEvent): void => {
     const target = event.target as HTMLElement
@@ -210,7 +217,7 @@ export class IIKeyboardManager extends IIAbstractManager {
     }
 
     if (event.ctrlKey || event.metaKey) {
-      if (this.#handleCtrlShortcut(event)) {
+      if (this.#isToolInUse() || this.#handleCtrlShortcut(event)) {
         return
       }
     }
