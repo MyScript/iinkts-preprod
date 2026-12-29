@@ -113,6 +113,19 @@ describe("WebSocketClient.ts", () => {
       expect(wsClient.configuration.recognition.lang).toEqual("fr_FR")
       expect(wsClient.configuration.server.host).toEqual(host)
     })
+
+    test("should keep the previous configuration, without the keys added, when the session does not open", async () => {
+      const wsClient = buildClient()
+      wsClient.init = jest.fn(() => Promise.reject(new Error("refused")))
+      const before = structuredClone(wsClient.configuration.recognition)
+
+      const opening = wsClient.newSession({
+        recognition: { lang: "fr_FR", math: { "custom-sk": { type: "Enabled Subset", content: "01" } } },
+      })
+
+      await expect(opening).rejects.toThrow("refused")
+      expect(wsClient.configuration.recognition).toEqual(before)
+    })
   })
 
   describe("changeConfiguration", () => {
@@ -157,6 +170,19 @@ describe("WebSocketClient.ts", () => {
 
       expect(wsClient.configuration.recognition.math?.solver?.["angle-unit"]).toEqual("deg")
       expect(wsClient.configuration.server.host).toEqual(host)
+    })
+
+    test("should keep the previous configuration when the server refuses the new one", async () => {
+      const wsClient = buildClient()
+      wsClient.send = jest.fn(async () => {
+        setTimeout(() => wsClient["settlePending"]((request) => request.reject("refused")))
+      })
+      const before = structuredClone(wsClient.configuration.recognition)
+
+      await expect(
+        wsClient.changeConfiguration({ recognition: { math: { solver: { "angle-unit": "deg" } } } })
+      ).rejects.toEqual("refused")
+      expect(wsClient.configuration.recognition).toEqual(before)
     })
   })
 
@@ -2336,6 +2362,54 @@ describe("WebSocketClient.ts", () => {
         expect(sent).not.toContain("restoreSession")
         expect(sent).toContain("initSession")
         expect(wsClient.event.emitError).toHaveBeenCalledWith(new Error(ClientError.NO_SESSION_FOUND))
+      })
+    })
+
+    describe("after a new session the server refused", () => {
+      const refuseNewSession = async () => {
+        mockServer = new ServerWebSocketMock(wsClient.url)
+        mockServer.init({ withHMAC: true, withIdle: true, refusedLang: "xx_XX" })
+        await wsClient.init()
+        await expect(wsClient.newSession({ recognition: { lang: "xx_XX" } })).rejects.toEqual("Refused language")
+        return mockServer.messages.length
+      }
+
+      test("should bring the content back with the previous configuration at the next change", async () => {
+        const recovery = recoveryWith(undefined)
+        wsClient.setSessionRecovery(recovery)
+        const { lang } = wsClient.configuration.recognition
+        const sentBefore = await refuseNewSession()
+
+        await wsClient.addStrokes(strokes)
+        await delay(100)
+
+        expect(types().slice(sentBefore)).toContain("initSession")
+        const [lastInit] = mockServer.getMessages("initSession").slice(-1)
+        expect(JSON.parse(lastInit as string).configuration.lang).toEqual(lang)
+        expect(recovery.recover).toHaveBeenCalledTimes(1)
+      })
+
+      test("should leave the content to the caller of the next new session", async () => {
+        const recovery = recoveryWith(savedPackage)
+        wsClient.setSessionRecovery(recovery)
+        const sentBefore = await refuseNewSession()
+
+        await wsClient.newSession({ recognition: { lang: "fr_FR" } })
+
+        expect(types().slice(sentBefore)).toContain("initSession")
+        expect(types().slice(sentBefore)).not.toContain("importPackage")
+        expect(recovery.recover).not.toHaveBeenCalled()
+      })
+
+      test("should import the package asked for, not the recovery one", async () => {
+        const recovery = recoveryWith(savedPackage)
+        wsClient.setSessionRecovery(recovery)
+        await refuseNewSession()
+
+        await wsClient.importPackage(new Uint8Array([9]), "part-9")
+
+        expect(JSON.parse(mockServer.getMessages("openContentPart")[0] as string).id).toEqual("part-9")
+        expect(recovery.recover).not.toHaveBeenCalled()
       })
     })
 

@@ -1477,6 +1477,19 @@ describe("InteractiveInkCanvas.ts", () => {
       expect(canvas.readOnly).toBe(false)
     })
 
+    test("should keep the new configuration, and rethrow, when only solving again fails", async () => {
+      const canvas = await buildCanvas()
+      const boom = new Error("export failed")
+      canvas.math.tryAutoSolve = jest.fn(() => Promise.reject(boom))
+      canvas.event.addErrorListener(jest.fn())
+
+      await expect(canvas.updateRecognitionConfiguration({ lang: "fr_FR" })).rejects.toBe(boom)
+
+      // The session is open with it
+      expect(canvas.configuration.recognition.lang).toEqual("fr_FR")
+      expect(canvas.i18n.language).toEqual("fr_FR")
+    })
+
     test("should restore the previous configuration and rethrow when the configuration change fails", async () => {
       const canvas = await buildCanvas()
       const boom = new Error("server refused the configuration")
