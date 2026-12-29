@@ -113,6 +113,17 @@ export function appendUpdated(changes: TIIHistoryChanges, pairs: { before: TSymb
   ;(changes.updated ??= []).push(...pairs)
 }
 
+/** The changes of a step without what it did to the symbol `id` */
+function withoutSymbol(changes: TIIHistoryChanges, id: string): TIIHistoryChanges {
+  const isOther = (symbol: TSymbol): boolean => symbol.id !== id
+  return {
+    ...changes,
+    ...(changes.added && { added: changes.added.filter(isOther) }),
+    ...(changes.erased && { erased: changes.erased.filter(isOther) }),
+    ...(changes.updated && { updated: changes.updated.filter(({ before }) => isOther(before)) }),
+  }
+}
+
 /** Fields the server never receives: a change to them alone is not replayed on the backend. */
 const CLIENT_ONLY_FIELDS = ["groupId", "index", "locked", "modificationDate"]
 
@@ -200,6 +211,28 @@ export class IIHistoryManager extends AbstractDiffHistoryManager<TIIHistoryChang
     if (taken && !this.isChangesEmpty(taken)) {
       this.event.emitChangesCommitted({ changes: this.reverseChanges(taken) })
     }
+  }
+
+  /**
+   * Takes a symbol back out of the history, as if it had never been written, whatever steps were
+   * recorded since: the stroke of a gesture the server detects a round trip later, once the user has
+   * gone on writing. A step left with nothing goes with it. Listeners receive the symbol erased.
+   */
+  retract(symbol: TSymbol): void {
+    this.logger.info("retract", { symbol })
+    const standsAt = this.context.stackIndex
+    this.stack = this.stack
+      .map((step) => withoutSymbol(step, symbol.id))
+      .filter((step, index) => {
+        // The first step is where the history starts, not one that can be undone
+        const isKept = index === 0 || !this.isChangesEmpty(step)
+        if (!isKept && index <= standsAt) {
+          this.context.stackIndex--
+        }
+        return isKept
+      })
+    this.updateContext()
+    this.event.emitChangesCommitted({ changes: { erased: [symbol] } })
   }
 
   init(model: IIModel): void {

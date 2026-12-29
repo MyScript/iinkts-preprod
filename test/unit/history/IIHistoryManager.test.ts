@@ -275,6 +275,72 @@ describe("IIHistoryManager.ts", () => {
     })
   })
 
+  describe("retract", () => {
+    const filled = () => {
+      const manager = new IIHistoryManager(DefaultHistoryConfiguration, event)
+      manager.init(new IIModel())
+      const [before, retracted, after] = [buildIIStroke(), buildIIStroke(), buildIIStroke()]
+      manager.push({ added: [before] })
+      manager.push({ added: [retracted] })
+      manager.push({ added: [after] })
+      jest.mocked(manager.event.emitChangesCommitted).mockClear()
+      return { manager, before, retracted, after }
+    }
+
+    test("should take back the step that added the symbol and keep the later ones", () => {
+      const { manager, before, retracted, after } = filled()
+
+      manager.retract(retracted)
+
+      expect(manager.stack).toEqual([{}, { added: [before] }, { added: [after] }])
+      expect(manager.context).toEqual(expect.objectContaining({ stackIndex: 2, canUndo: true, canRedo: false }))
+    })
+
+    test("should emitChangesCommitted with the symbol erased", () => {
+      const { manager, retracted } = filled()
+
+      manager.retract(retracted)
+
+      expect(manager.event.emitChangesCommitted).toHaveBeenCalledTimes(1)
+      expect(manager.event.emitChangesCommitted).toHaveBeenCalledWith({ changes: { erased: [retracted] } })
+    })
+
+    test("should keep the undone steps redoable", () => {
+      const { manager, retracted, after } = filled()
+      manager.undo()
+
+      manager.retract(retracted)
+
+      expect(manager.context).toEqual(expect.objectContaining({ stackIndex: 1, canRedo: true }))
+      expect(manager.redo()).toEqual({ added: [after] })
+    })
+
+    test("should leave the other symbols of a step that also holds it", () => {
+      const { manager, before, retracted, after } = filled()
+      const moved = [before, retracted].map((s) => ({
+        before: s,
+        after: { ...s, style: { ...s.style, color: "red" } },
+      }))
+      manager.push({ updated: moved })
+
+      manager.retract(retracted)
+
+      expect(manager.stack).toEqual([{}, { added: [before] }, { added: [after] }, { updated: [moved[0]] }])
+    })
+
+    test("should keep the first step, where the history starts, even emptied", () => {
+      const manager = new IIHistoryManager({ maxStackSize: 1 }, event)
+      manager.init(new IIModel())
+      const stroke = buildIIStroke()
+      manager.push({ added: [stroke] })
+
+      manager.retract(stroke)
+
+      expect(manager.stack).toHaveLength(1)
+      expect(manager.context.stackIndex).toBe(0)
+    })
+  })
+
   describe("exportStack / importStack", () => {
     const filled = () => {
       const manager = new IIHistoryManager(DefaultHistoryConfiguration, event)
