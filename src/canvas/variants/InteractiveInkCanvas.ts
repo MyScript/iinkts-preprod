@@ -1897,7 +1897,28 @@ export class InteractiveInkCanvas extends AbstractCanvas {
   }
 
   /**
-   * Duplicate specific symbols, or all symbols if none specified
+   * Makes the copy of a decorator decorate the copies of its targets. Moved here by `matrix`, as
+   * they were: a translate leaves decorators where they are.
+   * @param copies - The copy of each symbol, by the id of the original
+   * @returns false when none of its targets was copied: there is nothing to decorate
+   */
+  #moveToCopiedTargets(copy: TDecorator, copies: ReadonlyMap<string, TSymbol>, matrix: MatrixTransform): boolean {
+    const targets = copy.targetIds.flatMap((id) => copies.get(id) ?? [])
+    const isPartial = targets.length < copy.targetIds.length
+    copy.targetIds = targets.map(({ id }) => id)
+    copy.transform = matrix.clone().multiply(copy.transform)
+    if (isPartial && targets.length) {
+      DecoratorUtil.refitTargetBounds(
+        copy,
+        targets.map((s) => SymbolGeometry.boundsOf(s))
+      )
+    }
+    return targets.length > 0
+  }
+
+  /**
+   * Duplicate specific symbols, or all symbols if none specified. The copy of a decorator decorates
+   * the copies of its targets, and is left out when none is copied; so is the output of the math solver.
    * @param symbols - Symbols to duplicate (defaults to all symbols)
    * @returns Promise resolving with duplicated symbols
    */
@@ -1913,7 +1934,11 @@ export class InteractiveInkCanvas extends AbstractCanvas {
           .map((s) => OBBOps.toBox(SymbolGeometry.boundsOf(s)))
       )
 
-      const duplicatedSymbols = symbolsToDuplicate.map((s) => {
+      const matrix = MatrixTransform.identity().translate(DUPLICATE_OFFSET, bounds.height + DUPLICATE_OFFSET)
+      const copies = new Map<string, TSymbol>()
+      // The solver draws its own output for the copied formula
+      const sources = symbolsToDuplicate.filter((s) => !isStrokeSolverOutput(s))
+      sources.forEach((s) => {
         const clone = cloneSymbol(s)
 
         // Generate unique ID for cloned symbols
@@ -1921,14 +1946,17 @@ export class InteractiveInkCanvas extends AbstractCanvas {
           clone.id = `${clone.type}-${createUUID()}`
         }
 
-        const matrix = MatrixTransform.identity().translate(DUPLICATE_OFFSET, bounds.height + DUPLICATE_OFFSET)
         this.transform.translate.applyToSymbol(clone, matrix)
-        return clone
+        copies.set(s.id, clone)
       })
+      const duplicatedSymbols = [...copies.values()].filter(
+        (copy) => !isDecorator(copy) || this.#moveToCopiedTargets(copy, copies, matrix)
+      )
       regroupCopies(duplicatedSymbols)
       this.unselectAll()
       const syms = await this.addSymbols(duplicatedSymbols)
-      this.select(syms.map((s) => s.id))
+      // A decorator is never selected itself, only what it decorates
+      this.select(syms.filter((s) => !isDecorator(s)).map((s) => s.id))
       return syms
     } catch (error) {
       this.#reportAndThrow("duplicate", error)
