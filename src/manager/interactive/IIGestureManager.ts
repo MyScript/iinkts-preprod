@@ -151,12 +151,19 @@ export class IIGestureManager extends IIAbstractManager {
   /**
    * Detect gesture type from a stroke using contextless recognition
    * @param gestureStroke - The stroke to analyze
-   * @returns The detected gesture or undefined
+   * @returns The detected gesture; undefined when there is none, or when the detection failed: the
+   * stroke is then ordinary ink, and must still be sent to the server
    */
   async getGestureFromContextLess(gestureStroke: TStroke): Promise<TGesture | undefined> {
     return this.canvas.trackOperation("Applying gesture", async () => {
-      const gesture = await this.#getGestureFromContextLessInternal(gestureStroke)
-      return gesture && this.isGestureEnabled(gesture.gestureType) ? gesture : undefined
+      try {
+        const gesture = await this.#getGestureFromContextLessInternal(gestureStroke)
+        return gesture && this.isGestureEnabled(gesture.gestureType) ? gesture : undefined
+      } catch (error) {
+        // Not reported on the canvas: the client already emits the server and connection errors
+        this.logger.error("getGestureFromContextLess", error)
+        return undefined
+      }
     })
   }
 

@@ -103,6 +103,7 @@ Full record: [changelog/5.1.0.md](changelog/5.1.0.md)
 - A symbol scrolled out of view then back in came back on top of the others: a picture imported under the ink covered it after a pan · [details](changelog/5.1.0.md#bug-fixes)
 
 **Gestures**
+- A stroke written over a shape or converted content was never sent to the server, so never recognized, when the connection dropped or the server failed while it checked for a gesture · [details](changelog/5.1.0.md#bug-fixes)
 - The insert gesture on converted text did nothing: the text was not split and the gesture stroke vanished · [details](changelog/5.1.0.md#bug-fixes)
 
 **Conversion**
