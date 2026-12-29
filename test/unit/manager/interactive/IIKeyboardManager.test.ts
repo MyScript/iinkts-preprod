@@ -149,6 +149,78 @@ describe("IIKeyboardManager", () => {
     })
   })
 
+  describe("while the user types in an element of the host page", () => {
+    const append = (html: string): HTMLElement => {
+      const host = document.createElement("div")
+      host.innerHTML = html
+      document.body.appendChild(host)
+      return host
+    }
+    /** An editor inside a web component: the window sees the event as coming from the component */
+    const inShadow = (html: string): HTMLElement => {
+      const root = append("").attachShadow({ mode: "open" })
+      root.innerHTML = html
+      return root.querySelector<HTMLElement>("[data-focus]")!
+    }
+    const inPage = (html: string): HTMLElement => append(html).querySelector<HTMLElement>("[data-focus]")!
+
+    const editors: [string, () => HTMLElement][] = [
+      ["a contenteditable element", () => inPage("<div contenteditable data-focus></div>")],
+      ["a plaintext-only element", () => inPage('<div contenteditable="plaintext-only" data-focus></div>')],
+      ["a child of a contenteditable element", () => inPage('<div contenteditable="true"><p data-focus></p></div>')],
+      [
+        "a contenteditable=false part of an editor",
+        () => inPage('<div contenteditable="true"><span contenteditable="false" data-focus></span></div>'),
+      ],
+      ["an input in a web component", () => inShadow("<input data-focus>")],
+      ["a contenteditable element in a web component", () => inShadow("<div contenteditable data-focus></div>")],
+    ]
+
+    beforeEach(() => {
+      manager.attach()
+      mockCanvas.model.symbolsSelected.push({ id: "stroke-1" })
+    })
+    afterEach(() => {
+      document.body.innerHTML = ""
+    })
+
+    const press = (target: HTMLElement, key: string, ctrlKey = false): KeyboardEvent => {
+      const event = new KeyboardEvent("keydown", { key, ctrlKey, bubbles: true, composed: true, cancelable: true })
+      target.dispatchEvent(event)
+      return event
+    }
+
+    it.each(editors)("should leave Delete and Backspace to %s", (_name, build) => {
+      const target = build()
+
+      const events = [press(target, "Delete"), press(target, "Backspace")]
+
+      expect(mockCanvas.removeSymbols).not.toHaveBeenCalled()
+      expect(events.map(({ defaultPrevented }) => defaultPrevented)).toEqual([false, false])
+    })
+
+    it.each(editors)("should leave the Ctrl shortcuts to %s", (_name, build) => {
+      const target = build()
+
+      const events = ["z", "c", "x", "Control"].map((key) => press(target, key, true))
+
+      expect(events.some(({ defaultPrevented }) => defaultPrevented)).toBe(false)
+      expect(mockCanvas.undo).not.toHaveBeenCalled()
+      expect(mockCanvas.copy).not.toHaveBeenCalled()
+      expect(mockCanvas.cut).not.toHaveBeenCalled()
+      expect(mockCanvas.tool).toBe(CanvasTool.Write)
+    })
+
+    it.each([
+      ["a plain element", "<div data-focus></div>"],
+      ["a contenteditable=false element", '<div contenteditable="false" data-focus></div>'],
+    ])("should still handle the keys pressed on %s", (_name, html) => {
+      press(inPage(html), "Delete")
+
+      expect(mockCanvas.removeSymbols).toHaveBeenCalledWith(["stroke-1"])
+    })
+  })
+
   describe("handleKeyUp", () => {
     beforeEach(() => {
       manager.attach()
