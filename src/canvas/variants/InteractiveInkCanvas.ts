@@ -35,7 +35,7 @@ import {
 } from "@/manager"
 import type { TMenuItemRegistration, TMenuOverride } from "@/menu"
 import { IIMenuManager } from "@/menu"
-import { expandToGroups, IIModel, regroupCopies } from "@/model"
+import { expandToGroups, IIModel, reanchorCopies, regroupCopies } from "@/model"
 import type { TIIRendererConfiguration } from "@/renderer"
 import { SVGRenderer } from "@/renderer"
 import type { TStyle } from "@/style"
@@ -1952,6 +1952,7 @@ export class InteractiveInkCanvas extends AbstractCanvas {
       const duplicatedSymbols = [...copies.values()].filter(
         (copy) => !isDecorator(copy) || this.#moveToCopiedTargets(copy, copies, matrix)
       )
+      reanchorCopies(copies)
       regroupCopies(duplicatedSymbols)
       this.unselectAll()
       const syms = await this.addSymbols(duplicatedSymbols)
@@ -2088,9 +2089,14 @@ export class InteractiveInkCanvas extends AbstractCanvas {
       return
     }
     this.logger.info("paste", { count: this.#clipboard.length })
-    const clones = this.#clipboard.map((s) =>
-      this.#cloneSymbolForPaste(s, InteractiveInkCanvas.PASTE_OFFSET, InteractiveInkCanvas.PASTE_OFFSET)
+    const copies = new Map(
+      this.#clipboard.map((s) => [
+        s.id,
+        this.#cloneSymbolForPaste(s, InteractiveInkCanvas.PASTE_OFFSET, InteractiveInkCanvas.PASTE_OFFSET),
+      ])
     )
+    const clones = [...copies.values()]
+    reanchorCopies(copies)
     regroupCopies(clones)
     this.unselectAll()
     await this.addSymbols(clones)

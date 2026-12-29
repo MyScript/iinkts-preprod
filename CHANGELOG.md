@@ -98,6 +98,7 @@ Full record: [changelog/5.1.0.md](changelog/5.1.0.md)
 
 **Canvas**
 - With `serverSideRecovery: true`, the changes made while disconnected were never sent to the server past the 50th, nor any of them once the client had given up reconnecting · [details](changelog/5.1.0.md#bug-fixes)
+- An edge duplicated or pasted with the shapes it connects stayed anchored to the original shapes, and followed them (INTERACTIVE_INK) · [details](changelog/5.1.0.md#bug-fixes)
 - `duplicate()` left the copied decorators on the original symbols, and copied the output of the math solver as ink (INTERACTIVE_INK) · [details](changelog/5.1.0.md#bug-fixes)
 - Right-click on an image or a converted formula did not select it and opened the page menu (INTERACTIVE_INK) · [details](changelog/5.1.0.md#bug-fixes)
 - The Clear button was wrong after an undo or a redo: enabled on an empty canvas, disabled once the content was back (INTERACTIVE_INK) · [details](changelog/5.1.0.md#bug-fixes)
