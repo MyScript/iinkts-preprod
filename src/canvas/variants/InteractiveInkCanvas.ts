@@ -141,6 +141,7 @@ export class InteractiveInkCanvas extends AbstractCanvas {
   #settleExportRetry?: { resolve: (exports: TExport) => void; reject: (reason: unknown) => void }
   #pendingExportRetryMimeTypes = new Set<string>()
   static readonly EXPORT_RETRY_DEBOUNCE_MS = 300
+  #destroyed = false
   #clipboard: TSymbol[] = []
   #renderedWidth = 0
   #renderedHeight = 0
@@ -1836,6 +1837,10 @@ export class InteractiveInkCanvas extends AbstractCanvas {
       }
       const versionAtRequest = this.model.version
       const exports = await this.client.export(missingMimeTypes)
+      if (this.#destroyed) {
+        // Clearing the model changed its version: a retry would ask a closed session again
+        return exports as TExport
+      }
       if (this.model.version !== versionAtRequest) {
         // The model mutated (e.g. a gesture-triggered stroke erase) while this export request
         // was in flight — the response reflects a server state that's already superseded, so
@@ -1867,6 +1872,15 @@ export class InteractiveInkCanvas extends AbstractCanvas {
     clearTimeout(this.#exportRetryTimer)
     this.#exportRetryTimer = setTimeout(() => this.#runExportRetry(), InteractiveInkCanvas.EXPORT_RETRY_DEBOUNCE_MS)
     return this.#pendingExportRetry
+  }
+
+  /** Ends the exports waiting for a retry with nothing, as the client does for those it is closed on. */
+  #abandonExportRetry(): void {
+    clearTimeout(this.#exportRetryTimer)
+    this.#settleExportRetry?.resolve({})
+    this.#pendingExportRetryMimeTypes.clear()
+    this.#pendingExportRetry = undefined
+    this.#settleExportRetry = undefined
   }
 
   #runExportRetry(): void {
@@ -2149,6 +2163,7 @@ export class InteractiveInkCanvas extends AbstractCanvas {
    */
   async destroy(): Promise<void> {
     this.logger.info("destroy")
+    this.#destroyed = true
 
     this.keyboard.detach()
     this.layers.root.removeEventListener("wheel", this.handleWheel)
@@ -2159,7 +2174,7 @@ export class InteractiveInkCanvas extends AbstractCanvas {
     this.#wheelZoomCoalescer.cancel()
     clearTimeout(this.#layerUITimer)
     clearTimeout(this.#recognizeStrokeTimer)
-    clearTimeout(this.#exportRetryTimer)
+    this.#abandonExportRetry()
     this.#stopRetypesettingMath?.()
 
     this.layers.root.classList.remove(...this.cursorClasses)
