@@ -796,9 +796,10 @@ export class SVGRenderer extends BaseRenderer<SVGSVGElement, TIIRendererConfigur
     this.#logger.info("resize", { height, width })
     this.layer.setAttribute("width", `${width}px`)
     this.layer.setAttribute("height", `${height}px`)
-    this.#viewBox.width = width
-    this.#viewBox.height = height
+    this.#viewBox.width = width / this.#zoom
+    this.#viewBox.height = height / this.#zoom
     this.#commitViewBox()
+    this.#reconcileVirtualization()
     this.removeGuides()
     if (this.configuration.guides.enable) {
       this.drawGuides()
