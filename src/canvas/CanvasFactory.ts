@@ -39,6 +39,8 @@ export type TCanvasOptionsMap = {
 export class CanvasFactory {
   private static logger = LoggerManager.getLogger(LoggerCategory.CANVAS)
   private static instances = new Map<string, TCanvasVariantMap[TCanvasType]>()
+  /** Not destroyed as soon as they fail: that would take their error message off the screen */
+  private static failedInstances = new Set<TCanvasVariantMap[TCanvasType]>()
 
   /**
    * Creates and initializes an canvas instance based on the specified type
@@ -91,7 +93,12 @@ export class CanvasFactory {
     }
 
     // Initialize the instance
-    await instance.initialize()
+    try {
+      await instance.initialize()
+    } catch (error) {
+      CanvasFactory.failedInstances.add(instance)
+      throw error
+    }
 
     // Store instance for reference
     CanvasFactory.instances.set(type, instance)
@@ -120,9 +127,13 @@ export class CanvasFactory {
   }
 
   /**
-   * Clears all stored canvas instances
+   * Destroys all stored canvas instances, and those that failed to initialize
    */
   static async clearInstances(): Promise<void> {
+    for (const instance of CanvasFactory.failedInstances) {
+      CanvasFactory.failedInstances.delete(instance)
+      await instance.destroy()
+    }
     for (const instance of CanvasFactory.instances.values()) {
       await instance.destroy()
     }
