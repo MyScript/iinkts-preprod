@@ -37,7 +37,6 @@ export class SelectionMenuAction extends SubMenuItem {
         options: [
           { label: canvas.i18n.t("common.element"), value: "element" },
           { label: canvas.i18n.t("menu.action.selection.word"), value: "word" },
-          { label: canvas.i18n.t("menu.action.selection.character"), value: "char" },
         ],
         getValue: (canvas: TInteractiveInkCanvas) => canvas.configuration.selection.textLevel,
         setValue: (canvas: TInteractiveInkCanvas, value: string) => {

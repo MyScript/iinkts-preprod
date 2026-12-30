@@ -157,7 +157,6 @@ export const TranslationsEn = {
   "menu.action.selection.math": "Math selection",
   "menu.action.selection.shape": "Shape selection",
   "menu.action.selection.word": "Word",
-  "menu.action.selection.character": "Character",
   "menu.action.selection.operand": "Operand",
   "menu.action.selection.stroke": "Stroke",
   "menu.action.overlay": "Overlay",

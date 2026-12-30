@@ -160,7 +160,6 @@ export const TranslationsFr = {
   "menu.action.selection.math": "Sélection des maths",
   "menu.action.selection.shape": "Sélection des formes",
   "menu.action.selection.word": "Mot",
-  "menu.action.selection.character": "Caractère",
   "menu.action.selection.operand": "Opérande",
   "menu.action.selection.stroke": "Trait",
   "menu.action.overlay": "Surcouche",

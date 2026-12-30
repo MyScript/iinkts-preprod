@@ -28,6 +28,14 @@ describe("SelectionMenuAction.ts", () => {
     expect(wrapper.querySelector("#ms-menu-action-selection-text-level-input")).toBeTruthy()
   })
 
+  test("should offer only element and word as text levels", () => {
+    const canvas = createCanvasMock()
+    const wrapper = new SelectionMenuAction(asCanvas(canvas)).getElement()
+    const select = wrapper.querySelector("#ms-menu-action-selection-text-level-input") as HTMLSelectElement
+
+    expect(Array.from(select.options, (o) => o.value)).toEqual(["element", "word"])
+  })
+
   test("should set canvas.configuration.selection.textLevel from the text select", () => {
     const canvas = createCanvasMock()
     const item = new SelectionMenuAction(asCanvas(canvas))
