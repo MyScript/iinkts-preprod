@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="HandheldFriendly" content="true" />
+  <title>Math with Chinese characters</title>
+
+  <link rel="stylesheet" href="../assets/style/reset.css" />
+  <link rel="stylesheet" href="../assets/style/components.css" />
+  <link rel="stylesheet" href="../assets/style/examples.css" />
+  <link rel="stylesheet" href="../assets/style/inputs.css" />
+  <link rel="stylesheet" href="../assets/style/panel.css" />
+  <link rel="stylesheet" href="../components/code-viewer/code-viewer.css" />
+
+  <script src="../assets/js/theme-init.js"></script>
+  <style>
+    #math-labels {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    #math-labels .content-item {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+    #math-labels .content-type {
+      min-width: 3.5em;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      opacity: 0.7;
+    }
+    #math-labels code {
+      font-size: 1rem;
+    }
+  </style>
+</head>
+
+<body>
+  <header class="header-main">
+    <button id="panelToggleBtn" class="btn-panel-toggle" aria-expanded="false" aria-controls="info-panel">
+      中 Info
+    </button>
+    <button id="showModalBtn" class="btn-keys">API Keys</button>
+    <h1 class="header-title">Math — Chinese characters</h1>
+  </header>
+
+  <div class="ex-page-layout">
+
+    <aside id="info-panel" class="ex-panel">
+      <p class="ex-panel-heading">Chinese characters in math</p>
+      <p class="ex-panel-intro">
+        From server 4.6.0, a math expression written in a Chinese language can hold Chinese characters, such as units
+        or quantities. Nothing to configure: with a Chinese language (<code>zh_CN</code>, <code>zh_TW</code>, <code>zh_HK</code>, <code>zh</code>, <code>zh_Hans</code> or <code>zh_Hant</code>, here <code>zh</code>) and <code>math</code> among the Raw
+        Content recognition types, the server picks the math resource that reads them.
+      </p>
+
+      <p class="ex-panel-subtitle">Recognized content</p>
+      <div id="math-labels" class="ex-panel-item">
+        <div class="ex-panel-item-desc">No handwritten content</div>
+      </div>
+
+      <div class="ex-panel-divider"></div>
+
+      <p class="ex-panel-subtitle">Try it</p>
+
+      <div class="ex-panel-item">
+        <div><span class="ex-panel-item-label">Units</span></div>
+        <div class="ex-panel-item-desc">
+          Write <code>3米+2米=5米</code>: the label above keeps the 米 characters. Until the <code>=</code> is written, the expression is read as Text.
+        </div>
+      </div>
+
+      <div class="ex-panel-item">
+        <div><span class="ex-panel-item-label">Conversion</span></div>
+        <div class="ex-panel-item-desc">
+          Convert the expression with the convert button of the toolbar (文A): the Chinese characters are drawn with the font of the text blocks, the
+          digits and operators keep the math font.
+        </div>
+      </div>
+
+      <div class="ex-panel-hint">
+        Only the Raw Content recognition of the INTERACTIVE_INK and INK_V2 canvases reads Chinese characters in math.
+      </div>
+    </aside>
+
+    <div id="rootEl"></div>
+
+  </div>
+
+  <script type="module">
+    import { Canvas } from '../../dist/iink.esm.js'
+    import { ModalCanvasOptions } from '../components/modal/modalCanvasOptions.js'
+
+    const rootElement = document.getElementById('rootEl')
+    const showModalBtn = document.getElementById('showModalBtn')
+    const panelToggleBtn = document.getElementById('panelToggleBtn')
+    const infoPanel = document.getElementById('info-panel')
+    const mathLabels = document.getElementById('math-labels')
+
+    panelToggleBtn.addEventListener('click', () => {
+      const open = infoPanel.classList.toggle('open')
+      panelToggleBtn.setAttribute('aria-expanded', String(open))
+    })
+
+    let canvas
+
+    const canvasOptions = {
+      configuration: {
+        recognition: {
+          lang: "zh",
+          "raw-content": {
+            recognition: { types: ["text", "math"] },
+            classification: { types: ["text", "math"] },
+          },
+        },
+        menu: {
+          style: { enable: false },
+          tool: { shape: false, edge: false },
+          action: { language: false, gesture: false, guide: false, snap: false },
+        },
+      },
+    }
+
+    // Every block with its type: an expression is read as Text until it looks like math (an `=` for instance)
+    function showMathLabels(exports) {
+      const jiix = exports?.["application/vnd.myscript.jiix"]
+      const elements = jiix?.elements ?? []
+      if (!elements.length) {
+        const empty = document.createElement("div")
+        empty.className = "ex-panel-item-desc"
+        empty.textContent = "No handwritten content"
+        mathLabels.replaceChildren(empty)
+        return
+      }
+      mathLabels.replaceChildren(...elements.map(createContentItem))
+    }
+
+    function createContentItem(element) {
+      const item = document.createElement("div")
+      item.className = "content-item"
+      const type = document.createElement("span")
+      type.className = "content-type"
+      type.textContent = element.type
+      const label = document.createElement("code")
+      label.className = element.type === "Math" ? "math-label" : "content-label"
+      label.textContent = element.label ?? ""
+      item.append(type, label)
+      return item
+    }
+
+    async function loadCanvas(options) {
+      await canvas?.destroy()
+      canvas = await Canvas.load(rootElement, 'INTERACTIVE_INK', options)
+      canvas.event.addExportedListener(showMathLabels)
+      return canvas
+    }
+
+    showModalBtn.addEventListener('click', () => {
+      ModalCanvasOptions.show(loadCanvas, canvasOptions)
+    })
+
+    ModalCanvasOptions.initConfiguration(loadCanvas, canvasOptions)
+
+    window.canvasOptions = canvasOptions
+    window.loadCanvas = loadCanvas
+  </script>
+  <script type="module" src="../components/code-viewer/code-viewer.js"></script>
+  <script src="../assets/js/theme.js"></script>
+</body>
+</html>

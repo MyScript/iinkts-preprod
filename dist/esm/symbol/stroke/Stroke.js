@@ -1,0 +1,2 @@
+import{SymbolType as t}from"../Symbol.js";function isStroke(e){return e.type===t.Stroke}function isRecognizedMath(t){return isStroke(t)&&"Math"===t.jiixBlockType}function isStrokeSolverOutput(t){return isStroke(t)&&!0===t.isSolverOutput}function isRecognizedText(t){return isStroke(t)&&"Text"===t.jiixBlockType}export{isRecognizedMath,isRecognizedText,isStroke,isStrokeSolverOutput};
+//# sourceMappingURL=Stroke.js.map

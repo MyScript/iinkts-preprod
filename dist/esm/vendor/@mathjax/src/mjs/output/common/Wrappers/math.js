@@ -1,0 +1,2 @@
+function CommonMathMixin(t){return class CommonMathMixin extends t{getWrapWidth(t){return this.parent?this.getBBox().w:this.metrics.containerWidth/this.jax.pxPerEm}computeBBox(t,i=!1){super.computeBBox(t,i);const e=this.node.attributes;if(!this.parent&&this.jax.math.display&&"linebreak"===e.get("overflow")){const i=this.containerWidth;t.w>i&&this.childNodes[0].breakToWidth(i),t.updateFrom(this.childNodes[0].getBBox())}}}}export{CommonMathMixin};
+//# sourceMappingURL=math.js.map

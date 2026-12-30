@@ -1,0 +1,2 @@
+import{AbstractMmlBaseNode as t,TEXCLASS as s}from"../MmlNode.js";import{MmlMo as e}from"./mo.js";class TeXAtom extends t{get kind(){return"TeXAtom"}get arity(){return-1}get notParent(){return!0}constructor(t,e,r){super(t,e,r),this.texclass=s.ORD,this.setProperty("texClass",this.texClass)}setTeXclass(t){return this.childNodes[0].setTeXclass(null),this.adjustTeXclass(t)}adjustTeXclass(t){return t}}TeXAtom.defaults=Object.assign({},t.defaults),TeXAtom.prototype.adjustTeXclass=e.prototype.adjustTeXclass;export{TeXAtom};
+//# sourceMappingURL=TeXAtom.js.map

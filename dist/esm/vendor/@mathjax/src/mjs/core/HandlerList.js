@@ -1,0 +1,2 @@
+import{PrioritizedList as t}from"../util/PrioritizedList.js";class HandlerList extends t{register(t){return this.add(t,t.priority)}unregister(t){this.remove(t)}handlesDocument(t){for(const e of this){const r=e.item;if(r.handlesDocument(t))return r}throw new Error("Can't find handler for document")}document(t,e=null){return this.handlesDocument(t).create(t,e)}}export{HandlerList};
+//# sourceMappingURL=HandlerList.js.map

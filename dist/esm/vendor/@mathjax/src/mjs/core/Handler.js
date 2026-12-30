@@ -1,0 +1,2 @@
+import{AbstractMathDocument as t}from"./MathDocument.js";class DefaultMathDocument extends t{}class AbstractHandler{constructor(t,e=5){this.documentClass=DefaultMathDocument,this.adaptor=t,this.priority=e}get name(){return this.constructor.NAME}handlesDocument(t){return!1}create(t,e){return new this.documentClass(t,this.adaptor,e)}}AbstractHandler.NAME="generic";export{AbstractHandler};
+//# sourceMappingURL=Handler.js.map

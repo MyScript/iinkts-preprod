@@ -1,0 +1,2 @@
+var r='<svg\n  width="24px"\n  height="24px"\n  stroke-width="1"\n  viewBox="0 0 24 24"\n  fill="none"\n  xmlns="http://www.w3.org/2000/svg"\n  color="currentColor"\n>\n  <circle cx="5" cy="12" r="1.25" fill="currentColor"></circle>\n  <circle cx="12" cy="12" r="1.25" fill="currentColor"></circle>\n  <circle cx="19" cy="12" r="1.25" fill="currentColor"></circle>\n</svg>\n';export{r as default};
+//# sourceMappingURL=more.svg.js.map

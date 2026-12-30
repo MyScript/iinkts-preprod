@@ -1,0 +1,2 @@
+class PrioritizedList{constructor(){this.items=[],this.items=[]}[Symbol.iterator](){let t=0;const i=this.items;return{next:()=>({value:i[t++],done:t>i.length})}}add(t,i=PrioritizedList.DEFAULTPRIORITY){let e=this.items.length;do{e--}while(e>=0&&i<this.items[e].priority);return this.items.splice(e+1,0,{item:t,priority:i}),t}remove(t){let i=this.items.length;do{i--}while(i>=0&&this.items[i].item!==t);return i>=0&&this.items.splice(i,1),this}}PrioritizedList.DEFAULTPRIORITY=5;export{PrioritizedList};
+//# sourceMappingURL=PrioritizedList.js.map

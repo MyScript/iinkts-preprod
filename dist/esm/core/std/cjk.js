@@ -1,0 +1,2 @@
+const t=/[\p{Script=Han}\u3000-\u303F\uFF00-\uFFEF]/u;function isCJKChar(n){return t.test(n)}function splitCJKRuns(t){const n=[];for(const s of t){const t=isCJKChar(s),e=n.at(-1);e?.cjk===t?e.text+=s:n.push({text:s,cjk:t})}return n}function estimateLabelWidth(t,n){let s=0;for(const n of t)s+=isCJKChar(n)?1:.6;return s*n}export{estimateLabelWidth,isCJKChar,splitCJKRuns};
+//# sourceMappingURL=cjk.js.map

@@ -1,0 +1,2 @@
+import{AbstractMmlTokenNode as t,TEXCLASS as e}from"../MmlNode.js";class MmlMtext extends t{constructor(){super(...arguments),this.texclass=e.ORD}get kind(){return"mtext"}get isSpacelike(){return!!this.getText().match(/^\s*$/)&&!this.attributes.hasOneOf(MmlMtext.NONSPACELIKE)}}MmlMtext.NONSPACELIKE=["style","mathbackground","background"],MmlMtext.defaults=Object.assign({},t.defaults);export{MmlMtext};
+//# sourceMappingURL=mtext.js.map

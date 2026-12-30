@@ -1,0 +1,2 @@
+function CommonMtdMixin(t){return class CommonMtdMixin extends t{get fixesPWidth(){return!1}invalidateBBox(){this.bboxComputed=!1,this.lineBBox=[]}getWrapWidth(t){const i=this.parent.parent,e=this.parent,n=this.node.childPosition()-(e.labeled?1:0);return"number"==typeof i.cWidths[n]?i.cWidths[n]:i.getTableData().W[n]}getChildAlign(t){return this.node.attributes.get("columnalign")}}}export{CommonMtdMixin};
+//# sourceMappingURL=mtd.js.map

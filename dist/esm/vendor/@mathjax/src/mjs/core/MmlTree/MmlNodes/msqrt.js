@@ -1,0 +1,2 @@
+import{AbstractMmlNode as t,TEXCLASS as e}from"../MmlNode.js";class MmlMsqrt extends t{constructor(){super(...arguments),this.texclass=e.ORD}get kind(){return"msqrt"}get arity(){return-1}get linebreakContainer(){return!0}setTeXclass(t){return this.getPrevClass(t),this.childNodes[0].setTeXclass(null),this}setChildInheritedAttributes(t,e,s,r){this.childNodes[0].setInheritedAttributes(t,e,s,!0)}}MmlMsqrt.defaults=Object.assign(Object.assign({},t.defaults),{"data-vertical-align":"bottom"});export{MmlMsqrt};
+//# sourceMappingURL=msqrt.js.map

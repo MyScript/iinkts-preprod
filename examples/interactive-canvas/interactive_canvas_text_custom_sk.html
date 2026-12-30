@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="HandheldFriendly" content="true" />
+    <title>Interactive Ink Canvas Custom SK</title>
+    <link rel="stylesheet" href="../assets/style/reset.css" />
+    <link rel="stylesheet" href="../assets/style/components.css" />
+    <link rel="stylesheet" href="../assets/style/examples.css" />
+    <link rel="stylesheet" href="../assets/style/inputs.css" />
+    <link rel="stylesheet" href="../assets/style/panel.css" />
+    <link rel="stylesheet" href="../components/code-viewer/code-viewer.css" />
+    <script src="../assets/js/theme-init.js"></script>
+  </head>
+
+  <body>
+    <header class="header-main">
+      <button id="panelToggleBtn" class="btn-panel-toggle" aria-expanded="false" aria-controls="custom-sk-panel">
+        💡 Info
+      </button>
+      <button id="showModalBtn" class="btn-keys">
+        API Keys
+      </button>
+      <h1 class="header-title">Interactive Ink Canvas - Custom SK</h1>
+    </header>
+
+    <div class="ex-page-layout">
+      <aside id="custom-sk-panel" class="ex-panel">
+        <p class="ex-panel-heading">Filter characters through a subset knowledge</p>
+        <p class="ex-panel-intro">
+          A custom subset knowledge (SK) restricts the characters the recognizer can return in text,
+          for a field that only takes digits or a code made of a few letters.
+          It is set inline in <code>recognition.text.configuration["custom-sk"]</code>,
+          without uploading a resource to the server.
+        </p>
+
+        <div class="ex-panel-divider"></div>
+
+        <div class="ex-panel-item">
+          <div class="flex-container gap between">
+            <label class="ex-panel-item-label" for="customSkEnabled">Filter characters</label>
+            <label class="toggle">
+              <input type="checkbox" id="customSkEnabled" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <label class="ex-panel-item-desc" for="customSkContent">Characters allowed</label>
+          <input type="text" id="customSkContent" value="0123456789" />
+        </div>
+
+        <div class="ex-panel-item">
+          <div class="ex-panel-item-desc">
+            The toggle calls <code>canvas.updateRecognitionConfiguration()</code>: the session keeps
+            running, and the strokes already written are recognized again with the new filter.
+          </div>
+        </div>
+
+        <div class="ex-panel-hint">
+          Write a word, then turn the filter on. Needs iink server 4.6+; an older server does not
+          get the filter, and a warning is logged in the console.
+        </div>
+
+        <div class="ex-panel-divider"></div>
+
+        <p class="ex-panel-subtitle">Recognized text</p>
+        <div id="result"></div>
+      </aside>
+
+      <div id="rootEl"></div>
+    </div>
+
+    <script type="module">
+      import { Canvas } from "../../dist/iink.esm.js"
+      import { ModalCanvasOptions } from "../components/modal/modalCanvasOptions.js"
+
+      const panelToggleBtn = document.getElementById("panelToggleBtn")
+      const customSkPanel = document.getElementById("custom-sk-panel")
+      panelToggleBtn.addEventListener("click", () => {
+        const open = customSkPanel.classList.toggle("open")
+        panelToggleBtn.setAttribute("aria-expanded", String(open))
+      })
+      const rootElement = document.getElementById("rootEl")
+      const resultElement = document.getElementById("result")
+      const showModalBtn = document.getElementById("showModalBtn")
+      const customSkEnabledElement = document.getElementById("customSkEnabled")
+      const customSkContentElement = document.getElementById("customSkContent")
+
+      let canvas
+
+      const canvasOptions = {
+        configuration: {},
+      }
+
+      /** The subset knowledge the controls describe, undefined to remove it */
+      function customSkFromControls() {
+        const content = customSkContentElement.value
+        return customSkEnabledElement.checked && content ? { type: "Enabled Subset", content } : undefined
+      }
+
+      /**
+       * Changes the configuration of the running session: undefined removes the key
+       */
+      async function applyCustomSk() {
+        await canvas?.updateRecognitionConfiguration({
+          text: { configuration: { "custom-sk": customSkFromControls() } },
+        })
+      }
+
+      customSkEnabledElement.addEventListener("change", applyCustomSk)
+      customSkContentElement.addEventListener("change", () => {
+        if (customSkEnabledElement.checked) applyCustomSk()
+      })
+
+      /** The text blocks of the JIIX the event carries, read before the canvas model takes it */
+      function showResult(event) {
+        const elements = event.detail?.["application/vnd.myscript.jiix"]?.elements ?? []
+        resultElement.textContent = elements
+          .filter((element) => element.type === "Text")
+          .map((element) => element.label)
+          .join("\n")
+      }
+
+      async function loadCanvas(options) {
+        resultElement.textContent = ""
+        /**
+         * get canvas instance from type
+         * @param {Element} The DOM element to attach the ink paper
+         * @param {Object} The Canvas parameters
+         */
+        canvas = await Canvas.load(rootElement, "INTERACTIVE_INK", options)
+        canvas.event.addEventListener("exported", showResult)
+        if (customSkFromControls()) await applyCustomSk()
+      }
+
+      showModalBtn.addEventListener("click", () => {
+        ModalCanvasOptions.show(loadCanvas, canvasOptions)
+      })
+
+      ModalCanvasOptions.initConfiguration(loadCanvas, canvasOptions)
+
+      /**
+       * We expose these objects to the window use it in test
+       */
+      window.canvasOptions = canvasOptions
+      window.loadCanvas = loadCanvas
+    </script>
+    <script type="module" src="../components/code-viewer/code-viewer.js"></script>
+    <script src="../assets/js/theme.js"></script>
+  </body>
+</html>

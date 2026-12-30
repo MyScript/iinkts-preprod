@@ -1,0 +1,2 @@
+import{SvgWrapper as t}from"../Wrapper.js";import{CommonScriptbaseMixin as s}from"../../common/Wrappers/scriptbase.js";const i=function(){var i;const e=s(t);return(i=class SvgScriptbase extends e{toSVG(t){if(this.toEmbellishedSVG(t))return;const s=this.standardSvgNodes(t),i=this.getBaseWidth(),[e,r]=this.getOffset();this.baseChild.toSVG(s),this.baseChild.place(0,0),this.scriptChild.toSVG([s[s.length-1]]),this.scriptChild.place(i+e,r)}}).kind="scriptbase",i}();export{i as SvgScriptbase};
+//# sourceMappingURL=scriptbase.js.map

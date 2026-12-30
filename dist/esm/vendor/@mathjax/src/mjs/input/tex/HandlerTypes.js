@@ -1,0 +1,2 @@
+var r,o;!function(r){r.HANDLER="handler",r.FALLBACK="fallback",r.ITEMS="items",r.TAGS="tags",r.OPTIONS="options",r.NODES="nodes",r.PREPROCESSORS="preprocessors",r.POSTPROCESSORS="postprocessors",r.INIT="init",r.CONFIG="config",r.PRIORITY="priority",r.PARSER="parser"}(r||(r={})),function(r){r.DELIMITER="delimiter",r.MACRO="macro",r.CHARACTER="character",r.ENVIRONMENT="environment"}(o||(o={}));export{r as ConfigurationType,o as HandlerType};
+//# sourceMappingURL=HandlerTypes.js.map

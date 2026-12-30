@@ -1,0 +1,2 @@
+import e from"../../assets/svg/search.svg.js";import{ButtonMenuItem as t}from"../items/ButtonMenuItem.js";class SearchMenuAction extends t{constructor(t,s="ms-menu-action"){super({type:"button",id:`${s}-search`,label:t.i18n.t("menu.action.search"),icon:e,action:e=>this.toggle(e)},t)}toggle(e){const{search:t}=e.menu;t.isOpen?t.close():t.open()}update(){super.update(),this.getElement().classList.toggle("active",this.canvas.menu.search.isOpen)}}export{SearchMenuAction};
+//# sourceMappingURL=SearchMenuAction.js.map

@@ -1,0 +1,2 @@
+import{ConfigurationType as o,HandlerType as n}from"../HandlerTypes.js";import{Configuration as e}from"../Configuration.js";e.create("noundefined",{[o.FALLBACK]:{[n.MACRO]:function noUndefined(o,n){const e=o.create("text","\\"+n),r=o.options.noundefined,t={};for(const o of["color","background","size"])r[o]&&(t["math"+o]=r[o]);o.Push(o.create("node","mtext",[],t,e))}},[o.OPTIONS]:{noundefined:{color:"red",background:"",size:""}},[o.PRIORITY]:3});
+//# sourceMappingURL=NoUndefinedConfiguration.js.map
