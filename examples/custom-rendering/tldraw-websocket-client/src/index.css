@@ -23,6 +23,12 @@ body {
 	isolation: isolate;
 }
 
+/* tldraw's menu bar is a <nav>: undo what reset.css gives the navigation bars of the examples */
+.tlui-menu-zone {
+	display: block;
+	padding: 0;
+}
+
 #results-panel {
 	width: 320px;
 	border-right: none;
