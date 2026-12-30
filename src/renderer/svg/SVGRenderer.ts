@@ -901,8 +901,8 @@ export class SVGRenderer extends BaseRenderer<SVGSVGElement, TIIRendererConfigur
       centerY,
     })
 
-    if (zoom <= 0) {
-      this.#logger.warn("setZoom", "Zoom must be greater than 0")
+    if (!Number.isFinite(zoom) || zoom <= 0) {
+      this.#logger.warn("setZoom", "Zoom must be a finite number greater than 0")
       return
     }
 

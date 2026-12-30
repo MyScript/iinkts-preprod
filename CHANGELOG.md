@@ -98,6 +98,7 @@ Full record: [changelog/5.1.0.md](changelog/5.1.0.md)
 
 **Canvas**
 - With `serverSideRecovery: true`, the changes made while disconnected were never sent to the server past the 50th, nor any of them once the client had given up reconnecting · [details](changelog/5.1.0.md#bug-fixes)
+- Right-click on an image or a converted formula did not select it and opened the page menu (INTERACTIVE_INK) · [details](changelog/5.1.0.md#bug-fixes)
 - The Clear button was wrong after an undo or a redo: enabled on an empty canvas, disabled once the content was back (INTERACTIVE_INK) · [details](changelog/5.1.0.md#bug-fixes)
 - Delete, Backspace and the Ctrl shortcuts typed in a rich text editor (`contenteditable`) of the page, or in a web component, acted on the canvas and removed its selection (INTERACTIVE_INK) · [details](changelog/5.1.0.md#bug-fixes)
 - Erasing part of a converted text could not be undone: undo reverted the change before it (INTERACTIVE_INK) · [details](changelog/5.1.0.md#bug-fixes)
@@ -109,6 +110,7 @@ Full record: [changelog/5.1.0.md](changelog/5.1.0.md)
 - `InteractiveInkCanvas.destroy()` left up to three timers armed: the menu update and `ui-updated` event after a selection change, the stroke recognition and the export retry ran on the destroyed canvas · [details](changelog/5.1.0.md#bug-fixes)
 
 **Rendering**
+- `zoomToFit` (Ctrl+0) on a single dot set an infinite zoom and broke the view; its zoom is now at most 10 (INTERACTIVE_INK) · [details](changelog/5.1.0.md#bug-fixes)
 - Resizing the canvas (window resized, tablet rotated) lost the zoom on screen, and left out the symbols entering a view that had grown · [details](changelog/5.1.0.md#bug-fixes)
 - A symbol scrolled out of view then back in came back on top of the others: a picture imported under the ink covered it after a pan · [details](changelog/5.1.0.md#bug-fixes)
 

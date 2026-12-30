@@ -2325,6 +2325,41 @@ describe("InteractiveInkCanvas.ts", () => {
       const [zoom] = (canvas.renderer.setZoom as jest.Mock).mock.calls[0]
       expect(zoom).toBeCloseTo(0.1, 5)
     })
+
+    test.each([
+      ["a single dot", { x: 50, y: 70, width: 0, height: 0 }],
+      ["a tiny symbol", { x: 49, y: 69, width: 2, height: 2 }],
+    ])("should center %s at the maximum zoom", (_name, bounds) => {
+      canvas.model.addSymbol(buildIIStroke())
+      canvas.getSymbolsBounds = jest.fn(() => bounds)
+
+      canvas.zoomToFit()
+
+      expect(canvas.renderer.setZoom).toHaveBeenCalledWith(10)
+      expect(canvas.renderer.setViewBox).toHaveBeenCalledWith(10, 40, 80, 60)
+    })
+
+    test("should fit a flat line on its length", () => {
+      canvas.model.addSymbol(buildIIStroke())
+      canvas.getSymbolsBounds = jest.fn(() => ({ x: 0, y: 0, width: 360, height: 0 }))
+
+      canvas.zoomToFit()
+
+      expect(canvas.renderer.setZoom).toHaveBeenCalledWith(2)
+    })
+
+    test("should keep a finite view when the viewport is no larger than the margins", () => {
+      canvas.model.addSymbol(buildIIStroke())
+      canvas.getSymbolsBounds = jest.fn(() => ({ x: 0, y: 0, width: 0, height: 0 }))
+      const parent = document.createElement("div")
+      Object.defineProperty(parent, "clientWidth", { value: 80 })
+      Object.defineProperty(parent, "clientHeight", { value: 80 })
+      canvas.renderer.parent = parent
+
+      canvas.zoomToFit()
+
+      expect(canvas.renderer.setZoom).toHaveBeenCalledWith(0.1)
+    })
   })
 
   describe("copy / paste / cut", () => {

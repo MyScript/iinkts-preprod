@@ -501,12 +501,15 @@ describe("SVGRenderer.ts", () => {
       expect(onZoomChanged).toHaveBeenNthCalledWith(1, 2)
     })
 
-    test("should not report a refused zoom", () => {
+    test.each([0, -1, Infinity, NaN])("should refuse the zoom %s, and not report it", (zoom) => {
       const onZoomChanged = jest.fn()
       const renderer = new SVGRenderer(DefaultIIRendererConfiguration, onZoomChanged)
       renderer.init(document.createElement("div"))
-      renderer.setZoom(0)
+      const before = renderer.getViewBox()
+      renderer.setZoom(zoom)
       expect(onZoomChanged).not.toHaveBeenCalled()
+      expect(renderer.getZoom()).toBe(1)
+      expect(renderer.getViewBox()).toEqual(before)
     })
   })
 
