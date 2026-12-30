@@ -1,4 +1,5 @@
 import type { TInteractiveInkCanvas } from "@/canvas"
+import { isTypedIn } from "@/dom"
 import { LoggerCategory } from "@/logger"
 import { ImageUtil } from "@/symbol-utils"
 
@@ -211,8 +212,7 @@ export class IIKeyboardManager extends IIAbstractManager {
    * Ctrl/Cmd is ignored while the user is writing, erasing or selecting
    */
   protected handleKeyDown = (event: KeyboardEvent): void => {
-    const target = event.target as HTMLElement
-    if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) {
+    if (isTypedIn(event)) {
       return
     }
 

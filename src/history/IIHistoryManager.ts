@@ -175,13 +175,32 @@ export class IIHistoryManager extends AbstractDiffHistoryManager<TIIHistoryChang
   /**
    * Records one step and tells the canvas it is committed. Every caller pushes once the document
    * already holds the change, so a listener reading the model sees the state the changes lead to.
-   * Undo and redo are announced by the canvas instead: it applies them after taking them from here.
+   * Undo and redo are announced by {@link announceStep} instead: the canvas applies them after taking
+   * them from here.
    */
   push(changes: TIIHistoryChanges): void {
     super.push(changes)
     if (!this.isChangesEmpty(changes)) {
       this.event.emitChangesCommitted({ changes })
     }
+  }
+
+  /**
+   * Moves without announcing it: the document does not hold the changes yet, so `context.empty`
+   * would tell its previous state. The canvas applies them, then calls {@link announceStep}.
+   */
+  protected moveStackIndex(delta: 1 | -1, allowed: boolean): void {
+    if (allowed) {
+      this.context.stackIndex += delta
+      this.updateContext()
+    }
+  }
+
+  /** Announces an undo or a redo, once the document holds its changes. */
+  announceStep(changes: TIIHistoryChanges): void {
+    this.updateContext()
+    this.event.emitChanged(this.context)
+    this.event.emitChangesCommitted({ changes })
   }
 
   // context.empty must reflect whether the canvas is actually empty (ClearMenuAction disables

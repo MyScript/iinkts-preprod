@@ -3,13 +3,17 @@ import type { TPoint, TSegment } from "@/core"
 import { BoxOps, computeDistanceBetweenPointAndSegment, computeDistanceSquared, OBBOps, type TOBB } from "@/core"
 import type { TPointerInfo } from "@/grabber"
 import { PointerEventGrabber } from "@/grabber"
+import type { TIIHistoryChanges } from "@/history"
 import { LoggerCategory, LoggerManager } from "@/logger"
 import type { SVGRenderer } from "@/renderer"
-import type { TEraser, TMath, TSymbol } from "@/symbol"
+import type { TEraser, TMath, TSymbol, TSymbolChar, TText } from "@/symbol"
 import { EraserOps, isMath, isText } from "@/symbol"
 import { MathUtil, SymbolGeometry, symbolRegistry } from "@/symbol-utils"
 
 import { TypesetMathEraser } from "./TypesetMathEraser"
+
+type TUpdatedSymbols = NonNullable<TIIHistoryChanges["updated"]>
+
 /**
  * @group Manager
  */
@@ -215,6 +219,22 @@ export class EraseManager {
     }
   }
 
+  /**
+   * Leaves only `chars` in `text`, and returns the change for the history. Not through
+   * `updateSymbols`, which would slide the texts that follow on the row.
+   */
+  #shortenText(canvas: TInteractiveInkCanvas, text: TText, chars: TSymbolChar[]): TUpdatedSymbols {
+    const draft = canvas.model.draftSymbol(text.id)
+    if (!draft || !isText(draft)) {
+      return []
+    }
+    draft.chars = chars
+    canvas.typeset.setBounds(draft)
+    canvas.model.commitSymbol(draft)
+    this.renderer.drawSymbol(draft)
+    return [{ before: text, after: canvas.model.getSymbol(text.id) ?? draft }]
+  }
+
   async end(info: TPointerInfo): Promise<void> {
     this.#logger.info("finishErasing", { info })
     this.continue(info)
@@ -224,6 +244,7 @@ export class EraseManager {
       const canvas = this.canvas as TInteractiveInkCanvas
       const symbolsToRemove: string[] = []
       const rewrittenMaths = this.#rebuildErasedMaths(canvas, symbolsToRemove)
+      const shortenedTexts: TUpdatedSymbols = []
 
       canvas.model.symbols.forEach((s) => {
         if (isText(s) && this.charsToDelete.has(s.id)) {
@@ -234,21 +255,16 @@ export class EraseManager {
             // All chars deleted, remove the symbol
             symbolsToRemove.push(s.id)
           } else {
-            // Some chars deleted, update the symbol directly. The draft is committed here: the old
-            // code mutated the clone `model.symbols` had just handed it, drew the result, and never
-            // stored it — so the deleted characters came back on any redraw from the document.
-            const draft = canvas.model.draftSymbol(s.id)
-            if (draft && isText(draft)) {
-              draft.chars = remainingChars
-              canvas.typeset.setBounds(draft)
-              canvas.model.commitSymbol(draft)
-              this.renderer.drawSymbol(draft)
-            }
+            shortenedTexts.push(...this.#shortenText(canvas, s, remainingChars))
           }
         } else if (this.deletingIds.has(s.id) && !this.mathUnitsToDelete.has(s.id)) {
           symbolsToRemove.push(s.id)
         }
       })
+
+      if (shortenedTexts.length > 0) {
+        canvas.history.push({ updated: shortenedTexts })
+      }
 
       // One update per math, so each partial erase is one undo step
       for (const [id, latex] of rewrittenMaths) {
