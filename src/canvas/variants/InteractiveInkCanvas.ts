@@ -35,7 +35,7 @@ import {
 } from "@/manager"
 import type { TMenuItemRegistration, TMenuOverride } from "@/menu"
 import { IIMenuManager } from "@/menu"
-import { expandToGroups, IIModel, regroupCopies } from "@/model"
+import { expandToGroups, IIModel, reanchorCopies, regroupCopies } from "@/model"
 import type { TIIRendererConfiguration } from "@/renderer"
 import { SVGRenderer } from "@/renderer"
 import type { TStyle } from "@/style"
@@ -141,6 +141,7 @@ export class InteractiveInkCanvas extends AbstractCanvas {
   #settleExportRetry?: { resolve: (exports: TExport) => void; reject: (reason: unknown) => void }
   #pendingExportRetryMimeTypes = new Set<string>()
   static readonly EXPORT_RETRY_DEBOUNCE_MS = 300
+  #destroyed = false
   #clipboard: TSymbol[] = []
   #renderedWidth = 0
   #renderedHeight = 0
@@ -1836,6 +1837,10 @@ export class InteractiveInkCanvas extends AbstractCanvas {
       }
       const versionAtRequest = this.model.version
       const exports = await this.client.export(missingMimeTypes)
+      if (this.#destroyed) {
+        // Clearing the model changed its version: a retry would ask a closed session again
+        return exports as TExport
+      }
       if (this.model.version !== versionAtRequest) {
         // The model mutated (e.g. a gesture-triggered stroke erase) while this export request
         // was in flight — the response reflects a server state that's already superseded, so
@@ -1869,6 +1874,15 @@ export class InteractiveInkCanvas extends AbstractCanvas {
     return this.#pendingExportRetry
   }
 
+  /** Ends the exports waiting for a retry with nothing, as the client does for those it is closed on. */
+  #abandonExportRetry(): void {
+    clearTimeout(this.#exportRetryTimer)
+    this.#settleExportRetry?.resolve({})
+    this.#pendingExportRetryMimeTypes.clear()
+    this.#pendingExportRetry = undefined
+    this.#settleExportRetry = undefined
+  }
+
   #runExportRetry(): void {
     const mimeTypesToRetry = [...this.#pendingExportRetryMimeTypes]
     const settle = this.#settleExportRetry
@@ -1897,7 +1911,28 @@ export class InteractiveInkCanvas extends AbstractCanvas {
   }
 
   /**
-   * Duplicate specific symbols, or all symbols if none specified
+   * Makes the copy of a decorator decorate the copies of its targets. Moved here by `matrix`, as
+   * they were: a translate leaves decorators where they are.
+   * @param copies - The copy of each symbol, by the id of the original
+   * @returns false when none of its targets was copied: there is nothing to decorate
+   */
+  #moveToCopiedTargets(copy: TDecorator, copies: ReadonlyMap<string, TSymbol>, matrix: MatrixTransform): boolean {
+    const targets = copy.targetIds.flatMap((id) => copies.get(id) ?? [])
+    const isPartial = targets.length < copy.targetIds.length
+    copy.targetIds = targets.map(({ id }) => id)
+    copy.transform = matrix.clone().multiply(copy.transform)
+    if (isPartial && targets.length) {
+      DecoratorUtil.refitTargetBounds(
+        copy,
+        targets.map((s) => SymbolGeometry.boundsOf(s))
+      )
+    }
+    return targets.length > 0
+  }
+
+  /**
+   * Duplicate specific symbols, or all symbols if none specified. The copy of a decorator decorates
+   * the copies of its targets, and is left out when none is copied; so is the output of the math solver.
    * @param symbols - Symbols to duplicate (defaults to all symbols)
    * @returns Promise resolving with duplicated symbols
    */
@@ -1913,7 +1948,11 @@ export class InteractiveInkCanvas extends AbstractCanvas {
           .map((s) => OBBOps.toBox(SymbolGeometry.boundsOf(s)))
       )
 
-      const duplicatedSymbols = symbolsToDuplicate.map((s) => {
+      const matrix = MatrixTransform.identity().translate(DUPLICATE_OFFSET, bounds.height + DUPLICATE_OFFSET)
+      const copies = new Map<string, TSymbol>()
+      // The solver draws its own output for the copied formula
+      const sources = symbolsToDuplicate.filter((s) => !isStrokeSolverOutput(s))
+      sources.forEach((s) => {
         const clone = cloneSymbol(s)
 
         // Generate unique ID for cloned symbols
@@ -1921,14 +1960,18 @@ export class InteractiveInkCanvas extends AbstractCanvas {
           clone.id = `${clone.type}-${createUUID()}`
         }
 
-        const matrix = MatrixTransform.identity().translate(DUPLICATE_OFFSET, bounds.height + DUPLICATE_OFFSET)
         this.transform.translate.applyToSymbol(clone, matrix)
-        return clone
+        copies.set(s.id, clone)
       })
+      const duplicatedSymbols = [...copies.values()].filter(
+        (copy) => !isDecorator(copy) || this.#moveToCopiedTargets(copy, copies, matrix)
+      )
+      reanchorCopies(copies)
       regroupCopies(duplicatedSymbols)
       this.unselectAll()
       const syms = await this.addSymbols(duplicatedSymbols)
-      this.select(syms.map((s) => s.id))
+      // A decorator is never selected itself, only what it decorates
+      this.select(syms.filter((s) => !isDecorator(s)).map((s) => s.id))
       return syms
     } catch (error) {
       this.#reportAndThrow("duplicate", error)
@@ -2060,9 +2103,14 @@ export class InteractiveInkCanvas extends AbstractCanvas {
       return
     }
     this.logger.info("paste", { count: this.#clipboard.length })
-    const clones = this.#clipboard.map((s) =>
-      this.#cloneSymbolForPaste(s, InteractiveInkCanvas.PASTE_OFFSET, InteractiveInkCanvas.PASTE_OFFSET)
+    const copies = new Map(
+      this.#clipboard.map((s) => [
+        s.id,
+        this.#cloneSymbolForPaste(s, InteractiveInkCanvas.PASTE_OFFSET, InteractiveInkCanvas.PASTE_OFFSET),
+      ])
     )
+    const clones = [...copies.values()]
+    reanchorCopies(copies)
     regroupCopies(clones)
     this.unselectAll()
     await this.addSymbols(clones)
@@ -2115,6 +2163,7 @@ export class InteractiveInkCanvas extends AbstractCanvas {
    */
   async destroy(): Promise<void> {
     this.logger.info("destroy")
+    this.#destroyed = true
 
     this.keyboard.detach()
     this.layers.root.removeEventListener("wheel", this.handleWheel)
@@ -2125,7 +2174,7 @@ export class InteractiveInkCanvas extends AbstractCanvas {
     this.#wheelZoomCoalescer.cancel()
     clearTimeout(this.#layerUITimer)
     clearTimeout(this.#recognizeStrokeTimer)
-    clearTimeout(this.#exportRetryTimer)
+    this.#abandonExportRetry()
     this.#stopRetypesettingMath?.()
 
     this.layers.root.classList.remove(...this.cursorClasses)

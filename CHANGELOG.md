@@ -98,6 +98,8 @@ Full record: [changelog/5.1.0.md](changelog/5.1.0.md)
 
 **Canvas**
 - With `serverSideRecovery: true`, the changes made while disconnected were never sent to the server past the 50th, nor any of them once the client had given up reconnecting · [details](changelog/5.1.0.md#bug-fixes)
+- An edge duplicated or pasted with the shapes it connects stayed anchored to the original shapes, and followed them (INTERACTIVE_INK) · [details](changelog/5.1.0.md#bug-fixes)
+- `duplicate()` left the copied decorators on the original symbols, and copied the output of the math solver as ink (INTERACTIVE_INK) · [details](changelog/5.1.0.md#bug-fixes)
 - Right-click on an image or a converted formula did not select it and opened the page menu (INTERACTIVE_INK) · [details](changelog/5.1.0.md#bug-fixes)
 - The Clear button was wrong after an undo or a redo: enabled on an empty canvas, disabled once the content was back (INTERACTIVE_INK) · [details](changelog/5.1.0.md#bug-fixes)
 - Delete, Backspace and the Ctrl shortcuts typed in a rich text editor (`contenteditable`) of the page, or in a web component, acted on the canvas and removed its selection (INTERACTIVE_INK) · [details](changelog/5.1.0.md#bug-fixes)
@@ -107,6 +109,8 @@ Full record: [changelog/5.1.0.md](changelog/5.1.0.md)
 - Strokes added or removed that could not be sent to the server left the state badge on "Recognizing" and an unhandled promise rejection (INTERACTIVE_INK) · [details](changelog/5.1.0.md#bug-fixes)
 - A failed undo or redo left the state badge on "Recognizing" (INTERACTIVE_INK) · [details](changelog/5.1.0.md#bug-fixes)
 - The error message of INK_V2 could not be closed: clicking it drew a stroke that raised the same error again · [details](changelog/5.1.0.md#bug-fixes)
+- A canvas that `Canvas.load()` failed to initialize was never destroyed, and the next one was drawn over it · [details](changelog/5.1.0.md#bug-fixes)
+- An export interrupted by `destroy()` could never end, and whatever awaited it hung (INTERACTIVE_INK) · [details](changelog/5.1.0.md#bug-fixes)
 - `InteractiveInkCanvas.destroy()` left up to three timers armed: the menu update and `ui-updated` event after a selection change, the stroke recognition and the export retry ran on the destroyed canvas · [details](changelog/5.1.0.md#bug-fixes)
 
 **Rendering**

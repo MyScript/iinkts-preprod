@@ -31,6 +31,8 @@ export class Canvas {
    *
    * @remarks
    * This method will destroy any previously loaded canvas instance before creating a new one.
+   * If the canvas fails to initialize, the promise rejects and the error message stays in `rootElement`
+   * until the next load; call `rootElement.iink?.destroy()` to remove it sooner.
    * Use {@link getInstance} to access the currently active canvas.
    */
   static async load<T extends TCanvasType>(
